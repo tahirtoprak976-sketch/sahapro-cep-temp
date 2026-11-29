@@ -1,7 +1,7 @@
 import {freeWorkSnapshot} from './free-work-core.js';
 import {includedLoadingSnapshot} from './included-loading-core.js';
 import {applyYard} from './yard-core.js';
-import {applyJob,isIncluded,checkDeal} from './job-core.js';
+import {applyJob,isIncluded,checkDeal,DEAL_SEFER,DEAL_EXTRA} from './job-core.js';
 import {tankTimeline} from './tank-timeline.js';
 import {canonicalVehicleType} from "./vehicle-type-core.js";
 // Structured historical import only. No guessing of WhatsApp prose, prices or VAT.
@@ -88,13 +88,14 @@ export function readHistoryPackage(value) {
       throw Error(
         `Satır ${i + 1}: yalnız hakedişe alınmamış ve ödenmemiş kayıtlar desteklenir.`,
       );
-    if (Object.hasOwn(r,'contract_included') || Object.hasOwn(r,'contract_revision')) {
+    if (Object.hasOwn(r,'contract_included') || (Object.hasOwn(r,'contract_revision')&&!r.contract_priced)) {
       if (r.kind!=='work' || r.contract_included!==true || !text(r.site) ||
           typeof r.contract_revision!=='string' || !Number.isFinite(Date.parse(r.contract_revision)) ||
           new Date(r.contract_revision).toISOString()!==r.contract_revision ||
           (r.unit_price!=null && r.unit_price!==''))
         throw Error('Sözleşmeye dahil iş için şantiye, sözleşme sürümü ve fiyatsız kapsam onayı gerekli.');
     }
+    if(Object.hasOwn(r,'contract_priced')||Object.hasOwn(r,'contract_extra')){if(r.kind!=='work'||r.contract_priced!==true||typeof r.contract_extra!=='boolean'||!text(r.site)||typeof r.contract_revision!=='string'||!Number.isFinite(Date.parse(r.contract_revision))||new Date(r.contract_revision).toISOString()!==r.contract_revision||r.contract_included||r.internal_work||r.no_charge||r.included_loading||r.unit_price!=null||r.kdv_rate!=null||r.kdv_included!=null)throw Error('Sözleşme fiyatı için güncel şantiye sürümü ve ana/ek iş kapsamı gerekli.');}
     if(Object.hasOwn(r,'included_loading')||Object.hasOwn(r,'included_transport_source')){if(r.kind!=='work'||r.included_loading!==true||r.work_type!=='Yükleme'||r.quantity!==1||r.unit!=='Adet'||!text(r.included_transport_source)||r.included_transport_source.length>120||r.unit_price!=null||r.kdv_rate!=null||r.kdv_included!=null||r.contract_included||r.internal_work||r.yard_receipt)throw Error('Dahil yükleme yalnız ayrı ücret ve saat/sefer belirtmeyen tek çalışma kaydı olabilir.');}
     for(const k of ['internal_work','yard_receipt'])if(Object.hasOwn(r,k)&&(r.kind!=='work'||r[k]!==true))throw Error('İç iş/depo kabul işareti yalnız açıkça onaylanmış işte kullanılabilir.');
     if(r.yard_receipt&&(!r.internal_work||r.unit!=='Sefer'||!text(r.material)||!text(r.dump_site)))throw Error('Depo kabulü için iç iş, malzeme, sefer ve kendi depo sahası gerekli.');
@@ -127,6 +128,8 @@ export function readHistoryPackage(value) {
       "included_transport_source",
       "internal_work",
       "yard_receipt",
+      "contract_priced",
+      "contract_extra",
       "contract_included",
       "contract_revision",
       "unit_price",
@@ -366,6 +369,13 @@ export function prepareHistory(
             w.yard_receipt=true;
           }
           const applied=applyYard(data,w);if(applied.price_snapshot?.price_source!=='İç iş (kendi depo)')throw Error('İç iş kartı eşleşmedi');Object.assign(w,applied);
+        } else if(r.contract_priced===true){
+          const site=(data.sites||[]).find(s=>s.id===site_id&&isActive(s));
+          if(!site||site.active===false||site.updated_at!==r.contract_revision||site.customer_id!==customer_id||site.deal?.basis!=='Sefer'||checkDeal(site.deal))throw Error('Sefer sözleşmesi veya şantiye değişmiş; güncel kapsamı kontrol edin.');
+          if(!r.contract_extra&&r.unit!=='Sefer')throw Error('Ana sefer sözleşmesi yalnız sefer biriminde uygulanır.');
+          const applied=applyJob(data,w,{extra:r.contract_extra});
+          if(applied.job_extra!==r.contract_extra||applied.price_snapshot?.price_source!==(r.contract_extra?DEAL_EXTRA:DEAL_SEFER)||!(applied.price_snapshot.amount>0))throw Error('Onaylanan sözleşme ana/ek iş fiyatı tek olarak bulunamadı.');
+          Object.assign(w,applied);
         } else if (r.contract_included===true) {
           const site=(data.sites||[]).find(s=>s.id===site_id&&isActive(s));
           if (!site || site.active===false || site.updated_at!==r.contract_revision ||
