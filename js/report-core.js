@@ -1,3 +1,4 @@
+import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
 import {buildTankReport} from './tank-report.js';
@@ -27,6 +28,7 @@ const unitsText = (u) => Object.entries(u).filter(([, q]) => q).map(([k, q]) => 
 // Sunum: TL ve litre asla toplanmaz; ikisi de varsa ayrı birimleriyle gösterilir.
 const amountText = (amount, fuelL) => [amount || !fuelL ? tl(amount) : "", fuelL ? `${num(fuelL)} L mazot` : ""].filter(Boolean).join(" · ");
 function workAmountText(x) {
+  if(isFreeWork(x.w))return 'Bedelsiz';
   if(isIncludedLoading(x.w)) return INCLUDED_LOADING;
   if (x.amount || x.fuelL) return amountText(x.amount, x.fuelL);
   if (x.included) return "Sözleşmeye dahil";

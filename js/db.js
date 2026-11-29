@@ -156,7 +156,7 @@ function linkedWorkSlip(data, work) {
 function financeGuardStores(store, delta) {
   if(['fuel_records','cari_movements'].includes(store))return ['meta'];
   if (store === 'sites' && 'customer_id' in delta) return HISTORY_STORES;
-  if (store === 'work_records') return ['hakedis', 'slips'];
+  if (store === 'work_records') return ['hakedis', 'slips', 'cash_records'];
   if (store === 'fuel_tank_movements') return ['pending_fuel_records'];
   if (store === 'hakedis') return ['cari_movements'];
   if (store === 'cash_records') return ['cari_movements', 'bank_movements', 'settlement_allocations'];
@@ -166,8 +166,10 @@ function assertFinancialEdit(store, current, next, delta, data) {
   if (!current || current.deleted_at) throw financeError('Kayıt değişmiş veya silinmiş; yeniden açın.', 'STALE');
   if(['fuel_records','cari_movements'].includes(store)&&data.meta?.some(m=>m.key?.startsWith('customer-paid-fuel:')))assertPaidFuelEdit(store,current,next,data.meta);
   const changes = keys => keys.some(key => key in delta && changedField(current, next, key));
+  if(store==='work_records'&&current.no_charge===true&&changes(['no_charge']))throw financeError('Bedelsiz çalışma işareti ayrı kaldırılamaz.','FINANCE_LOCKED');
+  if(store==='work_records'&&(data.cash_records||[]).some(c=>isActive(c)&&c.remote_cost_review_id&&c.work_record_id===current.id)&&changes(['date','customer_id','site_id','vehicle_id','personnel_id','quarry_id','history_source','deleted_at']))throw financeError('Kasa kaydına bağlı işin tarafı ve kaynak bağlantısı ayrı değiştirilemez.','FINANCE_LOCKED');
   if(store==='work_records'&&current.included_loading===true&&changes(['included_loading','included_in_work_id','included_transport_source','quantity','unit','unit_price','work_type','date','customer_id','site_id','vehicle_id','personnel_id','price_snapshot','customer_fuel_allowance_l','fuel_rule_id']))throw financeError('Nakliye bedeline dahil çalışma ayrı miktar veya ücretli işe çevrilemez.','FINANCE_LOCKED');
-  if(current.remote_cost_review_id&&['fuel_records','cash_records'].includes(store)&&changes(['remote_cost_review_id','date','vehicle_id','personnel_id','amount','total','liters','unit_price','fuel_source','cash_record_id','source_store','source_id','cash_type','payment_method','deleted_at']))throw financeError('Bağlı yakıt ve kasa kaydı ayrı değiştirilemez; mali kaynağı birlikte kontrol edin.','FINANCE_LOCKED');
+  if(current.remote_cost_review_id&&['fuel_records','cash_records','expense_records','cari_movements'].includes(store)&&changes(['remote_cost_review_id','date','customer_id','site_id','vehicle_id','personnel_id','quarry_id','amount','total','net_amount','kdv_amount','kdv_rate','liters','unit_price','fuel_source','cash_record_id','work_record_id','source_store','source_id','cash_type','cash_status','payment_method','reimbursement_status','type','ref_id','history_source','deleted_at']))throw financeError('Bağlı yakıt ve kasa kaydı ayrı değiştirilemez; mali kaynağı birlikte kontrol edin.','FINANCE_LOCKED');
   if (store === 'contracts' && (current.status === 'İmzalandı' || current.signed_at || current.signed_snapshot))
     throw financeError('Sözleşme imzalanmış; eski ekran imzalı kaydı değiştiremez. Güncel sözleşmeyi açın.', 'SIGNED_LOCKED');
   if (store === 'slips' && (current.status === 'İmzalandı' || current.signed_at || current.signature_attachment_id) &&

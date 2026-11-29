@@ -1,3 +1,4 @@
+import {freeWorkSnapshot} from './free-work-core.js';
 import {includedLoadingSnapshot} from './included-loading-core.js';
 import {applyYard} from './yard-core.js';
 import {applyJob,isIncluded,checkDeal} from './job-core.js';
@@ -69,6 +70,7 @@ export function readHistoryPackage(value) {
       "vehicle",
       "personnel",
       "dump_site",
+      "dump_area",
       "quarry",
     ])
       if (r[k] != null && (typeof r[k] !== "string" || r[k].length > 200))
@@ -96,6 +98,9 @@ export function readHistoryPackage(value) {
     if(Object.hasOwn(r,'included_loading')||Object.hasOwn(r,'included_transport_source')){if(r.kind!=='work'||r.included_loading!==true||r.work_type!=='Yükleme'||r.quantity!==1||r.unit!=='Adet'||!text(r.included_transport_source)||r.included_transport_source.length>120||r.unit_price!=null||r.kdv_rate!=null||r.kdv_included!=null||r.contract_included||r.internal_work||r.yard_receipt)throw Error('Dahil yükleme yalnız ayrı ücret ve saat/sefer belirtmeyen tek çalışma kaydı olabilir.');}
     for(const k of ['internal_work','yard_receipt'])if(Object.hasOwn(r,k)&&(r.kind!=='work'||r[k]!==true))throw Error('İç iş/depo kabul işareti yalnız açıkça onaylanmış işte kullanılabilir.');
     if(r.yard_receipt&&(!r.internal_work||r.unit!=='Sefer'||!text(r.material)||!text(r.dump_site)))throw Error('Depo kabulü için iç iş, malzeme, sefer ve kendi depo sahası gerekli.');
+    if(Object.hasOwn(r,'no_charge')&&(r.kind!=='work'||r.no_charge!==true||!WORK_TYPES.includes(r.work_type)||!WORK_UNITS.includes(r.unit)||typeof r.quantity!=='number'||!Number.isFinite(r.quantity)||r.quantity<=0||r.quantity>1e6||(r.unit==='Sefer'&&!Number.isInteger(r.quantity))||r.unit_price!=null||r.kdv_rate!=null||r.kdv_included!=null||r.contract_included||r.internal_work||r.included_loading))throw Error('Bedelsiz iş yalnız açık onayla, ayrı fiyat ve KDV eklenmeden kaydedilir.');
+    if(Object.hasOwn(r,'tonnage')||Object.hasOwn(r,'tonnage_scope')){if(r.kind!=='work'||!FIELD_METADATA.dump_area.applies_to.includes(r.work_type)||typeof r.tonnage!=='number'||!Number.isFinite(r.tonnage)||r.tonnage<=0||r.tonnage>1e6||!['total','per_trip'].includes(r.tonnage_scope)||r.unit!=='Sefer')throw Error('Tonaj yalnız nakliye seferinde açık toplam/sefer kapsamıyla kaydedilir.');}
+    if(Object.hasOwn(r,'dump_area')&&(r.kind!=='work'||typeof r.dump_area!=='string'||!text(r.dump_area)||r.dump_area.length>200||text(r.dump_site)||!FIELD_METADATA.dump_area.applies_to.includes(r.work_type)))throw Error('Metin varış yeri yalnız nakliye işinde, saha kartıyla çelişmeden kullanılabilir.');
     // Allowlist, excluding executable content, IDs, financial locks and arbitrary backup fields.
     const fields = [
       "row_id",
@@ -109,8 +114,12 @@ export function readHistoryPackage(value) {
       "work_type",
       "quantity",
       "unit",
+      "tonnage",
+      "tonnage_scope",
+      "no_charge",
       "material",
       "dump_site",
+      "dump_area",
       "quarry",
       "description",
       "review_notes",
@@ -331,17 +340,19 @@ export function prepareHistory(
           dump_site_id,
           quarry_id,
           dump_area:
-            registry.dump_sites.find((d) => d.id === dump_site_id)?.name || "",
+            registry.dump_sites.find((d) => d.id === dump_site_id)?.name || text(r.dump_area),
           quarry: registry.quarries.find((d) => d.id === quarry_id)?.name || "",
           slip_status: "Fiş Yok",
           price_snapshot: null,
         };
+        if(r.tonnage!=null){w.tonnage=r.tonnage;w.tonnage_scope=r.tonnage_scope;}
         if (r.transport_group_key) {
           if (!groupIds.has(r.transport_group_key))
             groupIds.set(r.transport_group_key, newRecord().id);
           w.transport_group_id = groupIds.get(r.transport_group_key);
         }
-        if(r.included_loading===true){
+        if(r.no_charge===true){w.no_charge=true;w.price_snapshot=freeWorkSnapshot();}
+        else if(r.included_loading===true){
           const parents=(data.work_records||[]).filter(x=>isActive(x)&&x.history_source?.row_id===r.included_transport_source&&x.date===r.date&&x.customer_id===customer_id&&x.unit==='Sefer'&&Number(x.quantity)>0);
           if(parents.length!==1)throw Error('Dahil yüklemenin kayıtlı nakliyesi tek ve aynı tarih/müşteriye ait olmalı.');
           if((data.work_records||[]).some(x=>isActive(x)&&x.included_loading===true&&x.date===r.date&&x.customer_id===customer_id&&x.personnel_id===personnel_id&&x.vehicle_id===vehicle_id))throw Error('Bu personel/makine için dahil yükleme zaten kayıtlı; ikinci satır yazılmaz.');

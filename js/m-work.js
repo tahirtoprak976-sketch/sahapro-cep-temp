@@ -1,3 +1,4 @@
+import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading,includedLoadingQuantity} from './included-loading-core.js';
 import {priceVehicleContext} from "./core.js";
 import {slipWorkState,slipWorkCandidates} from './digital-slip-core.js';
@@ -154,7 +155,7 @@ async function workList(ctx) {
         <div class="work-explorer-row-head"><strong>${esc(names.customers[w.customer_id] || "Müşteri yok")}</strong><strong class="work-explorer-quantity">${isIncludedLoading(w)?esc(includedLoadingQuantity(w)):fmtNum(w.quantity)+" "+esc(w.unit || "")}</strong></div>
         <div class="small">${esc(w.work_type || "İş")}${w.site_id ? " · " + esc(names.sites[w.site_id] || "Şantiye arşivde") : ""}</div>
         <div class="small muted">${esc(names.vehicles[w.vehicle_id] || "Araç belirtilmedi")} · ${esc(names.personnel[w.personnel_id] || "Personel belirtilmedi")}</div>
-        <div class="work-explorer-row-tags">${isIncludedLoading(w)?badge("Nakliye bedeline dahil · ayrı ücret yok","info"):""}${w.slip_id || w.digital_slip_no ? badge(w.digital_slip_no ? "Dijital fiş" : "Fişli", "ok") : w.slip_status === "Fiş Var" ? badge("Fiş Var", "info") : badge("Fiş yok", "")}${flags.fiyatsiz ? badge("Fiyat yok", "warn") : ""}${flags.driver ? badge("Şoförden", "info") : ""}${Number(w.customer_fuel_allowance_l)>0 ? badge("Mazot karşılığı", "info") : ""}${w.slip_no || w.digital_slip_no ? `<span class="tiny muted">${esc(w.slip_no || w.digital_slip_no)}</span>` : ""}</div>
+        <div class="work-explorer-row-tags">${isFreeWork(w)?badge('Bedelsiz','info'):''}${isIncludedLoading(w)?badge("Nakliye bedeline dahil · ayrı ücret yok","info"):""}${w.slip_id || w.digital_slip_no ? badge(w.digital_slip_no ? "Dijital fiş" : "Fişli", "ok") : w.slip_status === "Fiş Var" ? badge("Fiş Var", "info") : badge("Fiş yok", "")}${flags.fiyatsiz ? badge("Fiyat yok", "warn") : ""}${flags.driver ? badge("Şoförden", "info") : ""}${Number(w.customer_fuel_allowance_l)>0 ? badge("Mazot karşılığı", "info") : ""}${w.slip_no || w.digital_slip_no ? `<span class="tiny muted">${esc(w.slip_no || w.digital_slip_no)}</span>` : ""}</div>
       </a>`;
     };
     let shown = 0;
