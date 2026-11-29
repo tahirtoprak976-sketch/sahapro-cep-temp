@@ -1,0 +1,15 @@
+{
+  "format":"SAHAPRO_LIVE_MIRROR_V1",
+  "business_writer":"paired phone, existing approved typed packets",
+  "primary_ready":false,
+  "source":"single coherent IndexedDB transaction: 50 entity stores, attachments, nine allowlisted business settings",
+  "authentication":"device bearer hashed SHA256; enabled and unexpired paired device; service-only fixed RPC; private RLS tables",
+  "publish":"source device binding, optimistic base revision, immutable content hashes, full manifest, partial uploads invisible until atomic finish",
+  "retry":"same chunk and finish are idempotent; lost finish receipt recovered by exact source hash; changed source recaptures, content deduplicated",
+  "conflict":"old local cursor, wrong source device, or hard deletion stops; no automatic overwrite or last-write-wins",
+  "files":"original bytes and metadata, 192KiB chunks, full-file SHA256 at commit, previous content retained",
+  "lifecycle":"owner app visible, unlocked, online and paired; Web Lock single sender; after commits and every 60seconds; unchanged full hashes confirm freshness without a data revision; stop/revoke checked before each request",
+  "limits":{"manifest_bytes":800000,"entities":10000,"files":500,"file_bytes":134217728,"database_guard_bytes":419430400},
+  "not_included":["drafts","credentials","automatic server-to-phone overwrites","background execution when Android suspends app","unapproved business writes"],
+  "rollback":"disable mirror_heads.enabled; existing business flows and original verified snapshot remain; no IndexedDB schema migration"
+}

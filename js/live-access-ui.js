@@ -1,4 +1,6 @@
 import {esc,qs} from './ui.js';
+import * as db from './db.js';
+import {checkCentralMirror} from './central-mirror-runner.js';
 import {reauth} from './security.js';
 import {remoteAuthority} from './remote-approved-db.js';
 import {getLiveAccess,putLiveAccess} from './secure-transfer-db.js';
@@ -8,8 +10,8 @@ export async function mountLiveAccess(host){
  const panel=document.createElement('section');panel.className='slip-panel';panel.dataset.liveAccess='';host.append(panel);
  let busy=false;
  async function render(){
-  const config=await getLiveAccess();if(!panel.isConnected)return;
-  panel.innerHTML=`<h2>Canlı Sohbet Bağlantısı</h2><p>İzin verdiğinizde bu sohbetten müşteri, şantiye, filo, personel, ocak, döküm ve fiyat kartları ile iş sözleşmeleri okunabilir. Yanıtlar şifreli gönderilir. Telefon açık, çevrimiçi ve kilidi çözülmüş olmalıdır. Kayıtlar telefonda kalır.</p><p><strong>${config?.enabled?'Canlı bağlantı açık':'Canlı bağlantı kapalı'}</strong></p>${config?.enabled?`<p>Onaylı kayıt aktarımı: ${config.allow_writes?'Açık; mevcut kayıt denetimleri geçerli':'Kapalı'}</p><button class="btn" data-live-check>Şimdi Kontrol Et</button><button class="btn danger" data-live-stop>Canlı Bağlantıyı Kapat</button>`:`<form data-live-form><label class="field">Bu telefon için hazırlanan gizli bağlantı kodu<input name="live_code" type="password" autocomplete="off" required maxlength="90"></label><label><input name="read_consent" type="checkbox" required> Kart ve sözleşme bilgilerimi bu sohbetle paylaşmayı onaylıyorum.</label><label><input name="allow_writes" type="checkbox"> Sohbette onayladığım paketler mevcut doğrulamalarla kaydedilebilsin. Peşin işlerin telefondaki onayı korunur.</label><button class="btn primary" type="submit">Canlı Bağlantıyı Aç</button></form>`}<p role="status" data-live-status></p>`;
+  const config=await getLiveAccess(),mirror=await db.metaGet('central_mirror_status_v1');if(!panel.isConnected)return;
+  panel.innerHTML=`<h2>Canlı Sohbet Bağlantısı</h2><p>İzin verdiğinizde bu sohbetten müşteri, şantiye, filo, personel, ocak, döküm ve fiyat kartları ile iş sözleşmeleri okunabilir. Yanıtlar şifreli gönderilir. Telefon açık, çevrimiçi ve kilidi çözülmüş olmalıdır. Etkinleştirilmiş merkezi kopya varsa kayıtlar ve ek dosyalar doğrulanarak merkeze de aktarılır. Asıl kayıtlar telefonda korunur.</p><p><strong>${config?.enabled?'Canlı bağlantı açık':'Canlı bağlantı kapalı'}</strong></p>${config?.enabled?`<p>Onaylı kayıt aktarımı: ${config.allow_writes?'Açık; mevcut kayıt denetimleri geçerli':'Kapalı'}</p><p data-central-copy>${mirror?.state==='verified'?'Merkezi kopya doğrulandı · '+esc(new Date(mirror.at).toLocaleString('tr-TR')):mirror?.state==='waiting'?esc(mirror.message):'Merkezi kopya kontrolü bekleniyor.'}</p><button class="btn" data-live-check>Şimdi Kontrol Et</button><button class="btn danger" data-live-stop>Canlı Bağlantıyı Kapat</button>`:`<form data-live-form><label class="field">Bu telefon için hazırlanan gizli bağlantı kodu<input name="live_code" type="password" autocomplete="off" required maxlength="90"></label><label><input name="read_consent" type="checkbox" required> Kart ve sözleşme bilgilerimi bu sohbetle paylaşmayı onaylıyorum.</label><label><input name="allow_writes" type="checkbox"> Sohbette onayladığım paketler mevcut doğrulamalarla kaydedilebilsin. Peşin işlerin telefondaki onayı korunur.</label><button class="btn primary" type="submit">Canlı Bağlantıyı Aç</button></form>`}<p role="status" data-live-status></p>`;
   qs('[data-live-form]',panel)?.addEventListener('submit',async e=>{
    e.preventDefault();if(busy)return;busy=true;const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
    try{
@@ -24,7 +26,9 @@ export async function mountLiveAccess(host){
    }catch(e){qs('[data-live-status]',panel).textContent=e.message;}finally{busy=false;if(button.isConnected)button.disabled=false;}
   });
   qs('[data-live-stop]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{if(!await reauth('Canlı paylaşımı kapat'))return;await stopLiveAccess();await render();}finally{busy=false;}});
-  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();qs('[data-live-status]',panel).textContent='Kontrol tamamlandı; açık form veya kilit varsa talepler bekler.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
+  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();await checkCentralMirror();qs('[data-live-status]',panel).textContent='Kontrol tamamlandı; açık form veya kilit varsa talepler bekler.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
  }
+ const onMirror=async()=>{if(!panel.isConnected)return;const s=await db.metaGet('central_mirror_status_v1'),el=qs('[data-central-copy]',panel);if(el)el.textContent=s?.state==='verified'?'Merkezi kopya doğrulandı · '+new Date(s.at).toLocaleString('tr-TR'):s?.message||'Merkezi kopya kontrolü bekleniyor.';};
+ window.addEventListener('sp-central-mirror',onMirror);const observer=new MutationObserver(()=>{if(!panel.isConnected){window.removeEventListener('sp-central-mirror',onMirror);observer.disconnect();}});observer.observe(document.body,{childList:true,subtree:true});
  await render();
 }
