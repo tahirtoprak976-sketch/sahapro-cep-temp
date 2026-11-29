@@ -1,6 +1,6 @@
 import {businessRuleGuidance,businessRules,bossDispatch} from './assistant-business-rules.js';
 import {prepareSourcePlan,sourceProof,carrySourceProof,registeredMatches,OPERATIONAL_GUIDANCE} from './assistant-source-context.js';
-import {fillWorkEvidence,annotateConfidence} from './assistant-confidence.js';
+import {fillWorkEvidence,annotateConfidence,workSelectionReady} from './assistant-confidence.js';
 import {isMachineKind,canonicalVehicleType,vehicleTypeRequested} from "./vehicle-type-core.js";
 import {assertAssistantPlan,rowEvidence,PLAN_LIMITS} from './assistant-safety.js';
 import {recordLocalText} from './record-notes.js';
@@ -719,7 +719,7 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
     }
     r.ai = { customer_id: r.customer_id, new_customer: r.new_customer, site_id: r.site_id, vehicle_id: r.vehicle_id, work_type: r.work_type, quantity: r.quantity, unit: r.unit };
     r.issues = issues;
-    r.ok = !!((r.customer_id || r.new_customer) && r.vehicle_id && r.work_type && r.unit && r.quantity && !r.guessed && !r.hinted && !r.badQuote && !r.ambiguous && !r.badNew && !r.vehicleGuess && !r.dateUnsure && !r.customerGuess && !r.typeDoubt && !r.priceUncertain && !r.parentMismatch && !r.calendarConflict && !r.sourceNeedsMaterial);
+    r.ok = workSelectionReady(r);
     r.fuelAllowance = r.price_pending?null:fuelAllowance(d, r, w.quote && quoteFound(w.quote, message) ? String(w.quote) : message);
     // Alan kaynakları (kartta görünür): mesajdan / kayıtlı takma addan / geçmiş işlerden tahmin / fiyat listesinden / şoför ekranından
     {
