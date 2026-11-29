@@ -1,3 +1,4 @@
+import {APP_VERSION} from './core.js';
 // Separate AES-GCM domain from the existing approved-packet mailbox.
 export const LIVE_FORMAT='SAHAPRO_LIVE_ACCESS_V1';
 export const LIVE_URL='https://oumoklilsujvjikjvtwu.supabase.co/functions/v1/solo-access';
@@ -37,5 +38,5 @@ export function catalogSpec(request){
 }
 export function catalogPage(request,rows){
  const spec=catalogSpec(request),sorted=rows.filter(r=>typeof r.id==='string'&&r.id>spec.after).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),page=sorted.slice(0,spec.limit);
- return {store:spec.store,rows:page.map(r=>Object.fromEntries([...fields[spec.store],'deleted_at'].filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]]))),next:sorted.length>spec.limit?page.at(-1).id:null,read_at:new Date().toISOString()};
+ return {app_version:APP_VERSION,store:spec.store,rows:page.map(r=>Object.fromEntries([...fields[spec.store],'deleted_at'].filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]]))),next:sorted.length>spec.limit?page.at(-1).id:null,read_at:new Date().toISOString()};
 }

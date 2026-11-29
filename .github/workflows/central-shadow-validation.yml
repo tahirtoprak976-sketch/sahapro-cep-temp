@@ -13,6 +13,9 @@ on:
       - 'tools/e2e/backup_intake152.py'
       - 'tests/backup-intake152.test.mjs'
       - 'js/central-mirror*.js'
+      - 'js/fuel-barter*.js'
+      - 'tests/fuel-barter154.test.mjs'
+      - 'tools/e2e/fuel_barter154.py'
       - 'infrastructure/live-mirror/**'
       - 'tools/central-mirror*.mjs'
       - 'tools/e2e/*mirror153.py'
@@ -48,7 +51,7 @@ jobs:
       - name: Trust only this checked-out repository inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Native backup and private operator tests
-        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
+        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/fuel-barter154.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
       - name: Install SQL client for the disposable test database
         run: |
           apt-get update
@@ -89,6 +92,7 @@ jobs:
           trap 'kill "$server_pid" || true' EXIT
           /tmp/intake152-venv/bin/python tools/e2e/backup_intake152.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python tools/e2e/central_mirror153.py http://127.0.0.1:8899/
+          /tmp/intake152-venv/bin/python tools/e2e/fuel_barter154.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python -m pip install Pillow==13.0.0
           /tmp/intake152-venv/bin/python tools/e2e/upgrade_mirror153.py --source-root .
       - name: Prove the application and source files were not rewritten during tests
