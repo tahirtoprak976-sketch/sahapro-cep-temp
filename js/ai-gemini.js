@@ -102,6 +102,11 @@ async function call(path, key, body, fetchFn) {
       const wait = msg.match(/retry in\s*([\dhms.]+)/i)?.[1]?.replace(/\.\d+s$/, "s");
       const e = new Error("Gemini kotası doldu" + (wait ? `, yaklaşık ${wait} sonra` : ", biraz sonra") + " tekrar deneyin.");
       e.code = "RATE";e.status=res.status;e.model=model;
+      const after=res.headers?.get?.('retry-after'),hint=String(data?.error?.details?.find?.(x=>x.retryDelay)?.retryDelay||'');
+      const headerMs=after&&/^\d+(?:\.\d+)?$/.test(after)?Number(after)*1000:Date.parse(after||'')-Date.now();
+      const delay=/^(\d+(?:\.\d+)?)s$/.exec(hint)||/retry in\s*(\d+(?:\.\d+)?)s/i.exec(msg);
+      const retryMs=Math.max(Number.isFinite(headerMs)?headerMs:0,delay?Number(delay[1])*1000:0);
+      if(retryMs>0)e.retryAfterMs=Math.ceil(retryMs);
       throw e;
     }
     // Model kapatılmış / yeni anahtarlara verilmiyor / bu istekte desteklenmiyor → başka modele geçilebilir
@@ -188,6 +193,7 @@ export async function withModelFallback(db, run, { fetchFn, onSwitch, onRetry, s
         if(await pause(e)) continue;
         break;
       }
+      if(e.code==='RATE'&&!(await pause(e)))break;
       if (!pool) {
         const cached = await db.metaGet("gemini_model_list");
         pool = Array.isArray(cached) ? cached.filter(id=>typeof id==='string') : [];

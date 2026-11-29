@@ -1,4 +1,4 @@
-import {invalidateConfidenceDate,confidenceReady} from './assistant-confidence.js';
+import {invalidateConfidenceDate,confidenceReady,workSelectionReady} from './assistant-confidence.js';
 import {VEHICLE_TYPES,canonicalVehicleType,vehicleTypeInText,vehicleTypeMatches,genericVehicleType,documentVehicleType} from "./vehicle-type-core.js";
 // Asistan — fotoğraftan döküm/kantar fişi ve araç/personel belgesi (bitiş tarihi) okuma. SAF katman.
 // Kural aynı: fiş numarası, tonaj, tarih ve plaka FOTOĞRAFIN YAZISINDA geçmeli; geçmeyen satır işaretsiz gelir.
@@ -412,7 +412,7 @@ export function mergeTicketsIntoWorks(v, { photoCount = 0, d = null, message = n
     }
     invalidateConfidenceDate(w);
     if ("ok" in w)
-      w.ok = !!((w.customer_id || w.new_customer) && w.vehicle_id && w.work_type && w.unit && w.quantity && !w.guessed && !w.hinted && !w.badQuote && !w.ambiguous && !w.badNew && !w.vehicleGuess && !w.dateUnsure && !w.customerGuess && !w.typeDoubt && !w.pasteDup && !w.splitDup && !w.priceUncertain && !w.parentMismatch && confidenceReady(w));
+      w.ok = workSelectionReady(w);
     if (w.unit === "Ton" && t.tonnage && Math.abs((Number(w.quantity) || 0) - w.tonnage) > 0.05) w.issues.push(`Fişte ${w.tonnage} ton yazıyor, işte ${w.quantity} ton`);
     w.merged_ticket = true;
   }

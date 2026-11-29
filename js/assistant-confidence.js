@@ -209,3 +209,11 @@ export function annotateConfidence(r,kind,{d,text,fullMessage=text,today,origina
 }
 export function confidenceValue(row,key,fallback){const f=row.fieldConfidence?.[key];return f?(f.rejected?null:f.level===CONFIDENCE.UNKNOWN?fallback:f.value):fallback;}
 export function invalidateConfidenceDate(row){if(row.fieldConfidence&&row.dateUnsure){if(!row.fieldConfidence.date?.suggestedValue)row.fieldConfidence.date=unknown('Mesaj/fişte tarih doğrulanmalı');delete row.fieldConfidence.effective_unit_price;}}
+
+// A receipt reread supplies evidence, never permission to clear an earlier hold.
+export function workSelectionReady(r){
+ return !!((r.customer_id||r.new_customer)&&r.vehicle_id&&r.work_type&&r.unit&&Number(r.quantity)>0&&
+ !['guessed','hinted','badQuote','ambiguous','badNew','vehicleGuess','dateUnsure','dateConflict','calendarConflict','customerGuess','typeDoubt','pasteDup','splitDup','driverDup','priceUncertain','parentMismatch','sourceNeedsMaterial','sourceUncertain','needsApproval'].some(k=>r[k])&&
+ (r.price_pending||!r.priceInfo?.ambiguous)&&confidenceReady(r,'work'));
+}
+export function unconfirmedWorkDateConflict(r){return !!(r.calendarConflict||r.dateConflict||r.fieldConfidence?.date?.conflict);}

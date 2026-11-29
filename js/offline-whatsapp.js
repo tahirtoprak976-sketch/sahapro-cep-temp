@@ -121,3 +121,5 @@ export function offlinePlan(raw,{d,today,rules=''}){
  result._bulkRaw={works:[],fuel:[]};
  return result;
 }
+
+export {lineContexts as offlineLineContexts};

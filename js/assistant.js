@@ -1,3 +1,4 @@
+import {workSelectionReady,unconfirmedWorkDateConflict} from './assistant-confidence.js';
 import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './assistant-document-read.js';
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
 import {saveMaintenanceReview} from './maintenance-review-db.js';
@@ -1313,6 +1314,12 @@ async function save(ctx, out, v, d, { message, files }) {
     .filter((c) => qs("[data-pick]", c).checked)
     .sort((a, b) => (["card", "memory", "tank", "price", "action", "setting"].includes(a.dataset.kind) ? 0 : 1) - (["card", "memory", "tank", "price", "action", "setting"].includes(b.dataset.kind) ? 0 : 1));
   if (!cards.length) return toast("Kaydedilecek kart seçin", "err");
+  for(const card of cards.filter(c=>c.dataset.kind==='work')){
+    if(unconfirmedWorkDateConflict(v.works[Number(card.dataset.i)])){
+      openReviewCard(card);qs('[name=date]',card)?.focus();
+      return toast('İş tarihi mesaj / fiş ile çelişiyor. Tarih alanını veya tarih sorusunu açıkça doğrulayın; hiçbir kart kaydedilmedi.','err');
+    }
+  }
   const workflowRows=v._workflow?.read().filter(r=>r.selected)||[];
   const {effectiveRules}=await import('./assistant-rules.js');
   if(v._businessRulesSnapshot!==undefined&&v._businessRulesSnapshot!==effectiveRules(await db.metaGet("assistant_rules")))throw Error("Asistan kuralları değişti. Kaydetmeden önce mesajı yeniden kontrol edin.");
@@ -2215,9 +2222,15 @@ export async function rereadSlips(db, v, imgParts, d, today,{scope}={}) {
     if (!w.tonnage && tons.length) { w.tonnage = Math.round(tons.reduce((n, r) => n + r.net_ton, 0) * 100) / 100; got.push(w.tonnage + " ton"); }
     if (!w.slip_no && nos.length) { w.slip_no = nos.join(", ").slice(0, 120); got.push("fiş no " + w.slip_no); }
     const dates = [...new Set(rows.map((r) => r.date).filter(Boolean))];
-    if (w.dateUnsure && dates.length === 1) {
+    if(dates.length===1&&w.date&&dates[0]!==w.date&&w.fieldConfidence?.date?.level==='KESIN'){
+      w.calendarConflict=true;w.dateConflict=true;w.dateUnsure=true;
+      w.fieldConfidence.date={...w.fieldConfidence.date,level:'BILINMIYOR',value:null,conflict:true,photoConflict:true,suggestedValue:w.date,reason:'Mesaj ve ikinci fiş okumasının tarihi çelişiyor; tarihi siz doğrulayın'};
+      w.issues.push('İkinci fiş tarihi mesaj tarihiyle çelişiyor; iş tarihini doğrulayın.');
+    }
+    if (w.dateUnsure && !unconfirmedWorkDateConflict(w) && dates.length === 1) {
       w.date = dates[0];
       w.dateUnsure = false;
+      if(w.fieldConfidence)w.fieldConfidence.date={value:w.date,level:'KESIN',reason:'İkinci okumada doğrulanan fiş tarihi',source:'ticket_reread'};
       w.issues = w.issues.filter((x) => !/İş tarihi mesajda yazmıyor|Tarih fişten alındı/.test(x));
       got.push("tarih " + dates[0].split("-").reverse().join("."));
     }
@@ -2225,7 +2238,7 @@ export async function rereadSlips(db, v, imgParts, d, today,{scope}={}) {
     if (mat && !w.material) w.material = mat;
     if (got.length) w.issues.push("Fişten okundu: " + got.join(", "));
     if ("ok" in w)
-      w.ok = !!((w.customer_id || w.new_customer) && w.vehicle_id && w.work_type && w.unit && w.quantity && !w.guessed && !w.hinted && !w.badQuote && !w.ambiguous && !w.badNew && !w.vehicleGuess && !w.dateUnsure && !w.customerGuess && !w.typeDoubt && !w.pasteDup && !w.splitDup);
+      w.ok = workSelectionReady(w);
   }
 }
 

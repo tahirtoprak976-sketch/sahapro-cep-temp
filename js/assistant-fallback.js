@@ -2,6 +2,8 @@
 // "Kaydedilecek bir şey bulunamadı" demek yerine mesajda görülen olası iş / yakıt satırları, EKSİK bilgileriyle gösterilir.
 // Hiçbiri kendiliğinden kaydedilmez ya da işaretlenmez; kullanıcı formda tamamlayıp kaydeder. Eksik bilgi uydurulmaz.
 import { analyzeMessage } from "./message-engine.js";
+import {offlineBlocks,offlineLineContexts} from './offline-whatsapp.js';
+import {foldTr} from './parser.js';
 
 const FUEL = /(\d+(?:[.,]\d+)?)\s*(?:lt|litre|l)\b[^\n.]*?(?:mazot|motorin|yakıt|yakit)|(?:mazot|motorin|yakıt|yakit)[^\n.]*?(\d+(?:[.,]\d+)?)\s*(?:lt|litre|l)\b/giu;
 const RECEIVED = /(alındı|alindi|aldık|aldik|aldım|aldim|verdi|getirdi|gönderdi|gonderdi)/i;
@@ -26,16 +28,26 @@ export function localCandidates(message, d, today) {
       label: [nm("customers", r.customer_id), nm("sites", r.site_id), r.work_type].filter(Boolean).join(" · ") || "iş", missing });
   }
   // Yakıt: yalnız litre ve yakıt kelimesi birlikteyse. Kaynak (müşteri mi verdi, depodan mı, istasyon mu) ve araç kendiliğinden seçilmez.
-  const lines = text.split(/\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i] + (lines[i + 1] && !/^\s*\[?\d{1,2}[./]\d{1,2}[./]\d{2,4}/.test(lines[i + 1]) ? " " + lines[i + 1] : "");
-    for (const m of ln.matchAll(FUEL)) {
-      const L = Number(String(m[1] || m[2]).replace(",", "."));
-      if (!(L > 0) || out.fuel.some((f) => f.liters === L && f.line === i)) continue;
-      const fromCustomer = RECEIVED.test(ln) && FROM_SITE.test(ln);
-      out.fuel.push({ line: i, liters: L, date: out.works[0]?.date || today, customer_id: fromCustomer ? out.works[0]?.customer_id || null : null,
-        hint: fromCustomer ? "müşteriden / şantiyeden alınmış görünüyor (müşteri verdi olabilir) — kaynağı doğrulayın" : "kaynağı yazmıyor (depo, istasyon ya da müşteri)",
-        missing: ["hangi araca verildiği", ...(fromCustomer ? [] : ["kaynak"])] });
+  let line=0;
+  const norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  for(const block of offlineBlocks(text,today)){
+    const contexts=offlineLineContexts(block,today);
+    for(let i=0;i<contexts.length;i++,line++){
+      const current=contexts[i],next=contexts[i+1]?.text||'';
+      // Only a standalone source continuation belongs to this line; never append the next fuel/job.
+      const continuation=/^\s*(?:şantiyeden|santiyeden|müşteriden|musteriden|depodan|istasyondan|petrolden)\s*[.!]?\s*$/i.test(next)?' '+next:'';
+      const ln=current.text+continuation;
+      for(const m of ln.matchAll(FUEL)){
+        const L=Number(String(m[1]||m[2]).replace(',','.'));
+        if(!(L>0)||out.fuel.some(f=>f.line===line&&f.liters===L))continue;
+        const fromCustomer=RECEIVED.test(ln)&&FROM_SITE.test(ln);
+        const candidates=fromCustomer?out.works.filter(w=>w.customer_id&&[nm('customers',w.customer_id),nm('sites',w.site_id)].some(name=>norm(name)&&(' '+norm(ln)+' ').includes(' '+norm(name)+' '))):[];
+        const owners=[...new Set(candidates.map(w=>w.customer_id))];
+        const date=current.level!=='BILINMIYOR'?current.date||'':'';
+        out.fuel.push({line,liters:L,date,customer_id:owners.length===1?owners[0]:null,
+          hint:fromCustomer?'müşteriden / şantiyeden alınmış görünüyor (müşteri verdi olabilir) — kaynağı doğrulayın':'kaynağı yazmıyor (depo, istasyon ya da müşteri)',
+          missing:['hangi araca verildiği',...(fromCustomer?[]:['kaynak']),...(!date?['tarih']:[])]});
+      }
     }
   }
   return out;
