@@ -1,3 +1,4 @@
+import {assertBarterEdit} from './fuel-barter-core.js';
 import {assertPaidFuelEdit,linkedPaidFuel} from './customer-paid-fuel.js';
 import {guardReviewedMaintenanceEdit} from './maintenance-review-core.js';
 import {upgradePersonnelLegal} from './personnel-legal/migration.js';
@@ -163,6 +164,7 @@ function financeGuardStores(store, delta) {
   return [];
 }
 function assertFinancialEdit(store, current, next, delta, data) {
+  assertBarterEdit(store,current,next);
   if (!current || current.deleted_at) throw financeError('Kayıt değişmiş veya silinmiş; yeniden açın.', 'STALE');
   if(['fuel_records','cari_movements'].includes(store)&&data.meta?.some(m=>m.key?.startsWith('customer-paid-fuel:')))assertPaidFuelEdit(store,current,next,data.meta);
   const changes = keys => keys.some(key => key in delta && changedField(current, next, key));
@@ -213,7 +215,7 @@ export async function put(store, rec) {
     const guarded=['fuel_records','cari_movements'].includes(store);
     const stores=[...new Set([store,...(['fuel_tank_movements','fuel_records'].includes(store)?['pending_fuel_records']:[]),...(guarded?['meta']:[])])];
     const t=db.transaction(stores,"readwrite");let error,result;const paid=guarded?t.objectStore('meta').getAll():null;
-    const q=t.objectStore(store).get(rec.id);q.onsuccess=()=>{try{if(paid)assertPaidFuelEdit(store,q.result||{id:rec.id},rec,paid.result);}catch(e){error=e;t.abort();return;}if(store==='fuel_records'&&(q.result?.historical_pending_id||rec.historical_pending_id)){error=Error('Geçmiş yakıt mutabakatı doğrudan değiştirilemez.');t.abort();return;}const write=()=>{const w=t.objectStore(store).put(rec);w.onsuccess=()=>{result=w.result;};};
+    const q=t.objectStore(store).get(rec.id);q.onsuccess=()=>{try{assertBarterEdit(store,q.result,rec);if(paid)assertPaidFuelEdit(store,q.result||{id:rec.id},rec,paid.result);}catch(e){error=e;t.abort();return;}if(store==='fuel_records'&&(q.result?.historical_pending_id||rec.historical_pending_id)){error=Error('Geçmiş yakıt mutabakatı doğrudan değiştirilemez.');t.abort();return;}const write=()=>{const w=t.objectStore(store).put(rec);w.onsuccess=()=>{result=w.result;};};
     if(store==='fuel_tank_movements'){const ids=[...new Set([q.result?.fuel_record_id,rec.fuel_record_id].filter(Boolean))];let left=ids.length;if(!left){write();return;}for(const id of ids){const p=t.objectStore('pending_fuel_records').get(id);p.onsuccess=()=>{if(p.result&&['date','liters','move_type','vehicle_id','personnel_id','fuel_record_id','event_id','deleted_at'].some(k=>changedField(q.result,rec,k))){error=Error('Mutabakat depo eş kaydı doğrudan değiştirilemez.');t.abort();return;}if(!--left)write();};}}
     else if(store==='fuel_records'){const p=t.objectStore('pending_fuel_records').get(rec.id);p.onsuccess=()=>{if(p.result){error=Error('Geçmiş yakıt için ayrılmış kimlik doğrudan kullanılamaz.');t.abort();return;}write();};}else write();};
     t.oncomplete=()=>{recordsCommitted(db.name,[store]);resolve(result);};
@@ -327,6 +329,7 @@ export async function softDelete(store, id, reason) {
   if (store === "work_records" && rec.work_batch_id && rec.slip_id)
     throw Error("Toplu fişe bağlı iş tek başına silinemez");
   const upd = { ...rec, deleted_at: nowISO(), updated_at: nowISO() };
+  assertBarterEdit(store,rec,upd);
   const connection = await openDB();
   await new Promise((resolve, reject) => {
     const historyStores = store === 'customers' ? HISTORY_STORES : store === 'work_records' ? ['hakedis','slips'] : ['vehicles','personnel'].includes(store)?['pending_fuel_records']:[];
@@ -1805,6 +1808,7 @@ export async function fuelFix(id, mode, reason = "") {
     const run = () => {
       if (f === undefined || !moves||links) return;
       if (!f || f.deleted_at) { error = Error("Yakıt kaydı bulunamadı"); return t.abort(); }
+      if(f.barter_group_id){error=Error('Mazot karşılığı yakıt ve devir ayrı silinemez veya depoya çevrilemez.');return t.abort();}
       if(linkedPaidFuel(paidMeta,'fuel_records',id)){error=Error('Müşterinin ödediği yakıt, cari mahsuptan ayrı silinemez veya depoya çevrilemez.');return t.abort();}
       if(bills.some(b=>isActive(b)&&b.status!=='İptal'&&b.source_store==='fuel_records'&&b.source_id===id)){error=Error('Tedarikçi borcuna bağlı yakıt değiştirilemez');return t.abort();}
       if(allocations.some(a=>isActive(a)&&a.status==='Aktif'&&a.source_store==='fuel_records'&&a.source_id===id)){error=Error('Dağıtılmış yakıt maliyeti değiştirilemez; önce maliyet dağıtımını inceleyin');return t.abort();}
@@ -1848,6 +1852,7 @@ export async function restoreFuelEvent(id){
   for(const store of ['vehicles','personnel']){const q=t.objectStore(store).getAll();q.onsuccess=()=>{if(store==='vehicles')vehicles=q.result;else people=q.result;owners--;run();};}
   const run=()=>{if(f===undefined||!moves||owners)return;try{
    if(!f)throw Error('Yakıt kaydı bulunamadı');
+   if(f.barter_group_id&&f.deleted_at)throw Error('Mazot karşılığı yakıt tek başına geri yüklenemez; bağlı işlem incelenmeli.');
    assertNumericFields(f);
    if(!validDate(f.date)||f.date>todayStr()||!(Number(f.liters)>0))throw Error('Geri yüklemeden önce gerçek yakıt tarihi ve litresini kontrol edin.');
    if(!vehicles.some(v=>v.id===f.vehicle_id&&isActive(v))||f.personnel_id&&!people.some(p=>p.id===f.personnel_id&&isActive(p)))throw Error('Önce yakıta bağlı araç / personel kartını geri yükleyin.');
