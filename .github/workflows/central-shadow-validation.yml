@@ -7,6 +7,11 @@ on:
       - 'tools/lib/central-shadow.mjs'
       - 'tools/central-shadow*.mjs'
       - 'tests/central-shadow*.test.mjs'
+      - 'central-transfer/**'
+      - 'infrastructure/backup-intake/**'
+      - 'tools/backup-intake-proof.mjs'
+      - 'tools/e2e/backup_intake152.py'
+      - 'tests/backup-intake152.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,11 +42,13 @@ jobs:
       - name: Trust only this checked-out repository inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Native backup and private operator tests
-        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs
+        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs
       - name: Install SQL client for the disposable test database
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends postgresql-client
+          apt-get install -y --no-install-recommends postgresql-client chromium python3-venv
+          python3 -m venv /tmp/intake152-venv
+          /tmp/intake152-venv/bin/python -m pip install playwright==1.62.0
       - name: Bootstrap synthetic roles and the isolated relay device table
         run: |
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 <<'SQL'
@@ -53,9 +60,19 @@ jobs:
           SQL
       - name: Apply the exact shadow migration to Postgres17
         run: psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f supabase/migrations/20261129175926_central_shadow_bootstrap.sql
+      - name: Apply the one-file intake migration
+        run: psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f supabase/migrations/20261129184442_backup_intake.sql
       - name: Real SQL replay, source integrity, role denial, rollback and stale snapshot tests
         run: |
           node tools/central-shadow-proof.mjs /tmp/TEST-central-proof.sql
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-central-proof.sql
+          node tools/backup-intake-proof.mjs /tmp/TEST-intake-proof.sql
+          psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-intake-proof.sql
+      - name: Verify mobile upload and existing cached worker compatibility
+        run: |
+          python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/TEST-intake-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          /tmp/intake152-venv/bin/python tools/e2e/backup_intake152.py http://127.0.0.1:8899/
       - name: Prove the application and source files were not rewritten during tests
         run: git diff --exit-code

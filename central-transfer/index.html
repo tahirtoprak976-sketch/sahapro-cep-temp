@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://oumoklilsujvjikjvtwu.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>SAHAPRO · Yedek aktarımı</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./upload.js?v=152"></script>
+</head>
+<body>
+  <main>
+    <p class="brand">SAHAPRO</p>
+    <h1>Yedeğini aktar</h1>
+    <p>İlk merkezi kopya için oluşturduğun yedeği buradan gönderebilirsin. Dosyanın şifresi varsa koruyabilirsin.</p>
+    <p id="connection" role="status">Bağlantı kontrol ediliyor…</p>
+    <form id="upload-form">
+      <label for="backup">SAHAPRO yedeği (.sahapro veya .zip)</label>
+      <input id="backup" type="file" disabled>
+      <p id="file-info" class="small"></p>
+      <button id="send" type="submit" disabled>Yedeği gönder</button>
+    </form>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="small">Bağlantı kesilirse bu sayfayı yeniden açıp aynı dosyayı seçebilirsin. Aktarım kaldığı yerden devam eder.</p>
+    <p class="small">Dosyanın sunucuya ulaşması, kayıtların merkezi sisteme geçirildiği anlamına gelmez. İçeriği ayrıca doğrulanacak.</p>
+  </main>
+</body>
+</html>
