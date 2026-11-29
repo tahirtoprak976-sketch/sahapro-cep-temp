@@ -1,3 +1,4 @@
+import {isLedgerCostKind,readLedgerCostRow,ledgerCostBindings,ledgerCostPlan,assertLedgerCostSaved} from './approved-ledger-core.js';
 // Approved sources stage a local review; only the phone's confirmed Save can post money.
 import {newRecord,isActive,normKey,toKurus,stableStringify} from './core.js';
 import {validHistoryDate} from './history-core.js';
@@ -11,6 +12,7 @@ const money=n=>typeof n==='number'&&Number.isFinite(n)&&n>0&&n<=1e9&&Math.abs(n*
 export function readCostReview(p,{now=Date.now()}={}){
  if(!exact(p,['format','id','approved','row'])||p.format!==COST_REVIEW_FORMAT||!id(p.id))throw Error('Mali kontrol paketi geçersiz');
  const a=p.approved,r=p.row,at=Date.parse(a?.at);if(!exact(a,['confirmed','at','summary'])||a.confirmed!==true||!Number.isFinite(at)||new Date(at).toISOString()!==a.at||at>now+300000||now-at>7*86400000||!text(a.summary,2000))throw Error('Güncel açık sohbet onayı gerekli');
+ if(isLedgerCostKind(r?.kind)){readLedgerCostRow(r,now);return structuredClone(p);}
  const fuel=r?.kind==='fuel_cash',keys=['source_key','kind','date','vehicle','amount','description','raw_message',...(fuel?['personnel','liters','unit_price','price_basis','price_source']:['supplier','category','vat_status','attachment_required'])];
  if(!exact(r,keys)||!['fuel_cash','supplier_credit'].includes(r.kind)||!text(r.source_key,120)||!validHistoryDate(r.date,new Date(now).toISOString().slice(0,10))||!text(r.vehicle)||!money(r.amount)||!text(r.description,2000)||!text(r.raw_message,20000))throw Error('Mali kontrol kaynak alanları eksik');
  if(fuel){if(!text(r.personnel)||!money(r.liters)||!money(r.unit_price)||toKurus(r.amount)!==Math.round(r.liters*r.unit_price*100)||!['receipt','reference'].includes(r.price_basis)||!text(r.price_source,1000))throw Error('Yakıt litre × fiyat ve kaynak bilgisi uyuşmalı');}
@@ -18,9 +20,9 @@ export function readCostReview(p,{now=Date.now()}={}){
  return structuredClone(p);
 }
 const single=(d,s,n)=>{const a=(d[s]||[]).filter(x=>isActive(x)&&x.active!==false&&normKey(x.name)===normKey(n));if(a.length!==1)throw Error('Tek ve etkin kart bulunmalı: '+n);return a[0];};
-export function costBindings(p,d){const r=p.row,rows={vehicles:single(d,'vehicles',r.vehicle)};if(r.kind==='fuel_cash')rows.personnel=single(d,'personnel',r.personnel);else rows.suppliers=single(d,'suppliers',r.supplier);return Object.fromEntries(Object.entries(rows).map(([s,x])=>[s,{id:x.id,revision:x.updated_at||null}]));}
+export function costBindings(p,d){if(isLedgerCostKind(p.row.kind))return ledgerCostBindings(p,d);const r=p.row,rows={vehicles:single(d,'vehicles',r.vehicle)};if(r.kind==='fuel_cash')rows.personnel=single(d,'personnel',r.personnel);else rows.suppliers=single(d,'suppliers',r.supplier);return Object.fromEntries(Object.entries(rows).map(([s,x])=>[s,{id:x.id,revision:x.updated_at||null}]));}
 export function costReviewPlan(value,d,choice,digest,bindings){
- const p=readCostReview(value),r=p.row;if(!exact(choice,['confirmed','amount'])||choice.confirmed!==true||!money(choice.amount)||toKurus(choice.amount)!==toKurus(r.amount))throw Error('Telefonda tutarı kontrol edip kartı işaretleyin');
+ const p=readCostReview(value),r=p.row;if(isLedgerCostKind(r.kind))return ledgerCostPlan(p,d,choice,digest,bindings,COST_SOURCE);if(!exact(choice,['confirmed','amount'])||choice.confirmed!==true||!money(choice.amount)||toKurus(choice.amount)!==toKurus(r.amount))throw Error('Telefonda tutarı kontrol edip kartı işaretleyin');
  if(stableStringify(costBindings(p,d))!==stableStringify(bindings))throw Error('Kart değişmiş; güncel kaydı kontrol edin');
  const old=d.meta?.find(x=>x.key===COST_SOURCE+r.source_key)?.value;if(old){if(old.digest!==digest)throw Object.assign(Error('OP_CONFLICT: aynı mali kaynak farklı içerik'),{code:'OP_CONFLICT'});assertCostSaved(p,d,old);return {existing:old,writes:{}};}
  const vehicle_id=bindings.vehicles.id,history_source={row_id:r.source_key,original_row:structuredClone(r),imported_at:new Date().toISOString()},writes={meta:[]};let records=[];
@@ -37,6 +39,7 @@ export function costReviewPlan(value,d,choice,digest,bindings){
  const link={digest,packet_id:p.id,kind:r.kind,amount:r.amount,records};writes.meta.push({key:COST_SOURCE+r.source_key,value:link});return {writes,link};
 }
 export function assertCostSaved(p,d,link){
+ if(isLedgerCostKind(p.row.kind)){assertLedgerCostSaved(p,d,link);return;}
  for(const x of link.records){const r=(d[x.store]||[]).find(r=>r.id===x.id&&isActive(r));if(!r)throw Error('Önceki mali kayıt silinmiş veya eksik; yeniden oluşturulmaz');if(r.date!==p.row.date||r.vehicle_id!==single(d,'vehicles',p.row.vehicle).id)throw Error('Önceki mali kayıt bağlamı değişmiş');if(x.store!=='cash_records'&&stableStringify(r.history_source?.original_row)!==stableStringify(p.row))throw Error('Önceki mali kaynak değişmiş');if(x.store==='cash_records'&&(r.source_store!=='fuel_records'||r.source_id!==link.records.find(x=>x.store==='fuel_records')?.id||r.payment_method!=='Nakit'||r.cash_type!=='Şirket Gideri İçin Para Verildi'))throw Error('Kasa/yakıt bağlantısı değişmiş');if(x.store==='payables'&&r.party_id!==single(d,'suppliers',p.row.supplier).id)throw Error('Esnaf kartı değişmiş');const amount=x.store==='fuel_records'?r.total:x.store==='payables'?r.gross_total:r.amount;if(toKurus(amount)!==toKurus(p.row.amount))throw Error('Önceki mali tutar değişmiş; ikinci kayıt açılmaz');if(x.store==='fuel_records'&&(r.liters!==p.row.liters||r.history_source?.row_id!==p.row.source_key))throw Error('Önceki yakıt kaynağı değişmiş');if(x.store==='payables'&&(r.status!=='Onaylandı'||r.history_source?.row_id!==p.row.source_key||!r.kdv_unknown))throw Error('Önceki esnaf borcu kaynağı değişmiş');}
  if(link.kind==='supplier_credit'&&!(d.attachments||[]).some(a=>a.record_type==='payable'&&a.record_id===link.records[0].id&&a.src_sha256&&a.blob?.size))throw Error('Esnaf borcunun fiş dosyası eksik');
 }
