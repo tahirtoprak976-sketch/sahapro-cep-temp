@@ -16,6 +16,8 @@ with sync_playwright()as pw:
    if not u.path.endswith('/solo-live-mirror'):r.fulfill(headers=headers,json={'messages':[],'ok':True});return
    calls.append(d);action=d['action'];data=d['data'];result={}
    if action=='status':result=head
+   elif action=='confirm':
+    assert data['revision']==head['revision']and data['sha256']==head['source_sha256'];head['captured_at']=data['captured_at'];result=head
    elif action=='begin':
     plan=json.loads(data['manifest']);assert hashlib.sha256(data['manifest'].encode()).hexdigest()==data['sha256'];assert len(plan['stores'])==51;assert 'TEST-SECRET-NOT-SHARED'not in data['manifest'];result={'records':[[v['store'],v['id']]for v in plan['records']if rows.get((v['store'],v['id']))!=v['sha256']],'files':[v['id']for v in plan['files']]};head['pending_hash']=data['sha256']
    elif action=='records':
@@ -35,7 +37,7 @@ with sync_playwright()as pw:
  before=p.evaluate("async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())")
  def tick():return p.evaluate("async()=>await(await import('./js/central-mirror-runner.js')).checkCentralMirror()")
  tick();assert head['revision']==1, p.evaluate("async()=>({ready:document.querySelector('#screen')?.dataset.viewReady,visible:document.visibilityState,online:navigator.onLine,lock:!!document.querySelector('#lock-root'),unlocked:(await import('./js/security.js')).isSessionUnlocked(),risk:(await import('./js/update-safety.js')).updateRisk(document.querySelector('#screen')),authority:!!await(await import('./js/remote-approved-db.js')).remoteAuthority(),status:await(await import('./js/db.js')).metaGet('central_mirror_status_v1')})");assert any(d['action']=='file'for d in calls);assert p.evaluate("async()=>(await(await import('./js/db.js')).metaGet('central_mirror_status_v1')).state")=='verified';assert p.evaluate("async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())")==before
- sent=len(calls);tick();assert len(calls)==sent+1 and calls[-1]['action']=='status';assert head['revision']==1
+ sent=len(calls);tick();assert len(calls)==sent+2 and [x['action']for x in calls[sent:]]==['status','confirm'];assert head['revision']==1
  c.set_offline(True);sent=len(calls);tick();assert len(calls)==sent;c.set_offline(False)
  p.evaluate("localStorage.setItem('sp_driver','1')");sent=len(calls);tick();assert len(calls)==sent;p.evaluate("localStorage.removeItem('sp_driver')")
  head['revision']=99;head['source_sha256']='TEST-newer-server';p.evaluate("async()=>await(await import('./js/db.js')).saveNew('customers',{name:'TEST unsent change'},'TEST')");sent=len(calls)
@@ -43,4 +45,4 @@ with sync_playwright()as pw:
  except Exception:pass
  assert not any(x['action']in('begin','records','file','finish')for x in calls[sent:]);assert p.evaluate("async()=>(await(await import('./js/db.js')).metaGet('central_mirror_status_v1')).state")=='waiting'
  p.evaluate("async()=>await(await import('./js/live-access-runner.js')).stopLiveAccess()");sent=len(calls);tick();assert len(calls)==sent
- assert not errors,errors;assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1');print('mirror153 phone PASS: 51 stores and binary chunks; unchanged receipt; no business edits; no-op sends status only; offline/driver/stale cursor/revocation stop; no secret metadata;360px');b.close()
+ assert not errors,errors;assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1');print('mirror153 phone PASS: 51 stores and binary chunks; unchanged receipt; no business edits; no-op confirms fresh hash without new revision; offline/driver/stale cursor/revocation stop; no secret metadata;360px');b.close()

@@ -22,7 +22,8 @@ export async function checkCentralMirror(){
    const head=await call('status',{});if(!head.enabled)return;
    const plan=await prepareMirror(await db.readSnapshot({attachments:true,meta:true,drafts:false}));if(!await still())return;
    const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);
-   const receipt=verdict==='same'?head:await publishMirror(plan,head,call,{check:ready});
+   const receipt=verdict==='same'?await call('confirm',{revision:head.revision,sha256:plan.hash,captured_at:plan.captured_at}):await publishMirror(plan,head,call,{check:ready});
+   if(verdict==='same'&&receipt.revision!==head.revision||receipt.source_sha256!==plan.hash||receipt.record_count!==plan.manifest.records.length||receipt.file_count!==plan.manifest.files.length)throw Error('Merkezi doğrulama makbuzu uyuşmuyor');
    if(!await still())return;
    await db.metaSet('central_mirror_cursor_v1',{channel:config.channel,revision:receipt.revision,source_sha256:receipt.source_sha256});
    await db.metaSet('central_mirror_status_v1',{state:'verified',at:new Date().toISOString(),captured_at:receipt.captured_at,revision:receipt.revision,records:receipt.record_count,files:receipt.file_count});

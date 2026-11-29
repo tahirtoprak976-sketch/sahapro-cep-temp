@@ -72,6 +72,8 @@ jobs:
         run: psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f supabase/migrations/20261129184442_backup_intake.sql
       - name: Apply the live mirror migration
         run: psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f supabase/migrations/20261129192327_live_mirror.sql
+      - name: Apply unchanged-source confirmation
+        run: psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f supabase/migrations/20261129192757_live_mirror_confirmation.sql
       - name: Real SQL replay, source integrity, role denial, rollback and stale snapshot tests
         run: |
           node tools/central-shadow-proof.mjs /tmp/TEST-central-proof.sql
