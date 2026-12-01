@@ -118,8 +118,8 @@
     "js/offline-whatsapp.js": "393732a82514b94bb91a28c5e3c948505a82884e5c315665819a4cc0bfa471e3",
     "js/approved-ledger-core.js": "f13991e84554f06d5572650fb1e64f194959a9384d1dfdffaed4df175a8031a9",
     "js/free-work-core.js": "df44cfd4ef0febeda6e0e54edbd7147e6c94f5831e54f78a900b40c0e1d37594",
-    "js/bulk-pricing-core.js": "a42c8c4cc92430a9508b4c9b2c3045062086b5b9298429055e806bc86acff1c0",
+    "js/bulk-pricing-core.js": "fdde9ebe32925c4cc95bcee197f6ae031b1d29b9d9ae4fa8c3606f14e47f3ed1",
     "js/bulk-pricing-db.js": "99bfd33405c6c908ea98c4e1bf9b33701cea29d091280561b38f9c79b631b6a3",
-    "js/bulk-pricing-ui.js": "38782fdb4553840778b0e008f4b2f3cd4fc527741d6fa3d1625667b8b88def29"
+    "js/bulk-pricing-ui.js": "e5f7dbfe86facabdebfd6f377b760a775f1699f611af505262440cb05f7e9e6c"
   }
 }

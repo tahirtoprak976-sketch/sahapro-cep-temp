@@ -34,6 +34,7 @@ export function bulkPricePreview(d,input){
   else if(locked.has(w.id)||p?.locked)reason='Hakedişe bağlı / kilitli';
   else if(w.barter_group_id||fuelRulesOf(customer).length||w.included_loading||w.fuel_rule_id||Number(w.customer_fuel_allowance_l)>0||['Mazot karşılığı','Sözleşmeye dahil','İç iş (kendi depo)'].includes(p?.price_source)||job)reason='Sözleşme / mazot / iç iş hesabı';
   else if(hasWorkPrice(w))reason='Mevcut fiyat korunuyor';
+  else if(p&&(p.unit_price!=null&&p.unit_price!==''||p.amount!=null&&p.amount!==''))reason='Kayıtlı fiyat geçersiz; tekil inceleme gerekli';
   else if(p?.formula||rates.some(r=>r.e.formula))reason='Formüllü tarife ayrı incelenmeli';
   else if(!s.customer_id&&rates.some(r=>r.e.customer_id||r.e.site_id))reason='Özel müşteri / şantiye tarifesi korunuyor';
   else if(rates.some(r=>(r.e.customer_id||r.e.site_id)&&(Number(r.e.price)!==s.price||Number(r.e.kdv_rate)!==s.kdv_rate||typeof r.e.kdv_included!=='boolean'||r.e.kdv_included!==s.kdv_included)))reason='Özel tarife ile girilen fiyat çelişiyor';

@@ -5,7 +5,7 @@ import {applyBulkPrices} from './bulk-pricing-db.js';
 export async function screen(ctx){
  const {root,db}=ctx,d=await db.dumpAll(),customers=(d.customers||[]).filter(c=>isActive(c)&&!c.internal),sites=(d.sites||[]).filter(isActive),today=todayStr();
  const option=(value,label)=>`<option value="${esc(value)}">${esc(label)}</option>`;
- const select=(name,label,options)=>`<label class="field">${label}<select name="${name}">${options}</select></label>`;
+ const select=(name,label,options)=>`<label class="field" ${["customer_id","site_id","vehicle_group","work_type"].includes(name)?'style="grid-column:1 / -1"':''}>${label}<select name="${name}">${options}</select></label>`;
  root.innerHTML=appbar('Toplu Fiyatlandırma','Fiyatsız işleri seç · tutarı gör · onayla')+`<section class="card" style="margin-top:12px"><h2>Fiyat uygulama kapsamı</h2><p class="small muted">Seçtiğiniz işlere birim fiyatı tek seferde uygulayın. Genel kapsam özel anlaşmaları değiştirmez. Hakediş, mevcut fiyat ve sözleşme / mazot hesapları korunur.</p>
  <form data-bulk-price-form><div class="formgrid2">
  ${select('customer_id','Müşteri',option('','Genel · tüm müşteriler')+customers.map(c=>option(c.id,c.name)).join(''))}
