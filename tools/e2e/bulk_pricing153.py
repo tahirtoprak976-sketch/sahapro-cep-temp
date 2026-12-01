@@ -10,6 +10,10 @@ with sync_playwright() as w:
  p.goto(url+'#/toplu-fiyat')
  try:p.wait_for_selector('[data-bulk-price-form]',timeout=5000)
  except Exception:raise AssertionError('BULK_PRICING_SCREEN_MISSING')
+ # Reuse the existing finance catalogue entry: no thirtieth tool.
+ p.goto(url+'#/finans');p.wait_for_selector('[data-finance-workspace]');assert p.locator('[data-finance-tool]').count()==29
+ p.click('[data-finance-open-tools]');p.fill('[data-finance-search]','toplu');p.wait_for_function("()=>[...document.querySelectorAll('[data-finance-tool]')].filter(e=>e.checkVisibility()).length===1")
+ target=p.locator('[data-finance-tool]:visible');assert target.get_attribute('href')=='#/fiyat';target.click();p.wait_for_selector('a[href="#/toplu-fiyat"]');p.locator('a[href="#/toplu-fiyat"]').click();p.wait_for_selector('[data-bulk-price-form]');assert p.evaluate(snap)==before
  def preview():
   p.select_option('[name=work_type]',wt);p.select_option('[name=unit]','Sefer');p.fill('[name=from]','2026-11-01');p.fill('[name=to]','2026-11-30');p.fill('[name=price]','4500');p.fill('[name=kdv_rate]','20');p.select_option('[name=kdv_included]','0');p.locator('[data-bulk-price-form] button[type=submit]').click();p.wait_for_selector('[data-bulk-apply]')
  preview();Path('/tmp/bulk153').mkdir(exist_ok=True);p.screenshot(path='/tmp/bulk153/preview.png',full_page=True);assert p.evaluate(snap)==before

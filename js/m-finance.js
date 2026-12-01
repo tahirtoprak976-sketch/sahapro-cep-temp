@@ -128,13 +128,12 @@ async function hub(ctx) {
     ["#/gider", "💸", "Gider", "fişli takip"],
     ["#/esnaf", "🔧", "Esnaf Hesabı", "usta borçları"],
     ["#/odeme-takibi", "📅", "Ödeme Takibi", "kayıtlı vadeler ve kalan borçlar"],
-    ["#/fiyat", "🏷", "Fiyat Listesi", "fiyatlar + vinç tarifesi"],
-    ["#/toplu-fiyat", "🏷", "Toplu Fiyatlandırma", "Fiyatsız işleri seçerek fiyatlandır"],
+    ["#/fiyat", "🏷", "Fiyat Listesi", "Tarifeler · toplu fiyatlandırma · vinç tarifesi"],
   ];
   const pendingFuel=pendingFuelSummary(d,{from,to});
   const tasks=financeWorkspaceTasks(d,{today,from,to,summary:cur,notes:await db.metaGet('collect_notes')||{}});
   const taskHTML=t=>`<a class="finance-task" href="${esc(t.href)}"><span><b>${esc(t.title)}</b><small>${esc(t.why)}</small><em>${esc(t.action)} →</em></span></a>`;
-  const toolGroups=[['Tahsilat ve cari',['#/cari','#/kasa']],['Hakediş ve ticari belgeler',['#/hakedis','#/teklif','#/sozlesmeler']],['Planlama ve fiyat',['#/teklif-hesap','#/fiyat','#/toplu-fiyat']],['Gider ve esnaf',['#/gider','#/esnaf']],['Ödeme takibi',['#/odeme-takibi']]];
+  const toolGroups=[['Tahsilat ve cari',['#/cari','#/kasa']],['Hakediş ve ticari belgeler',['#/hakedis','#/teklif','#/sozlesmeler']],['Planlama ve fiyat',['#/teklif-hesap','#/fiyat']],['Gider ve esnaf',['#/gider','#/esnaf']],['Ödeme takibi',['#/odeme-takibi']]];
   root.innerHTML=appbar('Finans','Finans yönetimi')+`<div class="finance-workspace" data-finance-workspace>
     <header class="finance-heading"><div class="finance-heading-top"><span class="finance-eyebrow">İŞLETME YÖNETİMİ</span><button class="finance-find" type="button" data-finance-open-tools>${financeIcon('search')} Araç bul</button></div><h2>Finans masası</h2><p>Tahsilat, ödeme ve hakedişlerinizi tek yerden yönetin.</p></header>
     <nav class="finance-actions" aria-label="Günlük finans işlemleri">

@@ -1,6 +1,6 @@
 # Toplu Fiyatlandırma
 
-Finans → Planlama ve fiyat → Toplu Fiyatlandırma. Fiyat Listesi ekranından ve müşteri takip dosyasındaki aynı düğmeden de açılır.
+Finans → Planlama ve fiyat → Fiyat Listesi → Toplu Fiyatlandırma. Finans araç aramasına “toplu” yazınca da mevcut Fiyat Listesi girişi bulunur. Müşteri takip dosyasındaki Toplu Fiyatlandırma düğmesinden müşteri seçili açılır.
 
 1. Bir müşteri seçin veya genel kapsamı bırakın. Müşteri seçince şantiyeyle daraltabilirsiniz.
 2. İş türü, birim, isteğe bağlı araç grubu ve iş tarihi aralığını seçin.
