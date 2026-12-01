@@ -128,7 +128,7 @@ async function hub(ctx) {
     ["#/gider", "💸", "Gider", "fişli takip"],
     ["#/esnaf", "🔧", "Esnaf Hesabı", "usta borçları"],
     ["#/odeme-takibi", "📅", "Ödeme Takibi", "kayıtlı vadeler ve kalan borçlar"],
-    ["#/fiyat", "🏷", "Fiyat Listesi", "fiyatlar + vinç tarifesi"],
+    ["#/fiyat", "🏷", "Fiyat Listesi", "Tarifeler · toplu fiyatlandırma · vinç tarifesi"],
   ];
   const pendingFuel=pendingFuelSummary(d,{from,to});
   const tasks=financeWorkspaceTasks(d,{today,from,to,summary:cur,notes:await db.metaGet('collect_notes')||{}});
@@ -539,7 +539,7 @@ async function priceBook(ctx) {
       <div class="tiny muted" style="margin-top:4px">Ayarlar → Finans bölümünden değiştirilebilir.</div>
     </div>
     <div data-list></div>
-    <div class="actionbar"><button class="btn primary" data-go="#/fiyat/new">+ Fiyat Ekle</button></div>`;
+    <div class="actionbar"><a class="btn" href="#/toplu-fiyat">Toplu Fiyatlandırma</a><button class="btn primary" data-go="#/fiyat/new">+ Fiyat Ekle</button></div>`;
   const listEl = qs("[data-list]", root);
   if (!rows.length) listEl.innerHTML = emptyState("🏷", "Fiyat yok");
   else

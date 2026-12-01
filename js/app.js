@@ -70,6 +70,7 @@ const MODULES = {
   kasa: finScreen,
   gider: finScreen,
   fiyat: finScreen,
+  "toplu-fiyat": async(ctx)=>(await import("./bulk-pricing-ui.js")).screen(ctx),
   yakit: opsScreen,
   depo: opsScreen,
   filo: opsScreen,
@@ -143,6 +144,7 @@ const SECTION = {
   kasa: "finans",
   gider: "finans",
   fiyat: "finans",
+  "toplu-fiyat": "finans",
 };
 const NAV = [
   { sec: "ana", hash: "#/", ic: "⌂", t: "ANA SAYFA" },
