@@ -16,6 +16,9 @@ with sync_playwright() as w:
  for id in ['TEST_PRICED','TEST_FREE','TEST_FUEL','TEST_CLAIM','TEST_PRIVATE']:assert p.locator('[data-bulk-id='+id+']').is_disabled(),id
  assert 'Özel müşteri / şantiye tarifesi korunuyor' in p.locator('label.card').filter(has=p.locator('[data-bulk-id=TEST_PRIVATE]')).inner_text()
  p.locator('[data-bulk-id=TEST_W]').check();p.click('[data-bulk-apply]');p.click('[data-x="0"]');p.wait_for_selector('.sheet',state='detached');assert p.evaluate(snap)==before
+ # Leaving the page with an open confirmation cannot post the old form.
+ preview();p.locator('[data-bulk-id=TEST_W]').check();p.click('[data-bulk-apply]');p.evaluate("location.hash='#/finans'");p.wait_for_selector('[data-bulk-price-form]',state='detached');p.click('[data-x="1"]');p.wait_for_selector('.sheet',state='detached');assert p.evaluate(snap)==before
+ p.goto(url+'#/toplu-fiyat');p.wait_for_selector('[data-bulk-price-form]');preview()
  # Any input change invalidates the old preview and selection.
  p.fill('[name=price]','4600');assert p.locator('[data-bulk-apply]').count()==0
  preview();p.locator('[data-bulk-id=TEST_W]').check();p.locator('[data-bulk-id=TEST_W2]').check();p.click('[data-bulk-apply]')
