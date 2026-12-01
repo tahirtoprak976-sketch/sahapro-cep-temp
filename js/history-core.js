@@ -336,6 +336,7 @@ export function prepareHistory(
           ...fields,
           customer_id,
           site_id,
+          contractor_id: registry.vehicles.find(v=>v.id===vehicle_id)?.contractor_id || null,
           work_type: r.work_type,
           quantity: qty,
           unit: r.unit,

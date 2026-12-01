@@ -614,10 +614,11 @@ async function workForm(ctx, editId) {
       pending = true;
       pendingCards++;
       try {
-        const name2 = await routeDialog(() => promptDialog("Yeni " + label, "Ad"));
+        const vehicleFields=store==='vehicles'?await routeDialog(async()=>{const {rentalVehicleFields}=await import('./rental-vehicle-ui.js');return rentalVehicleFields(await db.listActive('contractors'));}):null;
+        const name2 = store==='vehicles'?vehicleFields?.name:await routeDialog(() => promptDialog("Yeni " + label, "Ad"));
         if (!name2 || !current() || !form.isConnected || sel.value !== selectedBefore || (store === 'sites' && customerSelect.value !== customerBefore)) return;
         const fields = store === 'sites' ? { name: name2, customer_id: customerBefore, active: true } :
-          store === 'vehicles' ? { name: name2, type: 'Araç/Makine', ownership: 'Özmal', active: true } : { name: name2, active: true };
+          store === 'vehicles' ? vehicleFields : { name: name2, active: true };
         const created = await db.saveNew(store, fields);
         const localList = { sites, vehicles, personnel, customers, dump_sites: dumpSites, quarries }[store];
         localList?.push(created);

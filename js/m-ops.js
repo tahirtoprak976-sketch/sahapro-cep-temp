@@ -1,3 +1,4 @@
+import {rentalAccount,rentalOwnerPatch,rentalCostURL} from './rental-core.js';
 import {linkedPaidFuel} from './customer-paid-fuel.js';
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
 import {saveMaintenanceReview} from './maintenance-review-db.js';
@@ -448,14 +449,10 @@ async function fleet(ctx) {
     .join("");
   });
   qs("[data-vadd]", root).addEventListener("click", async () => {
-    const name = await promptDialog("Yeni Araç/Makine", "Ad / Plaka");
-    if (!name) return;
-    const created = await db.saveNew("vehicles", {
-      name,
-      type: "Araç/Makine",
-      ownership: "Özmal",
-      active: true,
-    });
+    const {rentalVehicleFields}=await import('./rental-vehicle-ui.js');
+    const fields=await rentalVehicleFields(await db.listActive('contractors'));
+    if(!fields)return;
+    const created = await db.saveNew("vehicles", fields);
     toast("Eklendi", "ok");
     go("#/filo/" + created.id);
   });
@@ -468,12 +465,13 @@ async function vehicleDetail(ctx, id) {
     root.innerHTML = appbar("Araç") + emptyState("🚜", "Yok");
     return;
   }
-  const [works, fuels, maints, docs, personnel] = await Promise.all([
+  const [works, fuels, maints, docs, personnel, owners] = await Promise.all([
     db.getAll("work_records"),
     db.getAll("fuel_records"),
     db.getAll("maintenance_records"),
     db.getAll("documents"),
     db.listActive("personnel"),
+    db.listActive("contractors"),
   ]);
   const w = works.filter((x) => isActive(x) && x.vehicle_id === id);
   const f = fuels.filter((x) => isActive(x) && x.vehicle_id === id);
@@ -508,7 +506,9 @@ async function vehicleDetail(ctx, id) {
     <div class="card">
       <div class="section-title" style="margin:0 0 8px">Kart Bilgileri</div>
       <div class="formgrid2">
-        ${fSelect("Özmal/Taşeron", "ownership", VEHICLE_OWNERSHIP, v.ownership || "Özmal", { empty: false })}
+        ${fSelect("Araç mülkiyeti", "ownership", [{v:"Özmal",t:"Özmal"},{v:"Taşeron",t:"Kiralık / Taşeron"}], v.ownership || "Özmal", { empty: false })}
+        ${fSelect("Araç sahibi / kiralayan", "contractor_id", owners.filter(x=>x.active!==false).map(x=>({v:x.id,t:x.name})),v.contractor_id)}
+        <a href="#/taseron">Araç sahibi ekle / carisini aç</a>
         ${fSelect(
           "Zimmetli Personel",
           "assignee_id",
@@ -586,11 +586,12 @@ async function vehicleDetail(ctx, id) {
     }`;
   qs("[data-vsave]", root).addEventListener("click", async () => {
     const val = collectForm(root);
+    let ownerPatch;try{ownerPatch=rentalOwnerPatch(val.ownership,val.contractor_id,owners)}catch(e){toast(e.message,'err');return;}
     await db.saveExisting(
       "vehicles",
       v,
       {
-        ownership: val.ownership,
+        ...ownerPatch,
         assignee_id: val.assignee_id || null,
         km: val.km ? Number(val.km) : null,
         machine_hours: val.machine_hours ? Number(val.machine_hours) : null,
@@ -952,9 +953,8 @@ async function contractors(ctx) {
       root.innerHTML = appbar("Taşeron") + emptyState("🤝", "Yok");
       return;
     }
-    const works = (await db.getAll("work_records")).filter(
-      (w) => isActive(w) && w.contractor_id === sub,
-    );
+    const account=rentalAccount(await db.dumpAll(),sub);
+    const works=account.works;
     const sefer = works
       .filter((w) => w.unit === "Sefer")
       .reduce((s, w) => s + (Number(w.quantity) || 0), 0);
@@ -965,15 +965,20 @@ async function contractors(ctx) {
       .filter((w) => w.unit === "Yevmiye")
       .reduce((s, w) => s + (Number(w.quantity) || 0), 0);
     root.innerHTML =
-      appbar(c.name, "Taşeron kartı") +
+      appbar(c.name, "Kiralık araç sahibi / taşeron hesabı") +
       `
       <div class="statgrid" style="margin-top:10px;grid-template-columns:repeat(3,1fr)">
         ${stat(fmtNum(sefer), "Sefer")}${stat(fmtNum(saat), "Saat")}${stat(fmtNum(yev), "Yevmiye")}
       </div>
       <div class="card">${kv("Araç/Plaka", (c.vehicle_text || "—") + (c.plate ? " / " + c.plate : ""))}${kv("Makine", c.machine || "—")}${kv("Telefon", c.phone || "—")}${c.note ? kv("Not", c.note) : ""}</div>
-      <div class="section-title">Yaptığı İşler (mutabakat taslağı)</div>
+      <div class="statgrid">${stat(fmtTL(account.total),"Toplam borç ₺")}${stat(fmtTL(account.paid),"Ödenen ₺")}${stat(fmtTL(account.remaining),"Kalan borç ₺")}</div>
+      <a class="btn" href="#/saticicari?party_type=contractor&party_id=${encodeURIComponent(sub)}">Cari hareketler ve ödemeler</a>
+      <a class="btn" href="#/alislar/new?party_type=contractor&party_id=${encodeURIComponent(sub)}&cost_category=Taşeron">Kira borcu ekle</a>
+      <div class="notice info">${account.pending.length} işin kira maliyeti henüz girilmemiş. Bu işler bilinen borç toplamına dahil değildir.</div>
+      ${account.pending.map(w=>`<a class="btn" href="${esc(rentalCostURL(w))}">${trDate(w.date)} · ${esc(names.customers[w.customer_id]||"İş")} · Kira maliyetini gir</a>`).join("")}
+      <div class="section-title">Yaptığı işler</div>
       ${works.length ? works.map((w) => li({ ic: "⚒", href: "#/isler/" + w.id, t1: `${trDate(w.date)} · ${esc(w.work_type || "")}`, t2: esc(names.customers[w.customer_id] || ""), end: `<span class="amt nowrap">${fmtNum(w.quantity)} ${esc(w.unit || "")}</span>` })).join("") : emptyState("⚒", "İş bağlı değil — iş formunda taşeron seçilebilir")}
-      <div class="tiny muted">Bu ekran local mutabakat taslağıdır; resmi hakediş değildir.</div>`;
+      <div class="tiny muted">Kalan borç, kaydedilmiş alış belgeleri ve ödemelerden hesaplanır. Fiyatı bekleyen işler ayrıca gösterilir.</div>`;
     return;
   }
   root.innerHTML =

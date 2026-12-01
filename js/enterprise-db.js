@@ -197,6 +197,7 @@ export async function savePayable(f, key = uuid()) {
       for (const i of items)
         if (i.work_record_id) {
           const w = owner(d, "work_records", i.work_record_id);
+          if(f.party_type==='contractor'&&w.contractor_id&&w.contractor_id!==f.party_id)throw Error('Kira borcu işin kayıtlı araç sahibine ait olmalı');
           if (f.customer_id && w.customer_id !== f.customer_id)
             throw Error("Kalem işi seçilen müşteriye ait değil");
           if (f.site_id && w.site_id !== f.site_id)

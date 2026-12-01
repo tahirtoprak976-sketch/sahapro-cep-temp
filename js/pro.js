@@ -1,3 +1,4 @@
+import {rentalAccount,rentalOwnerPatch,rentalCostURL} from './rental-core.js';
 import {mountPersonnelWorkspace} from './personnel-workspace.js';
 import {VEHICLE_TYPES} from "./vehicle-type-core.js";
 import {priceVehicleContext} from "./core.js";
@@ -341,7 +342,7 @@ export function recordSpec(store, r, names, audience = "internal") {
           vehicle_id: "Araç",
           personnel_id: "Personel",
           assignee_id: "Zimmetli personel",
-          contractor_id: "Taşeron",
+          contractor_id: "Araç sahibi / kiralayan",
           dump_site_id: "Döküm",
           quarry_id: "Ocak",
         }[k],
@@ -981,7 +982,7 @@ async function master(ctx) {
                 ? fSelect(
                     "Mülkiyet",
                     k,
-                    core.VEHICLE_OWNERSHIP,
+                    [{v:"Özmal",t:"Özmal"},{v:"Taşeron",t:"Kiralık / Taşeron"}],
                     r[k] || "Özmal",
                     { empty: false },
                   )
@@ -1006,6 +1007,7 @@ async function master(ctx) {
         const val = collectForm(qs("[data-form]", root));
         if (!val.name?.trim()) throw Error("Ad zorunlu");
         const fields = { ...val, active: val.active === "1" };
+        if(store==='vehicles')Object.assign(fields,rentalOwnerPatch(val.ownership,val.contractor_id,await db.listActive('contractors')));
         for (const k of ["fee", "load_ton", ...Object.keys(HAUL_NUM)]) if (k in fields) fields[k] = fields[k] === "" ? null : Number(fields[k]);
         const created =
           id === "new"
@@ -1102,6 +1104,10 @@ async function card(ctx) {
     (store === "sites" ? `<button class="btn block" style="margin:0 0 8px" data-go="#/is-sozlesmesi/${encodeURIComponent(id)}">📐 ${r.deal ? "İş sözleşmesi — " + esc(r.deal.basis === "m³" ? "metreküp" : "sefer") + " · " + esc(r.deal.status || "") : "İş sözleşmesi aç (sefer / m³)"}</button>` : "") +
     (store === "customers" ? `<button class="btn block" style="margin:0 0 8px" data-go="#/is-sozlesmeleri?customer_id=${encodeURIComponent(id)}">📐 İş sözleşmeleri (sefer / m³)</button>` : "") +
     `<div class="row"><button class="btn" data-go="#/${parts[0]}/${id}/edit">Kartı Düzenle</button>${store === "vehicles" ? `<a class="btn" href="#/arac-turleri?vehicle_id=${encodeURIComponent(id)}">Araç türünü kontrol et</a>` : ""}${["vehicles", "personnel", "customers"].includes(store) ? `<button class="btn" data-go="#/belgeler/new?owner_type=${store === "vehicles" ? "vehicle" : store === "personnel" ? "personnel" : "customer"}&owner_id=${id}&category=${encodeURIComponent(store === "vehicles" ? "Muayene Belgesi" : store === "personnel" ? "SRC" : "Sözleşme")}">Belge Ekle</button>` : ""}</div><div class="tabs" data-tabs><button class="chip on" data-tab="general">GENEL</button>${relations.map((s) => `<button class="chip" data-tab="${s}">${LABELS[s]}</button>`).join("")}${store === "vehicles" ? '<button class="chip" data-tab="cost">MALİYET</button>' : ""}<button class="chip" data-tab="report">RAPOR</button></div><div data-card-content></div>`;
+  if(store==='contractors'){
+    const account=rentalAccount(await db.dumpAll(),id);
+    root.querySelector('[data-tabs]').insertAdjacentHTML('beforebegin',`<section class="card" data-rental-account><h3>Kiralık araç hesabı</h3>${kv('Toplam borç ₺',ui.fmtTL(account.total))}${kv('Ödenen ₺',ui.fmtTL(account.paid))}${kv('Kalan borç ₺',ui.fmtTL(account.remaining))}<a class="btn" href="#/saticicari?party_type=contractor&party_id=${encodeURIComponent(id)}">Cari hareketler ve ödemeler</a><p>${account.pending.length} işin kira maliyeti henüz girilmemiş. Bilinen borç toplamına dahil değildir.</p>${account.pending.map(w=>`<a class="btn" href="${esc(rentalCostURL(w))}">${esc(core.trDate(w.date))} · ${esc(names.customers[w.customer_id]||'İş')} · Kira maliyetini gir</a>`).join('')}</section>`);
+  }
   if(store === 'personnel'){
     root.querySelector('.appbar')?.insertAdjacentHTML('afterend','<section class="card" data-personnel-workspace></section>');
     await mountPersonnelWorkspace(ctx,id);
