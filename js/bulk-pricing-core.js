@@ -9,21 +9,30 @@ import {fuelRulesOf} from './assistant-rules.js';
 import {pendingPrincipal} from './hakedis-vat.js';
 const live=(d,s)=>(d[s]||[]).filter(isActive);
 const fail=m=>{throw Object.assign(Error(m),{code:'BULK_PRICE_INVALID'});};
+// Units come from the selected vehicle's stored work; no name/type inference.
+export function bulkVehicleUnits(d,vehicleId){
+ if(!live(d,'vehicles').some(v=>v.id===vehicleId&&v.active!==false))return [];
+ const used=live(d,'work_records').filter(w=>w.vehicle_id===vehicleId&&WORK_UNITS.includes(w.unit)).map(w=>w.unit);
+ const source=used.length?used:live(d,'price_book').filter(p=>p.vehicle_id===vehicleId&&p.active!==false).map(p=>p.unit);
+ return WORK_UNITS.filter(unit=>source.includes(unit));
+}
 export function bulkPricePreview(d,input){
- const s={customer_id:input.customer_id||'',site_id:input.site_id||'',vehicle_group:input.vehicle_group||'',work_type:input.work_type,unit:input.unit,from:input.from,to:input.to,price:hakedisNumber(input.price),kdv_rate:hakedisNumber(input.kdv_rate),kdv_included:input.kdv_included};
+ const vehicleMode=Object.hasOwn(input,'vehicle_id');
+ const s={customer_id:input.customer_id||'',site_id:input.site_id||'',...(vehicleMode?{vehicle_id:input.vehicle_id}:{}),vehicle_group:vehicleMode?'':input.vehicle_group||'',work_type:vehicleMode?null:input.work_type,unit:input.unit,from:input.from,to:input.to,price:hakedisNumber(input.price),kdv_rate:hakedisNumber(input.kdv_rate),kdv_included:input.kdv_included};
  if(!validDate(s.from)||!validDate(s.to)||s.from>s.to)fail('Geçerli başlangıç ve bitiş tarihi seçin.');
- if(!WORK_TYPES.includes(s.work_type)||!WORK_UNITS.includes(s.unit))fail('İş türü ve birim seçin.');
+ if((!vehicleMode&&!WORK_TYPES.includes(s.work_type))||!WORK_UNITS.includes(s.unit))fail('Araç için geçerli birim seçin.');
  if(s.price==null||s.price<0||!Number.isSafeInteger(Math.round(s.price*100)))fail('Birim fiyatı yazın; bedelsiz iş için açıkça 0 girin.');
  if(s.kdv_rate==null||s.kdv_rate<0||s.kdv_rate>100||typeof s.kdv_included!=='boolean')fail('KDV oranını ve dahil / hariç temelini açıkça seçin.');
  if(s.vehicle_group&&!PRICE_VEHICLE_GROUPS[s.vehicle_group])fail('Araç grubu geçersiz.');
  const customers=live(d,'customers').filter(c=>!c.internal),sites=live(d,'sites'),vehicles=live(d,'vehicles');
+ if(vehicleMode&&(typeof s.vehicle_id!=='string'||!s.vehicle_id||!vehicles.some(v=>v.id===s.vehicle_id&&v.active!==false)))fail('Kayıtlı aktif araç / makine seçin.');
  if(s.customer_id&&!customers.some(c=>c.id===s.customer_id))fail('Müşteri bulunamadı.');
  if(s.site_id&&!sites.some(x=>x.id===s.site_id&&x.customer_id===s.customer_id))fail('Şantiye seçilen müşteriye ait olmalı.');
  const locked=new Set(live(d,'hakedis').filter(h=>h.status!=='İptal').flatMap(h=>(h.items||[]).map(i=>i.work_record_id)));
  const rule={...s};delete rule.from;delete rule.to;
  const rows=[];
  for(const w of live(d,'work_records')){
-  if((s.customer_id&&w.customer_id!==s.customer_id)||(s.site_id&&w.site_id!==s.site_id)||w.work_type!==s.work_type||w.unit!==s.unit||!validDate(w.date)||w.date<s.from||w.date>s.to)continue;
+  if((s.customer_id&&w.customer_id!==s.customer_id)||(s.site_id&&w.site_id!==s.site_id)||(s.vehicle_id&&w.vehicle_id!==s.vehicle_id)||(!vehicleMode&&w.work_type!==s.work_type)||w.unit!==s.unit||!validDate(w.date)||w.date<s.from||w.date>s.to)continue;
   const customer=customers.find(c=>c.id===w.customer_id),vehicle=vehicles.find(v=>v.id===w.vehicle_id),ctx=priceVehicleContext(w,vehicle);
   if(s.vehicle_group&&!rankPrices([{...rule,price:1,customer_id:s.customer_id||null,site_id:s.site_id||null}],ctx).length)continue;
   const rates=rankPrices(d.price_book||[],ctx),job=jobFor(d,w),p=w.price_snapshot;
