@@ -1,3 +1,4 @@
+import {assertBarterEdit} from '../js/fuel-barter-core.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -32,7 +33,7 @@ function fixture(seed,hooks={}) {
     function request(fn){pending++;const result={};queueMicrotask(()=>{if(!aborted){result.result=fn();result.onsuccess?.();}pending--;schedule();});return result;}
     schedule();return transaction;
   }};
-  const context={journalTransaction:t=>t,rememberWrites:r=>r,...core,...validation,core,structuredClone,ENTERPRISE_STORES,workHours,
+  const context={assertBarterEdit,journalTransaction:t=>t,rememberWrites:r=>r,...core,...validation,core,structuredClone,ENTERPRISE_STORES,workHours,
     openDB:async()=>{if(hooks.beforeOpen)await hooks.beforeOpen();return db;},
     get:async(store,id)=>read(store,id),getAll:async store=>structuredClone(data[store]||[]),
     listActive:async store=>(data[store]||[]).filter(core.isActive),recordsCommitted(){},transactionError:()=>Error('abort'),

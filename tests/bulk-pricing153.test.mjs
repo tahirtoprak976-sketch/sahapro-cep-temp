@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const root=process.argv[2]||resolve('.');assert(existsSync(resolve(root,'js/bulk-pricing-core.js')),'BULK_PRICING_SCREEN_MISSING');
+const {bulkPricePreview:preview,selectedBulkPrices:select}=await import(pathToFileURL(resolve(root,'js/bulk-pricing-core.js')));
+const scope={customer_id:'',site_id:'',vehicle_group:'',work_type:'Hafriyat Nakli',unit:'Sefer',from:'2026-11-01',to:'2026-11-30',price:'4500',kdv_rate:'20',kdv_included:false};
+const {WORK_TYPES}=await import(pathToFileURL(resolve(root,'js/core.js')));scope.work_type=WORK_TYPES.find(t=>t.includes('Nak'))||WORK_TYPES[0];
+const work=(id,fields={})=>({id,customer_id:'TEST_C',vehicle_id:'TEST_V',date:'2026-11-10',work_type:scope.work_type,unit:'Sefer',quantity:2,...fields});
+const data=()=>({customers:[{id:'TEST_C',name:'TEST Alfa'},{id:'TEST_D',name:'TEST Beta'}],vehicles:[{id:'TEST_V',name:'TEST Kamyon',type:'TRUCK'}],sites:[],price_book:[],hakedis:[],work_records:[work('TEST_W')]});
+let d=data(),p=preview(d,scope);assert.equal(p.rows[0].reason,'');assert.equal(select(p,['TEST_W']).amount,9000);assert.equal(p.rows[0].snapshot.amount,9000);assert.equal(d.work_records[0].price_snapshot,undefined);
+for(const fields of [{price:''},{price:null},{price:'abc'},{kdv_rate:''},{kdv_included:null},{from:'2026-02-31'},{to:'2026-10-01'},{site_id:'TEST_OTHER'},{customer_id:'TEST_MISSING'}])assert.throws(()=>preview(d,{...scope,...fields}));
+assert.equal(select(preview(d,{...scope,price:0}),['TEST_W']).amount,0);
+assert.equal(select(preview(d,{...scope,price:5400,kdv_included:true}),['TEST_W']).amount,9000,'Gross tariff contributes net principal only');
+for(const changes of [{price_snapshot:{unit_price:0,amount:0}},{price_snapshot:{unit_price:10,amount:20}},{price_snapshot:{locked:true}},{included_loading:true},{customer_fuel_allowance_l:10},{fuel_rule_id:'TEST_F'},{barter_group_id:'TEST_B'},{price_snapshot:{formula:'CRANE_FIRST_HOUR'}},{vehicle_id:'TEST_GONE'},{quantity:0},{site_id:'TEST_GONE'}]){d=data();Object.assign(d.work_records[0],changes);assert(preview(d,scope).rows[0].reason,JSON.stringify(changes));assert.throws(()=>select(preview(d,scope),['TEST_W']));}
+d=data();d.hakedis=[{id:'TEST_H',status:'Taslak',items:[{work_record_id:'TEST_W'}]}];assert.match(preview(d,scope).rows[0].reason,/Hakediş/);
+d.hakedis[0].status='İptal';assert.equal(preview(d,scope).rows[0].reason,'');
+d=data();d.price_book=[{id:'TEST_P',customer_id:'TEST_C',unit:'Sefer',work_type:scope.work_type,price:4500,kdv_rate:20,kdv_included:false}];assert.match(preview(d,scope).rows[0].reason,/Özel/);assert.equal(preview(d,{...scope,customer_id:'TEST_C'}).rows[0].reason,'');assert.match(preview(d,{...scope,customer_id:'TEST_C',price:4400}).rows[0].reason,/çelişiyor/);
+d=data();d.customers[0].fuel_per_trip=20;assert.match(preview(d,scope).rows[0].reason,/mazot/);
+d=data();d.work_records.push(work('TEST_DW',{customer_id:'TEST_D'}));assert.equal(preview(d,{...scope,customer_id:'TEST_C'}).rows.length,1);assert.equal(preview(d,{...scope,vehicle_group:'VAN'}).rows.length,0);assert.equal(preview(d,{...scope,vehicle_group:'TRUCK'}).rows.length,2);
+p=preview(d,scope);assert.throws(()=>select(p,['TEST_W','TEST_W']));assert.throws(()=>select(p,['TEST_OTHER']));assert.throws(()=>select(p,[]));d.work_records[0].quantity=3;assert.notEqual(preview(d,scope).signature,p.signature);
+await new Promise(r=>setTimeout(r,5));assert.equal(preview(d,scope).signature,preview(d,scope).signature,'Preview signature excludes generated timestamps');
+console.log('bulk pricing153 PASS: explicit price/VAT/scope; zero preserved; net preview; customer/vehicle/date filters; private tariffs, existing prices, claims, formula, fuel and included work protected; duplicate/out-of-scope selection blocked; stale signature');

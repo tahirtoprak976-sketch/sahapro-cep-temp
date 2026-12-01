@@ -35,7 +35,7 @@ export function customerDeskHtml(d,id,options){
  </div>
  ${c.agreement?`<p class="small">${c.agreement} iş: mazot / sözleşme / iç iş kapsamında; TL hakediş hazırlığından ayrı.</p>`:''}
  <a class="btn primary" data-customer-next href="${esc(href)}">${esc(label)}</a>
- <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><a class="btn" data-customer-reconciliation href="${esc(m.reconciliation)}">Miktar mutabakatı / fiyatsız PDF</a><a class="btn" href="${esc(m.collection)}">Tahsilat takibi</a></div>
+ <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><a class="btn" href="#/toplu-fiyat?customer_id=${esc(encodeURIComponent(id))}${options?.site_id?'&site_id='+esc(encodeURIComponent(options.site_id)):''}">Toplu Fiyatlandırma</a><a class="btn" data-customer-reconciliation href="${esc(m.reconciliation)}">Miktar mutabakatı / fiyatsız PDF</a><a class="btn" href="${esc(m.collection)}">Tahsilat takibi</a></div>
  <details><summary>Hesap ve onay kuralları</summary><p class="tiny muted">Fiyatsız PDF, açılan ekranda iş seçilerek hazırlanır; PDF oluşturmak müşteri onayı değildir. Hakedişe bağlı işler taslakta da olabilir. Tahsilatlar müşteri hesabında izlenir; buradan bir hakedişe ödeme atanmaz. KDV yalnız hakedişte ayrıca seçilip kesinleştirilince cariye eklenir.</p></details>
  <div data-followup-groups>${taskGroups.filter(([, , rows])=>rows.length).map(([key,label,rows])=>`<details data-followup-group="${key}"><summary>${label} (${rows.length})</summary>${workRows(rows)}</details>`).join('')}</div>
  ${m.scope.site_id&&m.claims.length?'<p class="notice warn" data-followup-claim-scope>Seçili şantiyenin işi bulunan hakedişler başka şantiyeleri de içerebilir. Tutar ve tahsilat şantiyelere bölüştürülmez.</p>':''}
