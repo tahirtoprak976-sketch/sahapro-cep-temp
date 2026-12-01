@@ -1,5 +1,5 @@
 // Versioned atomic app shell. Existing cached assets are never mixed with a new release.
-const CACHE = "sahapro-solo-v3-20261201-bulk-pricing-155";
+const CACHE = "sahapro-solo-v3-20261201-bulk-vehicle-156";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
   "./js/bulk-pricing-core.js", "./js/bulk-pricing-db.js", "./js/bulk-pricing-ui.js",
