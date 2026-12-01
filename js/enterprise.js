@@ -457,7 +457,7 @@ function initItems(root, d, items = []) {
 async function form(ctx, d) {
   const { root, parts, query } = ctx,
     route = parts[0],
-    date = route === 'gun-kapanis' && query.date ? query.date : core.todayStr(),
+    date = ['gun-kapanis','alislar'].includes(route) && /^\d{4}-\d{2}-\d{2}$/.test(query.date||'') ? query.date : core.todayStr(),
     banks = opts(d, "bank_accounts");
   let title = MODULES[route]?.[1] || "Banka İşlemi",
     html = "",
@@ -514,7 +514,7 @@ async function form(ctx, d) {
           "Maliyet Türü",
           "cost_category",
           [...core.EXPENSE_CATEGORIES, "Taşeron"],
-          "Diğer",
+          query.cost_category === "Taşeron" ? "Taşeron" : "Diğer",
           { empty: false },
         ) +
         "<details><summary>Maliyeti müşteri / şantiye / araca bağla (opsiyonel)</summary>" +
@@ -1570,8 +1570,9 @@ export async function augment(ctx) {
       const w = await ctx.db.get("work_records", id);
       links += button(
         "İşe Maliyet Ekle",
-        "#/alislar/new?customer_id=" +
-          w.customer_id +
+        "#/alislar/new?" +
+          (w.contractor_id ? "party_type=contractor&party_id=" + encodeURIComponent(w.contractor_id) + "&cost_category=Taşeron&" : "") +
+          "customer_id=" + w.customer_id +
           (w.site_id ? "&site_id=" + w.site_id : "") +
           "&vehicle_id=" +
           w.vehicle_id +

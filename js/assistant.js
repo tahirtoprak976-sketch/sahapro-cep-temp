@@ -1,3 +1,4 @@
+import {rentalOwnerPatch} from './rental-core.js';
 import {workSelectionReady,unconfirmedWorkDateConflict} from './assistant-confidence.js';
 import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './assistant-document-read.js';
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
@@ -940,7 +941,7 @@ function render(ctx, out, v, d, { message, files, ms }) {
         <label class="history-check"><input type="checkbox" data-pick ${r.ok ? "checked" : ""}> <b>${esc(KIND_TR[r.kind])}</b></label>
         <div class="formgrid2">
           <div class="field"><label>Ad</label><input name="name" value="${esc(r.name)}"></div>
-          ${r.kind === "vehicles" ? `<div class="field"><label>Plaka</label><input name="plate" value="${esc(r.data.plate || "")}"></div><div class="field"><label>Tür</label><input name="type" value="${esc(r.data.type || "")}"></div>` : ""}
+          ${r.kind === "vehicles" ? `<div class="field"><label>Plaka</label><input name="plate" value="${esc(r.data.plate || "")}"></div><div class="field"><label>Tür</label><input name="type" value="${esc(r.data.type || "")}"></div><div class="field"><label>Mülkiyet</label><select name="ownership">${opt([["Özmal","Özmal"],["Taşeron","Kiralık / Taşeron"]],r.data.ownership)}</select></div><div class="field"><label>Araç sahibi / kiralayan</label><select name="contractor_id">${opt((d.contractors||[]).filter(x=>!x.deleted_at&&x.active!==false).map(x=>[x.id,x.name]),r.data.contractor_id||"")}</select><a href="#/taseron">Araç sahibi ekle</a></div>` : ""}
           ${["customers", "personnel", "suppliers"].includes(r.kind) ? `<div class="field"><label>Telefon</label><input name="phone" value="${esc(r.data.phone || "")}"></div>` : ""}
           ${r.kind === "sites" ? `<div class="field"><label>Müşteri</label><select name="customer">${opt([...customers, ...(r.data.customer_name ? [["new:" + r.data.customer_name, "➕ " + r.data.customer_name + " (listede yeni)"]] : [])], r.data.customer_id || (r.data.customer_name ? "new:" + r.data.customer_name : ""))}</select></div>` : ""}
         </div>${issues(r)}</div>`)
@@ -1527,7 +1528,7 @@ async function save(ctx, out, v, d, { message, files }) {
           await db.saveNew("sites", { name, customer_id: customer }, "Asistan: kart");
           done.site++;
         } else if (r.kind === "vehicles") {
-          await db.saveNew("vehicles", { name, plate: val(c, "plate"), type: val(c, "type") || "Araç/Makine", ownership: r.data.ownership, active: true }, "Asistan: kart");
+          await db.saveNew("vehicles", { name, plate: val(c, "plate"), type: val(c, "type") || "Araç/Makine", ...rentalOwnerPatch(val(c,"ownership"),val(c,"contractor_id"),await db.listActive("contractors")), active: true }, "Asistan: kart");
           done.cards++;
         } else if (r.kind === "personnel") {
           await db.saveNew("personnel", { name, phone: val(c, "phone"), role: r.data.role || "", active: true }, "Asistan: kart");
