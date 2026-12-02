@@ -10,13 +10,13 @@ const live = (d, s) => (d[s] || []).filter(isActive);
 const norm = (s) => foldTr(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const plateKey = (s) => foldTr(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-export const DEFAULT_RULES = `WHATSAPP ÇALIŞMA KAYDI KURALLARI (Muratoğlu Hafriyat)
+export const DEFAULT_RULES = `WHATSAPP ÇALIŞMA KAYDI KURALLARI (İşletme kuralları)
 - Mesajın gönderildiği tarih ile iş tarihi farklı olabilir: mesajda yazan iş tarihini esas al. Tarih hiç yoksa date_source="yok" yaz.
 - Her iş ayrı satırdır. Aynı gün aynı araç farklı malzeme, müşteri, şantiye veya güzergâh yaptıysa birleştirme.
 - "3 sefer" gibi toplam miktar yazılmışsa tek satırda 3 sefer olarak yaz; araç, tarih, malzeme ve güzergâhı kaybetme.
 - Birden fazla kişi aynı işi bildirmiş olabilir: aynı araç + aynı tarih + aynı malzeme/güzergâh ise bir kez yaz. Araçlar farklıysa ayrı işlerdir.
 - Belirtilmeyen plaka, miktar, malzeme, fiyat veya güzergâhı uydurma. Fiyat yazılmamışsa fiyat yazma.
-- MÜŞTERİ: Personel çoğu zaman müşteri adını yazmaz. Adı yoksa şantiye/yer adından (sites listesi), aliases ve customer_hints'ten, aynı aracın/personelin son işlerinden (recent_works) EN OLASI müşteriyi customer_id'ye yaz ve customer_guess=true işaretle; uygulama kullanıcıya onaylatır. Yanlış yazılmış adları da eşleştir ("muarem" = "Muharrem"). Mesajda listede olmayan bir kişi/firma adı geçiyorsa (örn. "Süleyman Kaya") ve personel değilse onu new_customer olarak yaz. Hiçbir ipucu yoksa boş bırak.
+- MÜŞTERİ: Personel çoğu zaman müşteri adını yazmaz. Adı yoksa şantiye/yer adından (sites listesi), aliases ve customer_hints'ten, aynı aracın/personelin son işlerinden (recent_works) EN OLASI müşteriyi customer_id'ye yaz ve customer_guess=true işaretle; uygulama kullanıcıya onaylatır. Yanlış yazılmış adları da eşleştir (kayıtların desteklediği yazım düzeltmesi). Mesajda listede olmayan bir kişi/firma adı geçiyorsa (örn. "Müşteri A") ve personel değilse onu new_customer olarak yaz. Hiçbir ipucu yoksa boş bırak.
 - Mesajı gönderen personelin zimmetli aracı vardır (personel listesinde 3. değer): mesajda başka araç yazmıyorsa o aracı kullan, personnel_id = gönderen.
 - Malzemenin alındığı yeri from_place, teslim edildiği şantiye/döküm/dolgu yerini to_place alanına yaz.
 

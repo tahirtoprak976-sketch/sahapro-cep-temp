@@ -33,3 +33,7 @@ assert.equal(resolvePrivateMediaVehicles(media,{...d,vehicles:[...d.vehicles,{id
 assert.equal(resolvePrivateMediaVehicles({...media,photo_texts:['34 TT 99999']},d,1).fuel[0].vehicle_id,undefined);
 assert.equal(resolvePrivateMediaVehicles(media,d,0),media);assert.equal(resolvePrivateMediaVehicles({...media,fuel:[{photo:0,vehicle_id:'TEST_MANUAL'}]},d,1).fuel[0].vehicle_id,'TEST_MANUAL');
 assert.equal(resolvePrivateMediaVehicles(media,d,1).fuel[0].total,null);
+
+const {assistantSystem}=await import('../js/assistant-core.js'),{ACTIONS_PROMPT}=await import('../js/assistant-actions.js'),{DEFAULT_RULES}=await import('../js/assistant-rules.js'),{CONVERSATION_SYSTEM}=await import('../js/assistant-conversation.js');
+const prompts=assistantSystem(DEFAULT_RULES)+'\n'+ACTIONS_PROMPT+'\n'+CONVERSATION_SYSTEM;
+for(const name of ['Muratoğlu','Süleyman Kaya','Muharrem','Leda','Hisar Polat','Ahmet','Gürçelik','Kemer Country'])assert.ok(!prompts.includes(name),'Hardcoded identity in outgoing instructions: '+name);

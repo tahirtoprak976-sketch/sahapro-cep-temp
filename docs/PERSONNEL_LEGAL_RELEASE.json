@@ -129,6 +129,8 @@
     "js/executive-home.js": "27ccd142556a8933abfe8990dc0c123bcb7690b7c29b44410fc2e5043f5e799d",
     "js/finance-workspace.js": "83944f64e5ed79761e46c664734f03ed3054c7b6572ad1c8e8d5a7d4e02891a2",
     "js/assistant-private-context.js": "ea483d69cafd4810f8baeac2ad8c6cd5c701b87d4f4b4f12133c6934baa198fa",
-    "js/assistant-request-metrics.js": "c9c6738f1ee762ca8ce5bc6f6bee18828d4050151770940b6d0f639d890fde9d"
+    "js/assistant-request-metrics.js": "c9c6738f1ee762ca8ce5bc6f6bee18828d4050151770940b6d0f639d890fde9d",
+    "js/assistant-actions.js": "ea0333899070e5083b77b55ae13b746bf9b19a03a82f939a3f51e28d05cf2f89",
+    "js/assistant-rules.js": "8ba1de17210160215ca70264fc230ce032745c270ac3147d721b4f4a451e7499"
   }
 }
