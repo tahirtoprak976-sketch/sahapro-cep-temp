@@ -1657,9 +1657,9 @@ export async function augment(ctx) {
   if (links)
     root.insertAdjacentHTML(
       "beforeend",
-      '<section class="card solo-module-links"><h2>İşletme İşlemleri</h2><div class="enterprise-links">' +
+      '<details class="card solo-module-links"><summary>Diğer işletme işlemleri</summary><div class="enterprise-links">' +
         links +
-        "</div></section>",
+        "</div></details>",
     );
 }
 

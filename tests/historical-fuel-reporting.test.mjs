@@ -25,7 +25,7 @@ const d={customers:[{id:'C',name:'TEST customer'}],vehicles:[{id:'V',name:'TEST 
  work_records:[{id:'W',date,vehicle_id:'V',personnel_id:'P',customer_id:'C',site_id:'S',quantity:5,unit:'Sefer',work_type:'TEST haul',description:'TEST preserved work description',price_snapshot:{unit_price:1000,amount:5000,kdv_rate:20,kdv_included:false}}],
  fuel_records:[{id:'F',date,vehicle_id:'V',personnel_id:'P',liters:20,total:1000,unit_price:50,fuel_source:'Akaryakıt İstasyonu'}],fuel_tank_movements:[{id:'I',date:'2026-10-01',move_type:'GİRİŞ',liters:80,total:4000}],pending_fuel_records:[pending],expense_records:[],maintenance_records:[],cash_records:[],cari_movements:[],hakedis:[],payables:[],dump_sites:[],dump_entries:[]};
 const clean={...d,pending_fuel_records:[]},before=JSON.stringify(d);
-assert.equal(SCHEMA_VERSION,8);assert.match(APP_VERSION,/3\.10\.54$/);assert.ok(ENTITY_STORES.includes('pending_fuel_records'));
+assert.equal(SCHEMA_VERSION,8);assert.match(APP_VERSION,/3\.10\.56$/);assert.ok(ENTITY_STORES.includes('pending_fuel_records'));
 assert.equal(pendingFuelSummary(d).count,1);assert.equal(pendingFuelSummary(d).liters,854);
 assert.equal(pendingFuelSummary(d,{from:'2026-10-21'}).count,0);assert.equal(pendingFuelSummary(d,{vehicle_id:'V2'}).count,0);
 assert.deepEqual(calcTankBalance(d.fuel_tank_movements),{in:80,out:0,remaining:80});
@@ -35,7 +35,7 @@ assert.equal(daySummary(date,d).fuel_liters,20);assert.equal(daySummary(date,d).
 assert.equal(closingSummary(d,date).fuel_liters,20);assert.equal(closingSummary(d,date).pending_fuel.count,1);
 assert.match(buildWhatsAppText(date,d),/854.*depo mutabakatı bekliyor/);
 const month=monthlySeries(d,{today,months:1})[0];assert.equal(month.cost,1000);assert.equal(month.fuel,1000);assert.equal(month.fuelPending,1);assert.equal(month.fuelPendingLiters,854);assert.equal(month.costIncomplete,true);assert.equal(month.profit,null);
-assert.equal(monthlySeries(clean,{today,months:1})[0].profit,4000);
+assert.equal(monthlySeries(clean,{today,months:1})[0].recordedDifference,4000);assert.equal(monthlySeries(clean,{today,months:1})[0].profit,null,'Yakıt KDV temeli eksik; tarihsel tutarlar korunur');
 const v=vehicleSeries(d,{today})[0];assert.equal(v.liters,20);assert.equal(v.cost,1000);assert.equal(v.fuelPendingLiters,854);assert.equal(v.costIncomplete,true);
 const op=operatingResult(d);assert.equal(op.provisional_result,null);assert.equal(op.pendingFuel.count,1);assert.equal(op.complete,false);assert.equal(op.unknown_cost,1000);assert.equal(operatingResult(d,{vehicle_id:'V2'}).pendingFuel.count,0);
 assert.equal(profitability(d).sonuc,null);
@@ -66,5 +66,5 @@ assert.equal(ask.litre,20);assert.equal(ask.TL,1000);assert.equal(ask.mutabakat_
 assert.equal(runAskTool(d,'expense_totals',{from:'2026-10-01',to:today},today).maliyet_eksik,true);
 assert.match(localAnswer('TEST vehicle mazot',d).answer,/mutabakatı bekliyor/);assert.deepEqual(fuelEfficiency(d,'V'),[]);assert.ok(fuelFlags(d,{today}).some(x=>x.rule==='historical_review'));
 assert.equal(JSON.stringify(d),before,'all summaries, reports and advice are read-only');
-for(const status of ['reconciled','cancelled']){const inactive={...d,pending_fuel_records:[{...pending,reconciliation_status:status}]};assert.equal(pendingFuelSummary(inactive).count,0);assert.equal(monthlySeries(inactive,{today,months:1})[0].profit,4000);}
+for(const status of ['reconciled','cancelled']){const inactive={...d,pending_fuel_records:[{...pending,reconciliation_status:status}]};assert.equal(pendingFuelSummary(inactive).count,0);assert.equal(monthlySeries(inactive,{today,months:1})[0].recordedDifference,4000);assert.equal(monthlySeries(inactive,{today,months:1})[0].profit,null);}
 console.log('historical-fuel-reporting PASS: isolated pending liters/source amounts never become stock, cash or costs; scoped reports and all profit/advice surfaces disclose unknown costs; customer jobs stay unchanged');

@@ -1,0 +1,30 @@
+name: Home and finance integrity
+on:
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'tests/**'
+      - 'styles.css'
+      - 'sw.js'
+      - 'docs/PERSONNEL_LEGAL_RELEASE.json'
+      - '.github/workflows/home-finance158.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-only-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: JavaScript syntax
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+      - name: Synthetic regression suite
+        run: |
+          for test in tests/*.test.mjs; do node "$test" || exit 1; done

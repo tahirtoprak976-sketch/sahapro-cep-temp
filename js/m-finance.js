@@ -1,3 +1,6 @@
+import {financeRange,financeDrilldown} from './finance-scope.js';
+import {financeResultText,financeQualityHTML} from './finance-quality-ui.js';
+import {paymentAgenda} from './payment-agenda.js';
 import {commercialDesk} from './commercial-desk-core.js';
 import {mountFinanceActionQueue} from './finance-action-queue.js';
 import {financeIcon,financeToolHTML,financeToolGroup,financeWorkspaceTasks,bindFinanceTools} from './finance-workspace.js';
@@ -111,6 +114,9 @@ async function hub(ctx) {
   const cur=selected.summary;
   const {customerVatBreakdowns,receivableVatSummary}=await import('./vat-contract.js');
   const general=receivableVatSummary(customerVatBreakdowns(d));
+  const debt=paymentAgenda(d,{today}),validDebt=debt.rows.filter(r=>r.remaining!=null),nearDebt=validDebt.filter(r=>['overdue','today','soon'].includes(r.bucket));
+  const debtTotal=validDebt.reduce((n,r)=>n+r.remaining,0),nearDebtTotal=nearDebt.reduce((n,r)=>n+r.remaining,0),debtReview=debt.rows.filter(r=>r.bucket==='review').length;
+  const cashDeclaration=await db.metaGet('cash_on_hand'),cashKnown=cashDeclaration&&validDate(cashDeclaration.date)&&cashDeclaration.date<=today&&cashDeclaration.amount!==''&&cashDeclaration.amount!=null&&String(cashDeclaration.amount).trim()!==''&&Number.isFinite(Number(cashDeclaration.amount))&&Number.isSafeInteger(Math.round(Number(cashDeclaration.amount)*100));
   const monthH = cur.work;
   const monthT = cur.collected;
   const monthG = cur.cost;
@@ -144,13 +150,15 @@ async function hub(ctx) {
       ${general.issues.length?notice('warn',general.issues.length+' kayıtta ana para / KDV ayrımı kontrol edilmeli. Bilinen tutarlar korundu.'):''}
       <details class="finance-inline-details"><summary>Ana para ve KDV ayrımını gör</summary>${cariMoneyHTML(general,true)}</details>
     </section>
+    <section class="finance-panel" data-finance-debt><div class="finance-section-head"><h3>Kayıtlı satıcı / taşeron borcu</h3><span>Bugün itibarıyla</span></div><div class="finance-custody-grid"><div><span>Kalan alış belgesi borcu</span><b>${fmtTL(debtTotal)} ₺</b></div><div><span>Vadesi geçmiş + 7 gün</span><b>${fmtTL(nearDebtTotal)} ₺</b></div></div><p class="finance-caption"><b>Kasa / banka beyanı: ${cashKnown?fmtTL(Number(cashDeclaration.amount))+' ₺ · '+trDate(cashDeclaration.date)+(cashDeclaration.date===today?'':' · güncel değil'):'Doğrulanmadı'}</b></p><p class="finance-caption">Yalnız kayıtlı alış belgeleri ve bağlı ödemeler. Maaş, vergi, kredi ve kaydı olmayan borçlar dahil değildir.${debtReview?' '+debtReview+' belge kontrol bekliyor; vade toplamına dahil edilmedi.':''}</p><a class="btn" href="#/odeme-takibi">Borçları ve vadeleri incele</a><a class="btn" href="#/saticicari?party_type=contractor">Taşeron carileri</a><a class="btn" href="#/nakit">Kasa / banka beyanını ve nakit tahminini aç</a></section>
     <section class="finance-panel" data-finance-period><div class="finance-section-head"><h3>Dönem özeti</h3><label for="finance-month">${esc(selected.label)}</label></div>
       <div class="finance-period-controls"><input id="finance-month" aria-label="Finans dönemi" data-finance-month type="month" value="${esc(selected.month)}" max="${today.slice(0,7)}"><div class="finance-period-chips">${[['month','Bu ay'],['last','Geçen ay'],['3m','Son 3 ay'],['all','Tümü']].map(([key,label])=>`<a class="chip ${selected.period===key&&!selected.automatic&&!ctx.query?.month?'on':''}" ${selected.period===key&&!selected.automatic&&!ctx.query?.month?'aria-current="true"':''} href="#/finans?period=${key}">${label}</a>`).join('')}</div></div>
-      <p class="finance-caption">${from?esc(trDate(from))+' – ':''}${esc(trDate(to))} · Dönem tutarları</p>
+      <p class="finance-caption">Kayıtlı tutarlar; KDV hariç/dahil temelleri farklı olabilir. Net ayrım aşağıdadır.</p><p class="finance-caption">${from?esc(trDate(from))+' – ':''}${esc(trDate(to))} · Dönem tutarları</p>
       ${selected.automatic?notice('info','Bu ay henüz hareket yok. Son kayıt bulunan '+selected.label+' gösteriliyor.'):''}${selected.invalid?notice('warn','Geçersiz dönem yerine '+selected.label+' gösterildi.'):''}
-      <div class="finance-metrics">${financeCard(fmtTL(monthH),'İş değeri ₺','accent','#/cari')}${financeCard(fmtTL(monthT),'Tahsilat ₺','ok','#/kasa')}${financeCard(fmtTL(monthG),'Masraf ₺','warn','#/gider')}</div>
-      <div class="finance-result ${!cur.costIncomplete&&cur.profit<0?'finance-result-negative':''}"><span>Tahmini sonuç · iş − masraf</span><strong data-month-profit>${cur.fuelPending?'Hesaplanamadı — yakıt mutabakat bekliyor':cur.dumpUnknown||cur.dumpUnverified?'Hesaplanamadı — döküm maliyeti eksik':cur.costIncomplete?'Hesaplanamadı — maliyet eksik':cur.financialReview?'Hesaplanamadı — hakediş kaynağı kontrol bekliyor':fmtTL(cur.profit)+' ₺'}</strong><small>İş değeri tahsil edilmiş para değildir.${cur.unpriced?' '+cur.unpriced+' işin fiyatı eksik.':''}</small></div>
+      <div class="finance-metrics">${financeCard(fmtTL(monthH),'İş değeri ₺','accent',financeDrilldown('#/isler',{from,to}))}${financeCard(fmtTL(monthT),'Tahsilat ₺','ok',financeDrilldown('#/kasa',{from,to,cash_type:'Müşteriden Para Alındı'}))}${financeCard(fmtTL(monthG),cur.dumpEstimated?'Maliyet · tahmin dahil ₺':'Kayıtlı maliyet ₺','warn',financeDrilldown('#/gider',{from,to}))}</div>
+      <div class="finance-result ${!cur.costIncomplete&&cur.profit<0?'finance-result-negative':''}"><span>KDV hariç kayıtlı faaliyet farkı · eksik kontrolüyle</span><strong data-month-profit>${financeResultText(cur)}</strong><small>İş değeri tahsil edilmiş para değildir. Bu fark net dönem kârı değildir; kaydı olmayan giderler, vergi, finansman ve amortismanı kapsamaz.${cur.unpriced?' '+cur.unpriced+' işin fiyatı eksik.':''}</small></div>
     </section>
+    <details class="finance-panel" data-finance-quality-panel><summary>Maliyet ve KDV kontrolü${cur.quality.reasons.length||cur.quality.vatUnknown.length?' · eksikler var':' · ayrıntı'}</summary>${financeQualityHTML(cur)}</details>
     <section class="finance-panel" data-finance-tasks><div class="finance-section-head"><h3>Öncelikli işler</h3><a class="finance-text-link" href="#/odeme-takibi" data-go="#/odeme-takibi">Ödeme takibi →</a></div>
       <p class="finance-caption">${tasks.length} kayıtlı kontrol · Kayıtları inceleyin; bu bölüm ödeme veya kesinleştirme yapmaz.</p>
       ${tasks.slice(0,3).map(taskHTML).join('')||'<p class="finance-empty">Bu kontrollerde bekleyen iş görünmüyor. Kaydı olmayan borçlar bu değerlendirmeye dahil değildir.</p>'}
@@ -159,7 +167,7 @@ async function hub(ctx) {
     <section class="finance-panel" data-finance-custody><div class="finance-section-head"><h3>Tahsilatın bulunduğu yer</h3><span>${esc(selected.label)}</span></div>
       <div class="finance-custody-grid">${[['Personelde',atPersonnel],['Teslim bildirildi · onay bekliyor',waitingHandover],['Kasaya teslim edilmiş',atCash],['Banka kaydı',atBank]].map(([label,value])=>`<div><span>${esc(label)}</span><b>${fmtTL(value)} ₺</b></div>`).join('')}</div>
       <p class="finance-caption">Seçili dönemin tahsilat kayıtlarıdır; toplam kasa / banka bakiyesi değildir. Personeldeki para ile kasaya teslim ayrı izlenir.</p>
-      ${unknownCustody?notice('warn',unknownCustody+' tahsilatta paranın bulunduğu durum kayıtlı değil; kasa/banka toplamına varsayımla eklenmedi.'):''}<a class="finance-text-link" href="#/kasa">Tahsilat ve teslim kayıtları →</a>
+      ${unknownCustody?notice('warn',unknownCustody+' tahsilatta paranın bulunduğu durum kayıtlı değil; kasa/banka toplamına varsayımla eklenmedi.'):''}<a class="finance-text-link" href="${financeDrilldown('#/kasa',{from,to,cash_type:'Müşteriden Para Alındı'})}">Tahsilat ve teslim kayıtları →</a>
     </section>
     ${cur.financialReview?notice('warn',cur.financialReview+' işte hakediş kaynağı doğrulanamadı; kayıtlı değerler korunarak gösterildi.')+'<a class="btn" href="#/veri-sagligi">Veri Sağlığı</a>':''}
     ${pendingFuel.count?notice('warn',pendingFuel.warning):''}
@@ -170,6 +178,7 @@ async function hub(ctx) {
       ${financeToolGroup('Plan ve raporlar',[['#/tahsilat','Tahsilat takibi','Alacaklar ve ödeme sözleri'],['#/nakit','Nakit tahmini','Kayıtlı giriş / çıkış planı'],['#/fatura','Faturalanacaklar','Faturasız işlerin dökümü'],['#/fiyat-saglik','Fiyat sağlığı','Fiyat ve maliyet incelemesi']].map(r=>financeToolHTML(...r)).join(''))}
       <div data-finance-enterprise-tools></div></details>
     </section></div>`;
+  const periodPanel=qs('[data-finance-period]',root);root.querySelector('.finance-actions').insertAdjacentElement('afterend',periodPanel);
   qs('[data-finance-month]',root).onchange=e=>{if(e.target.value)ctx.go('#/finans?month='+encodeURIComponent(e.target.value));};
   await mountFinanceActionQueue(ctx,commercialDesk(d,{from:from||'0001-01-01',to,today,notes:await db.metaGet('collect_notes')||{}}),d);
   bindFinanceTools(root);
@@ -1375,8 +1384,10 @@ async function cash(ctx) {
   const sub = ctx.parts[1];
   if (sub === "new") return cashForm(ctx);
   const { root, db, names } = ctx;
+  const range=financeRange(ctx.query||{},todayStr());
+  if(range.error){root.innerHTML=appbar('Kasa / Tahsilat')+notice('warn',range.error);return;}
   const rows = (await db.getAll("cash_records"))
-    .filter(isActive)
+    .filter(isActive).filter(r=>(!range.from||r.date>=range.from)&&r.date<=range.to&&(!ctx.query.cash_type||r.cash_type===ctx.query.cash_type)&&(!ctx.query.cash_status||r.cash_status===ctx.query.cash_status))
     .sort((a, b) =>
       b.date + (b.created_at || "") < a.date + (a.created_at || "") ? -1 : 1,
     );
@@ -1387,6 +1398,7 @@ async function cash(ctx) {
     ) +
     `
     <div style="height:10px"></div>
+    ${range.explicit?notice('info','Seçili dönem: '+(range.from?trDate(range.from)+' – ':'')+trDate(range.to))+'<a class="btn" href="#/kasa">Tüm kayıtlar</a>':''}
     <div data-list></div>
     <div class="actionbar"><button class="btn primary" data-go="#/finans/kasa/new">+ Tahsilat / Kasa İşlemi</button></div>`;
   const listEl = qs("[data-list]", root);
@@ -1541,29 +1553,32 @@ async function expenses(ctx) {
   const kind = query.k || "";
   const per = query.p || "month";
   const today = todayStr();
-  const from = per === "month" ? today.slice(0, 8) + "01" : per === "3m" ? addDays(today, -90) : "";
+  const range=financeRange(query,today,per === "month" ? today.slice(0,8)+"01" : per === "3m" ? addDays(today,-90) : "");
+  if(range.error){root.innerHTML=appbar('Masraflar')+notice('warn',range.error);return;}
+  const {from,to}=range;
   const d = await db.dumpAll();
   const { costRows, costTotals, COST_KINDS } = await import("./costs-core.js");
-  const all = costRows(d, { from, to: today, fuelRefPrice: await db.metaGet("fuel_ref_price") });
+  const all = costRows(d, { from, to, fuelRefPrice: await db.metaGet("fuel_ref_price") });
   const tot = costTotals(all);
   const expenseRecs = (d.expense_records || []).filter(isActive);
   let rows = all.filter((r) => (!kind || r.kind === kind) && matchSearch(`${r.label} ${r.sub || ""} ${COST_KINDS[r.kind]}`, q));
   const attMap = await db.attachmentsCountMap();
-  const link = (k, p) => "#/gider?" + new URLSearchParams({ ...(k ? { k } : {}), p, ...(q ? { q } : {}) }).toString();
+  const link = (k, p, reset=false) => "#/gider?" + new URLSearchParams({ ...(k ? { k } : {}), p, ...(!reset&&range.explicit?{from,to}:{}), ...(q ? { q } : {}) }).toString();
   const chip = (k, label, amt) => `<button class="chip ${kind === k ? "on" : ""}" data-go="${link(k, per)}">${label}${amt != null ? ` <b>${fmtTL(amt)}</b>` : ""}</button>`;
   root.innerHTML =
     appbar("Masraflar", `${rows.length} kayıt · ${fmtTL(rows.reduce((n, r) => n + r.amount, 0))} ₺`) +
     `
     <div style="height:10px"></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
-      ${[["month", "Bu ay"], ["3m", "Son 3 ay"], ["all", "Tümü"]].map(([p, t]) => `<button class="chip ${per === p ? "on" : ""}" data-go="${link(kind, p)}">${t}</button>`).join("")}
+      ${[["month", "Bu ay"], ["3m", "Son 3 ay"], ["all", "Tümü"]].map(([p, t]) => `<button class="chip ${!range.explicit&&per === p ? "on" : ""}" data-go="${link(kind, p,true)}">${t}</button>`).join("")}
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
       ${chip("", "Hepsi", tot.total)}${chip("gider", "Gider", tot.gider)}${chip("yakit", "Yakıt", tot.yakit)}${chip("bakim", "Bakım", tot.bakim)}${chip("esnaf", "Esnaf", tot.esnaf)}${tot.dokum ? chip("dokum", "Döküm", tot.dokum) : ""}${tot.personel ? chip("personel", "Maaş", tot.personel) : ""}
     </div>
     <div class="muted tiny" style="margin:0 2px 8px">Masraf = gider + araca verilen yakıt + bakım/arıza + esnafa veresiye alış + döküm ücreti + personel maaşı (puantajda ay kapatılınca; avans ayrıca sayılmaz). Depoya alınan mazot araca verildikçe "Yakıt" olarak sayılır.</div>
+    ${range.explicit?notice('info','Seçili dönem: '+(from?trDate(from)+' – ':'')+trDate(to)):''}
     ${dumpCostBreakdown(all)}
-    ${pendingFuelSummary(d,{from,to:today}).count?notice("warn",pendingFuelSummary(d,{from,to:today}).warning):""}
+    ${pendingFuelSummary(d,{from,to}).count?notice("warn",pendingFuelSummary(d,{from,to}).warning):""}
     ${tot.dokum && all.some((r) => r.kind === "gider" && /döküm/i.test(r.label)) ? notice("warn", "Ayrıca yazılmış döküm giderleri var. Aynı kesintiyse Ortak Döküm Hesabı'nda fişe bağlayın; kayıtları silmeden tek maliyet olarak izleyin. Yüklemeyi yalnız gerçekten sahaya yatırılan paraysa yükleme olarak işaretleyin.") : ""}
     ${tot.personel && all.some((r) => r.kind === "gider" && /personel|maaş|maas|avans/i.test(r.label)) ? notice("warn", "Maaş puantajdan masrafa yazılıyor; giderlerde de \"Personel\" kaydı var. Aynı maaşı ya da avansı gider olarak da girdiyseniz iki kez sayılır — gider kaydını silin.") : ""}
     ${searchBar("Kategori, araç, esnaf, açıklama…", q)}

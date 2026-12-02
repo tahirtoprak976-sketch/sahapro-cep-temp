@@ -20,5 +20,7 @@ const t = costTotals(rows);
 assert.deepEqual(t, { gider: 1000, yakit: 4500, bakim: 3000, esnaf: 2400, dokum: 0, personel: 0, total: 10900 }, "bakıma bağlı ve depo alışı esnaf faturası iki kez sayılmaz");
 const m = monthlySeries(d, { today: "2026-10-15", months: 1 })[0];
 assert.equal(m.cost, 10900, "grafik ve Giderler aynı");
-assert.equal(m.profit, 20000 - 10900);
+assert.equal(m.recordedDifference, 20000 - 10900, 'Kayıtlı tutarlar değişmedi');
+assert.equal(m.profit,null,'KDV temeli eksikken net sonuç gösterilmez');
+assert.ok(m.quality.vatUnknown.length>0);
 console.log("costs ok");

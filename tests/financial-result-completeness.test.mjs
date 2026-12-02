@@ -34,7 +34,7 @@ assert.equal(p.month.profit,null);assert.equal(p.operation.provisional_result,nu
 // Once coverage is complete, retain the existing distinct revenue policies.
 partial.dump_entries[0].trips=3;partial.dump_entries[0].amount=6000;
 const complete=outputs(partial);
-assert.equal(complete.month.profit,6000); // priced work15000 - known costs9000
+assert.equal(complete.month.recordedDifference,6000);assert.equal(complete.month.profit,null,'Döküm kapsamı tam olsa da KDV temeli eksik'); // priced work15000 - known costs9000
 assert.equal(complete.operation.provisional_result,-9000); // no finalized claim revenue
 assert.equal(complete.allocated.provisional_result,-9000);
 assert.equal(complete.operation.unknown_cost_count,0);
@@ -44,11 +44,11 @@ assert.equal(financialResultWarning(complete.operation),'');
 
 // A known provisional estimate and customer-paid/free dump are not unknown costs.
 const known=make();known.work_records[0].dump_estimate_snapshot=freezeDumpEstimate(known.work_records[0],known.dump_sites[0],known.vehicles[0]);
-assert.equal(outputs(known).month.profit,6000);assert.equal(outputs(known).operation.provisional_result,-9000);
+assert.equal(outputs(known).month.recordedDifference,6000);assert.equal(outputs(known).month.profit,null);assert.equal(outputs(known).operation.provisional_result,-9000);
 const free=make();free.dump_sites[0].fee=0;free.work_records[0].dump_estimate_snapshot=freezeDumpEstimate(free.work_records[0],free.dump_sites[0],free.vehicles[0]);
-assert.equal(outputs(free).month.profit,12000);assert.equal(outputs(free).operation.provisional_result,-3000);
+assert.equal(outputs(free).month.recordedDifference,12000);assert.equal(outputs(free).month.profit,null);assert.equal(outputs(free).operation.provisional_result,-3000);
 const customerPays=make();customerPays.work_records[0].dump_payer='customer';
-assert.equal(outputs(customerPays).month.profit,12000);assert.equal(outputs(customerPays).allocated.provisional_result,-3000);
+assert.equal(outputs(customerPays).month.recordedDifference,12000);assert.equal(outputs(customerPays).month.profit,null);assert.equal(outputs(customerPays).allocated.provisional_result,-3000);
 
 // Unknown VAT with a known gross amount is not an unverified monetary cost.
 const taxOnly=make();taxOnly.work_records[0].dump_site_id=null;
