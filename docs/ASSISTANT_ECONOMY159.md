@@ -45,3 +45,7 @@ node tests/assistant-gold/daily/live.mjs --live --consent --free-tier-confirmed 
 ```
 
 Bu geliştirmede gerçek Gemini çalıştırılmadı; anahtar istenmedi. Gerçek Android, WhatsApp ve kamera akışı denenmedi.
+
+## Tam tarayıcı kapısının ortaya çıkardığı mevcut bağlantı sorunu
+
+Değişmemiş v3.10.56 ana sayfası `op_date/op_tab/op_vehicle/op_personnel` ile gelen eski operasyon ve kapanış bağlantılarını karşılamıyordu. `daily_review126` bu yüzden kırıldı; aynı hata eski sürümde de gösterildi. Açık operasyon sorgusu varsa mevcut işlem masası açılır; varsayılan ana sayfa kompakt kalır. Gün/dönem ve araç/personel filtreleri korunur. Sadece ekranı açmak kayıt veya kapanış oluşturmaz. Var olan günlük kontrol, işlem masası ve yeni ana sayfa testleri değiştirilmeden geçer.

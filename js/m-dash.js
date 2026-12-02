@@ -100,6 +100,17 @@ function dumpReviewNotice(months) {
 // ================= DASHBOARD =================
 async function dashboard(ctx) {
   const {root,db,names}=ctx,today=todayStr(),data=await loadAll(db),scope=homeScope(ctx.query||{},today);
+  // Existing operation/closing links are explicit requests, separate from the compact default home.
+  if(['op_date','op_vehicle','op_personnel','op_tab'].some(key=>Object.hasOwn(ctx.query||{},key))){
+    root.innerHTML=appbar('Operasyon ve kapanış',trDate(ctx.query.op_date||today))+'<div data-operation-desk-mount></div>';
+    const holder=qs('[data-operation-desk-mount]',root);
+    try{
+      const operationData={...data};
+      for(const store of ['shift_assignments','daily_closings','attachments','downtime_records','meta'])operationData[store]=(await db.getAll(store))||[];
+      const {mountOperationDesk}=await import('./operation-ui.js');await mountOperationDesk(ctx,holder,operationData);
+    }catch(error){holder.innerHTML=notice('warn','Operasyon kayıtları okunamadı; boş veya sıfır kabul edilmedi. '+esc(error.message||error))+'<button class="btn" data-op-reload>Yeniden dene</button>';qs('[data-op-reload]',holder).onclick=()=>ctx.reload();}
+    return;
+  }
   const works=data.work_records.filter(w=>isActive(w)&&w.date>=scope.from&&w.date<=scope.to).sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
   const fuel=data.fuel_records.filter(f=>isActive(f)&&f.date>=scope.from&&f.date<=scope.to).reduce((s,f)=>s+(Number(f.liters)||0),0);
   const units={};for(const w of works)units[w.unit]=(units[w.unit]||0)+(Number(w.quantity)||0);

@@ -150,6 +150,7 @@ jobs:
           fi
           grep -q 'ASSISTANT_OUTBOUND_PRIVACY_MISSING' /tmp/assistant159-baseline.log
           node tests/assistant-economy159.test.mjs
+          /tmp/solo-e2e-venv/bin/python tools/e2e/prove_home_operation159.py
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --artifacts /tmp/assistant159-upgrade
 
       - name: Verify installed v3.10.24 remote action upgrade preservation
