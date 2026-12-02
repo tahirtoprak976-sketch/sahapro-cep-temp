@@ -48,7 +48,7 @@
     "js/history-core.js": "e15c034c010e60876781d1d39c32ed6db7919ab72f341e116281db3a218bf863",
     "js/assistant-docs.js": "46fccb6c77744c995e93718c5f4292b6318bd09f1081788fe16f505cade435cf",
     "js/ai-gemini.js": "a3a0a61570b733780dafcdcd605d83fcc261b06766be2e2e06fc5656265535ff",
-    "js/assistant-page-ui.js": "c19f987568ce6337a548f0827f3c43edbb430c14e55f6908792ae242e99dd5fe",
+    "js/assistant-page-ui.js": "c21fab4b2e070878b07f58d661c5916063655f76718e3fec20e8b359f07fb6ee",
     "js/assistant-conversation.js": "a1b5774c882e78f0c60884db6f294eeed1f7bb09509f1d5309196e9f3efb9778",
     "js/assistant-connection-ui.js": "b7a7da97ee50e397cfcd5dafdea836620c04a9715c7f1c46ffbabad616ee7386",
     "js/assistant-agent-core.js": "fa1a0139fc5d14ec6062039fe996ef776842345459c13fd373ce133f5001dcbb",
