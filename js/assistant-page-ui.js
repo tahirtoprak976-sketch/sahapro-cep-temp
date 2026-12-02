@@ -33,6 +33,8 @@ export function assistantPageHTML(g,query,guide){
  <input type="file" accept="image/jpeg,image/png,image/webp,audio/*,.txt,.zip,.pdf,text/plain,application/zip,application/pdf" multiple data-photos class="assistant-native-file" tabindex="-1" aria-label="Fotoğraf, PDF veya aktarım dosyası seç">
  <input type="file" accept="image/jpeg,image/png,image/webp,audio/*,.txt,.zip,.pdf,text/plain,application/zip,application/pdf" multiple data-addphotos class="assistant-native-file" tabindex="-1" aria-label="Yeni ekleri seç">
  <div class="assistant-composer-actions"><button class="btn" type="button" data-hub-catalog-open aria-label="Tüm asistan işlemleri">＋ İşlem</button><button class="btn" type="button" data-attach aria-label="Fotoğraf veya dosya ekle">＋ Ekle</button><button class="btn" type="button" data-rec ${g.ready?'':'disabled'}>🎤 Sesli not</button><button class="btn primary" type="button" data-ask disabled>Gönder ↑</button></div>
+ <div data-request-usage class="tiny muted" role="status" hidden></div>
+ <div class="tiny muted" data-media-privacy hidden>Google ile okumada kayıtlı ad ve iletişim bilgileri metinde geçici takma adlarla gönderilir. Eklediğiniz fotoğraf, PDF ve sesin kendi içeriği maskelenmez; kişisel bilgi içerebilir.</div>
  <div data-turn-intent class="tiny muted" role="status">Yeni istek veya belge gönderebilirsiniz.</div>
  </section></div>`;
 }

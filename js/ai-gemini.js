@@ -373,21 +373,30 @@ function assertModelFinish(data){
 }
 
 // One deadline/cancellation signal for the entire assistant turn, including retries and body reads.
-export function assistantRequestScope({timeoutMs=90000,maxBytes=2*1024*1024,fetchImpl=fetch}={}){
+export function assistantRequestScope({timeoutMs=90000,maxBytes=2*1024*1024,fetchImpl=fetch,metrics=null,privacy=null}={}){
  const controller=new AbortController();let timedOut=false;
  const timer=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
  const check=()=>{if(controller.signal.aborted)throw Object.assign(Error(timedOut?'Asistan okuması süresinde tamamlanamadı. Mesaj, dosyalar ve önceki taslak korunuyor.':'Asistan okuması durduruldu. Mesaj, dosyalar ve önceki taslak korunuyor.'),{name:'AbortError',code:'ASSISTANT_ABORT'});};
- const fetchFn=async(url,init)=>{
+ const fetchFn=async(url,init,phase='reading')=>{
   check();
+  const model=String(url).match(/\/models\/([^/:?]+)/)?.[1]||'models';
+  let body=init?.body;
+  if(privacy&&typeof body==='string')body=JSON.stringify(privacy.request(JSON.parse(body)));
+  const finish=metrics?.start(model,typeof body==='string'?body.length:0,phase);
   try{
-   const response=await fetchImpl(url,{...init,signal:controller.signal});check();
+   let response=await fetchImpl(url,{...init,body,signal:controller.signal});check();
+   finish?.(response.status);
    if(!response.body)return response;
    const reader=response.body.getReader(),chunks=[];let size=0;
    while(true){const {done,value}=await reader.read();check();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel().catch(()=>{});throw Object.assign(Error('Asistan yanıtı çok büyük; mesajı daha küçük gruplara bölün. Dosyalar korunuyor.'),{code:'RESPONSE_LIMIT'});}chunks.push(value);}
-   return new Response(new Blob(chunks),{status:response.status,statusText:response.statusText,headers:response.headers});
-  }catch(e){check();throw e;}
+   let result=new Blob(chunks);
+   if(privacy&&response.ok){const raw=await result.text();result=JSON.stringify(privacy.response(JSON.parse(raw)));}
+   return new Response(result,{status:response.status,statusText:response.statusText,headers:response.headers});
+  }catch(e){finish?.(0);check();throw e;}
  };
- return {fetchFn,check,signal:controller.signal,abort:()=>controller.abort(),dispose:()=>clearTimeout(timer)};
+ const scope={fetchFn,check,signal:controller.signal,abort:()=>controller.abort(),dispose:()=>clearTimeout(timer)};
+ scope.withPurpose=phase=>({...scope,fetchFn:(url,init)=>fetchFn(url,init,phase)});
+ return scope;
 }
 export async function withAssistantModelFallback(db,run,{scope,...options}={}){
  scope?.check();
@@ -455,11 +464,12 @@ export async function geminiText(prompt, { key, model, system, fetchFn, maxToken
 }
 
 // Unified read / ask / propose loop. The registry supplied by the application contains no business writes.
-export async function geminiAgent(parts,{key,model,system,tools,runTool,fetchFn,maxRounds=6,maxCalls=16,onTool,maxTokens=32768}={}){
+export async function geminiAgent(parts,{key,model,system,tools,runTool,fetchFn,maxRounds=6,maxCalls=16,onRound,onTool,maxTokens=32768}={}){
   const contents=[{role:'user',parts}],trace=[],allowed=new Set(tools.map(t=>t.name));
   const terminals=new Set(['prepare_plan','revise_draft','ask_user']);let count=0;
   let outputTokens=[8192,16384,32768].includes(maxTokens)?maxTokens:32768;
   for(let round=0;round<Math.min(6,maxRounds);round++){
+    onRound?.(round+1);
     const send=()=>call(`/models/${encodeURIComponent(model)}:generateContent`,key,{
       systemInstruction:{parts:[{text:system}]},contents,
       tools:[{functionDeclarations:tools}],toolConfig:{functionCallingConfig:{mode:'AUTO'}},

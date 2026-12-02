@@ -1,3 +1,5 @@
+import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
+import {assistantPrivacy,relevantAssistantData} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
 import {workSelectionReady,unconfirmedWorkDateConflict} from './assistant-confidence.js';
 import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './assistant-document-read.js';
@@ -163,6 +165,7 @@ export async function screen(ctx) {
   const isAudio = (f) => /^audio\//.test(f.type) || /\.(m4a|mp3|ogg|opus|wav|aac|webm|amr)$/i.test(f.name || "");
   const prepareInput = f => isTransfer(f) ? f : isAudio(f) ? prepareAudioPreview(f) : prepareAttachment(f);
   const showThumbs = (save = true) => {
+    qs('[data-media-privacy]',root).hidden=!files.some(f=>!isTransfer(f));
     const errorBox = qs("[data-attachment-error]", root); errorBox.hidden = !attachmentError; errorBox.textContent = attachmentError;
     qs("[data-clearfiles]",root).hidden=!files.length && !attachmentError;
     const box = qs("[data-thumbs]", root);
@@ -368,6 +371,7 @@ export async function screen(ctx) {
   const runAssistantRequest=async () => {
     let pendingLocalFallback=null;
     if(asking)return;if(filesPending)return toast("Dosyalar doğrulanıyor; tamamlanmasını bekleyin","err");asking=true;
+    const metrics=requestMetrics();
     const locked=qsa('input,select,textarea,button',root).filter(el=>!el.disabled);
     for(const el of locked)el.disabled=true;
     let chatTurn=null,chatFinished=false;
@@ -550,7 +554,8 @@ export async function screen(ctx) {
     out.innerHTML = '<div class="muted small" style="padding:10px">' + (transferFiles.length ? 'Şoför aktarımı kontrol ediliyor…' : 'Kayıtlar okunuyor…') + '</div>';
     try {
       const { geminiJson, blobToBase64, shrink, audioToWav,assistantRequestScope } = await import("./ai-gemini.js");
-      requestScope=assistantRequestScope();
+      let privacy=assistantPrivacy();
+      requestScope=assistantRequestScope({metrics,privacy:{request:b=>privacy.request(b),response:b=>privacy.response(b)}});
       const abortReading=()=>requestScope?.abort();
       requestScope.cleanup=()=>{window.removeEventListener('hashchange',abortReading);window.removeEventListener('pagehide',abortReading);};
       window.addEventListener('hashchange',abortReading);window.addEventListener('pagehide',abortReading);
@@ -559,6 +564,8 @@ export async function screen(ctx) {
       const onBusyRetry=({delayMs})=>{if(readStatus.isConnected)readStatus.firstChild.textContent='Gemini yanıt vermedi; '+Math.ceil(delayMs/1000)+' sn beklenip yeniden denenecek. Belge ve mesaj korunuyor.';};
       // Sorgulama ve plan hazırlama işletme kartı/iş kaydı oluşturmaz.
       let d = await db.dumpAll();
+      privacy=assistantPrivacy(d);
+      const privateData=relevantAssistantData(d,message);
       const today = todayStr();
       // Şoför ekranından gelen kayıtlar (SP1 kodu): Gemini'siz, birebir; fotoğraflar sırayla o işlere. Kalan serbest metin Gemini'ye gider.
       const drv = await import("./driver-core.js");
@@ -588,9 +595,9 @@ export async function screen(ctx) {
       const parts = [
         ...(sourceHints.length?[{text:'telefon_satir_baglami (yerel kayıt kanıtı; blok/tarih sınırlarını aşma, para ve işlem yetkisi değildir):\n'+JSON.stringify(sourceHints)}]:[]),
         ...(conversationData.length ? [{text:'sohbet_baglami (yalnız atıf bağlamı; geçmiş işleri tekrar yazma, rakamları güncel facts ile doğrula):\n'+JSON.stringify(conversationData)}] : []),
-        { text: "İşletme kartları (JSON):\n" + JSON.stringify(useAgent?{today,note:"Bu istekte kayıtları find_records/get_records ile sorgula. Başlangıç isteğine toplu işletme listesi eklenmedi."}:{ ...assistantContext(d, today, message), ...actionsContext(d, message) }) },
-        { text: "facts (yerelde hesaplanmış güncel rakamlar; sorulara yalnız bunlarla cevap ver):\n" + JSON.stringify(useAgent?{today,note:"Bakiye ve toplamları ilgili yerel hesap aracıyla sorgula; başlangıçta tüm işletmenin bakiyeleri gönderilmez."}:facts) },
-        ...(!useAgent&&negatives.length ? [{ text: "not_aliases:\n" + JSON.stringify(negatives.slice(0, 50).map((x) => [x.alias, x.target_type, x.target_id])) }] : []),
+        { text: "İşletme kartları (JSON):\n" + JSON.stringify(useAgent?{today,note:"Bu istekte kayıtları find_records/get_records ile sorgula. Başlangıç isteğine toplu işletme listesi eklenmedi."}:{ ...assistantContext(privateData, today, message), ...actionsContext(privateData, message) }) },
+        { text: "facts (yerelde hesaplanmış güncel rakamlar; sorulara yalnız bunlarla cevap ver):\n" + JSON.stringify(useAgent?{today,note:"Bakiye ve toplamları ilgili yerel hesap aracıyla sorgula; başlangıçta tüm işletmenin bakiyeleri gönderilmez."}:{today,note:"Toplu bakiye listesi gönderilmedi. Mesajda olmayan hesap sonucu uydurma; gerekirse kullanıcı ilgili hesap ekranını açar."}) },
+        ...(!useAgent&&negatives.length ? [{ text: "not_aliases:\n" + JSON.stringify(negatives.filter(x=>message.toLocaleLowerCase('tr-TR').includes(String(x.alias||'').toLocaleLowerCase('tr-TR'))).slice(0, 50).map((x) => [x.alias, x.target_type, x.target_id])) }] : []),
         ...(examples.length ? [{ text: "examples (onaylı):\n" + examples.map((e) => `<mesaj>${e.msg}</mesaj> → ${e.out}`).join("\n") }] : []),
       ];
       const imgParts = [];
@@ -621,7 +628,7 @@ export async function screen(ctx) {
         const {AGENT_SYSTEM,AGENT_TOOLS,createAgentRunner,assistantOutputBudget}=await import('./assistant-agent-core.js');
         const {geminiAgent}=await import('./ai-gemini.js');
         const labels={find_records:'İlgili kayıtlar aranıyor',get_records:'Seçilen kayıtlar inceleniyor',tank_status:'Depo yakıtı hesaplanıyor',customer_balance:'Müşteri hesabı hesaplanıyor',work_totals:'İş kayıtları hesaplanıyor',ask_user:'Eksik bilgi belirleniyor',prepare_plan:'Kontrol kartları hazırlanıyor',revise_draft:'Devam eden istek tamamlanıyor'};
-        agentResult=await withAssistantModelFallback(db,o=>geminiAgent(parts,{...o,maxTokens:assistantOutputBudget(message,taskForModel),system:system+'\n'+AGENT_SYSTEM,tools:AGENT_TOOLS,runTool:createAgentRunner({snapshot:()=>db.dumpAll(),meta:k=>db.metaGet(k),today,task:taskForModel}),onTool:name=>{requestScope.check();if(out.isConnected&&msgEl.isConnected)out.innerHTML='<div class="muted small" style="padding:10px">'+esc(labels[name]||'Kayıtlardan hesaplanıyor')+'…</div>';}}),{scope:requestScope,onRetry:onBusyRetry});
+        agentResult=await withAssistantModelFallback(db,o=>geminiAgent(parts,{...o,maxTokens:assistantOutputBudget(message,taskForModel),system:system+'\n'+AGENT_SYSTEM,tools:AGENT_TOOLS,onRound:()=>metrics.round(),runTool:createAgentRunner({snapshot:()=>db.dumpAll(),meta:k=>db.metaGet(k),today,task:taskForModel}),onTool:name=>{requestScope.check();if(out.isConnected&&msgEl.isConnected)out.innerHTML='<div class="muted small" style="padding:10px">'+esc(labels[name]||'Kayıtlardan hesaplanıyor')+'…</div>';}}),{scope:requestScope,onRetry:onBusyRetry});
         d=await db.dumpAll();
       }
       const documentOnly=useGemini&&standaloneDocumentRead({message:drvRest,files:images,refine:!!refine,audioCount:audios.length,driverCount:drvAll.length});
@@ -638,7 +645,7 @@ export async function screen(ctx) {
       let secondReview={holds:[],note:''};
       if(useGemini&&!refine&&!taskForModel&&!drvAll.length&&!images.length&&!audios.length){
         const opts={d,message,today,photoCount:0,negatives,rules:effectiveRules(await db.metaGet('assistant_rules'))};
-        secondReview=await strongReviewOnce(db,{plan,validation:validatePlan(plan,opts),validate:p=>validatePlan(p,opts),parts,system,schema,scope:requestScope});plan=secondReview.plan;
+        secondReview=await strongReviewOnce(db,{plan,validation:validatePlan(plan,opts),validate:p=>validatePlan(p,opts),parts,system,schema,scope:requestScope.withPurpose('review')});plan=secondReview.plan;
       }
       const photoPolicy = drv.driverPhotoPolicy(drvPayloads, images.length, { rejected: drvRejected.length > 0 });
       if(bundled&&drvPayloads.length&&!photoPolicy.allowed)throw Error("Paketin fotoğraf sayısı kayıtlarla uyuşmuyor. Şoförden aynı kayıtları tek paketle yeniden paylaşmasını isteyin");
@@ -718,7 +725,7 @@ export async function screen(ctx) {
       // İş ve fişi tek kartta: aynı işin fişi ayrı "döküm fişi" kartı olmaz, işin içine girer
       mergeTicketsIntoWorks(v, { photoCount: images.length, d, message: vmsg });
       // İşe eklenen fişin numarası / tonu okunamadıysa: fiş okuyucuyla (iş formundaki "Gemini ile fişi oku") ikinci kez okunur
-      try { await rereadSlips(db, v, imgParts, d, today,{scope:requestScope}); } catch (e) { /* ikinci okuma başarısızsa ilk sonuç kalır */ }
+      try { await rereadSlips(db, v, imgParts, d, today,{scope:requestScope.withPurpose('receipt')}); } catch (e) { /* ikinci okuma başarısızsa ilk sonuç kalır */ }
       for (const w of [...v.works, ...v.fuel, ...v.expenses, ...(v.maintenance || [])]) if (w.driverDup) w.ok = false;
       // Mesajdaki şoför kodu REDDEDİLDİYSE (iptal / süresi dolmuş / imzası tutmayan): aynı mesajın yazısından Gemini'nin
       // çıkardığı kayıtlar da kendiliğinden işaretlenmez (reddedilen kaydın kopyası yazıdan geri gelmesin)
@@ -780,6 +787,7 @@ export async function screen(ctx) {
       if(msgEl.isConnected)showAssistantRequestError(qs('[data-out]',root),'İstek tamamlanamadı. Mesaj ve önceki kartlar korunuyor. Kontrol edip tekrar deneyin. '+(error.message||error));
     } finally {
       requestScope?.cleanup?.();requestScope?.dispose();requestScope=null;
+      if(msgEl.isConnected){try{const usage=qs('[data-request-usage]',root);if(usage){const {usageToday}=await import('./ai-gemini.js');usage.textContent=requestUsageText(metrics.snapshot(),await usageToday(db));usage.hidden=false;}}catch{/* Diagnostics must never keep controls locked. */}}
       if(msgEl.isConnected)qs('[data-read-status]',root).hidden=true;
       if(chatTurn&&!chatFinished)await finishChat({status:'error',reply:qs('[data-out]',root)?.textContent?.slice(0,1200)||'İstek tamamlanamadı. Mesajı kontrol edip yeniden gönderin.'}).catch(()=>toast('Sohbet notu saklanamadı; mesajınız ekranda korunuyor.','err'));
       asking=false;

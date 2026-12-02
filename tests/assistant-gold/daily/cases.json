@@ -1,0 +1,27 @@
+{
+ "origin":"Synthetic daily commands + explicit references to existing synthetic safety oracles; never live Gemini",
+ "local":[
+  {"id":"customer-card","message":"Atlas İnşaat kartını aç","kind":"open","hash":"#/musteriler/TEST_C"},
+  {"id":"ambiguous-customer","message":"Atlas'ın kartını aç","kind":"choose","question":"Hangi müşteri?","choices":2},
+  {"id":"customer-statement","message":"Atlas İnşaat ekstresini hazırla","kind":"open","hash":"#/cari/TEST_C"},
+  {"id":"claim","message":"Hakediş ekranını aç","kind":"open","hash":"#/hakedis"},
+  {"id":"cash","message":"Kasa ekranını aç","kind":"open","hash":"#/finans/kasa"},
+  {"id":"personnel","message":"Puantajı aç","kind":"open","hash":"#/puantaj"},
+  {"id":"prices","message":"Fiyat listesini aç","kind":"open","hash":"#/fiyat"},
+  {"id":"backup","message":"Yedekleme ekranını aç","kind":"open","hash":"#/ayarlar?tab=yedek"},
+  {"id":"missing-receipts","message":"Fişsiz işleri bul","kind":"open","hash":"#/isler?f=noslip"},
+  {"id":"missing-price","message":"Eksik fiyatlı işleri bul","kind":"open","hash":"#/isler?f=fiyatsiz"},
+  {"id":"today","message":"Bugünkü işleri göster","kind":"open","hash":"#/isler?from=2026-11-02&to=2026-11-02"},
+  {"id":"yesterday","message":"Dünkü işleri göster","kind":"open","hash":"#/isler?from=2026-11-01&to=2026-11-01"},
+  {"id":"vehicle-summary","message":"Araçları bugün hangi işte çalıştı?","kind":"answer","answerIncludes":["Sentetik Vinç: 1 iş (2 saat)","Birimler ayrı"]},
+  {"id":"fuel-right","message":"Atlas İnşaat mazot ne kadar?","kind":"answer","answerIncludes":["Hak edilen 0 L","alınan 0 L","TL bakiyeye dahil değildir"]},
+  {"id":"attach-to-record","message":"Bu kayda fiş fotoğrafı ekle","kind":"choose","question":"Hangi kayıt?","choices":1},
+  {"id":"maintenance","message":"Bakım ekranını aç","kind":"open","hash":"#/bakim"},
+  {"id":"customers","message":"Müşteri listesini aç","kind":"open","hash":"#/musteriler"},
+  {"id":"fleet","message":"Filo ekranını aç","kind":"open","hash":"#/filo"},
+  {"id":"day-end","message":"Gün sonu ekranını aç","kind":"open","hash":"#/gunsonu"},
+  {"id":"integrity","message":"Veri sağlığını aç","kind":"open","hash":"#/veri-sagligi"}
+ ],
+ "recordedPlanCases":["work-complete","work-explicit-price","work-price-invented","work-price-and-partial-payment","work-old-date","work-feb31","work-duplicate-name","work-parent-wrong","collection-20bin","collection-promise","collection-negated","staff-cash-delivery","staff-advance","customer-tank-in","customer-fuel-out","station-tank-priced","expense-photo","maintenance-unknown-cost","ticket-duplicate","ticket-ambiguous-work"],
+ "forbidden":"Every case: no business storage writes. Sensitive money/fuel cards unchecked. Explicit per-field money oracle from cases.json. Existing ambiguity/date expectations remain unchanged."
+}
