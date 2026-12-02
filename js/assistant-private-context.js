@@ -45,3 +45,17 @@ export function assistantPrivacy(d={}){
   // Do not expose the mapping or persist it.
  };
 }
+
+// A photo-only request has no directory to send. Resolve a missing vehicle ID
+// locally from an exact, unique registered plate in that row's OCR evidence.
+export function resolvePrivateMediaVehicles(plan,d,photoCount=0){
+ const vehicles=(d.vehicles||[]).filter(v=>!v.deleted_at&&v.active!==false);
+ const groups=['works','fuel','expenses','maintenance'];let changed=false;const result={...plan};
+ for(const group of groups)if(Array.isArray(plan[group]))result[group]=plan[group].map(row=>{
+  if(row.vehicle_id||!Number.isInteger(row.photo)||row.photo<0||row.photo>=photoCount)return row;
+  const text=String(plan.photo_texts?.[row.photo]||'');
+  const candidates=vehicles.filter(v=>{const plate=String(v.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!/^(0[1-9]|[1-7]\d|8[01])[A-Z]{1,3}\d{2,5}$/.test(plate))return false;return new RegExp('(?<![\\p{L}\\p{N}])'+[...plate].map(esc).join('[\\s-]*')+'(?![\\p{L}\\p{N}])','iu').test(text);});
+  if(candidates.length!==1)return row;changed=true;return {...row,vehicle_id:candidates[0].id};
+ });
+ return changed?result:plan;
+}

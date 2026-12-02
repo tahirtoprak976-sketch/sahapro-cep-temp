@@ -1,5 +1,5 @@
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
-import {assistantPrivacy,relevantAssistantData} from './assistant-private-context.js';
+import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
 import {workSelectionReady,unconfirmedWorkDateConflict} from './assistant-confidence.js';
 import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './assistant-document-read.js';
@@ -641,7 +641,7 @@ export async function screen(ctx) {
       if(!msgEl.isConnected)return;
       if(documentOnly)plan=documentReadPlan(plan);
       assertAssistantPlan(plan);
-      if(useGemini)plan=untrustedWorkPlan(plan);
+      if(useGemini)plan=resolvePrivateMediaVehicles(untrustedWorkPlan(plan),d,images.length);
       let secondReview={holds:[],note:''};
       if(useGemini&&!refine&&!taskForModel&&!drvAll.length&&!images.length&&!audios.length){
         const opts={d,message,today,photoCount:0,negatives,rules:effectiveRules(await db.metaGet('assistant_rules'))};

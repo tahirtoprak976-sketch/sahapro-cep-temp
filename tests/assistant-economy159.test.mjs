@@ -25,3 +25,11 @@ const rounds=requestMetrics();let turn=0;
 await geminiAgent([{text:'TEST'}],{key:'TEST',model:'TEST',tools:[{name:'find_records'},{name:'prepare_plan'}],onRound:()=>rounds.round(),fetchFn:async(url,init)=>{const req=JSON.parse(init.body);turn++;if(turn===2){assert.equal(req.contents[1].parts[0].thoughtSignature,'opaque-signature');assert.equal(req.contents[1].parts[0].functionCall.id,'TEST_CALL');}return new Response(JSON.stringify({candidates:[{content:{parts:[turn===1?{thoughtSignature:'opaque-signature',functionCall:{name:'find_records',id:'TEST_CALL',args:{}}}:{functionCall:{name:'prepare_plan',args:{goal:'TEST',plan_json:'{}'}}}]},finishReason:'STOP'}]}));},runTool:async name=>name==='prepare_plan'?{terminal:true,plan:{}}:{records:[]}});
 assert.equal(rounds.snapshot().rounds,2);assert.equal(requestMetrics().snapshot().requests,0);assert.match(requestUsageText(m.snapshot(),{TEST:2}),/Google'ın kalan kotası değildir/);
 console.log('assistant economy159 PASS: scoped context, reversible text pseudonyms, opaque signature/media, physical HTTP failures/cancel, logical rounds, local zero, no persisted PII');
+
+const {resolvePrivateMediaVehicles}=await import('../js/assistant-private-context.js');
+const media={photo_texts:['34 TT 9999 40 litre'],fuel:[{photo:0,liters:40,total:null}],expenses:[]};const mediaBefore=JSON.stringify(media);
+assert.equal(resolvePrivateMediaVehicles(media,d,1).fuel[0].vehicle_id,'TEST_V');assert.equal(JSON.stringify(media),mediaBefore);
+assert.equal(resolvePrivateMediaVehicles(media,{...d,vehicles:[...d.vehicles,{id:'TEST_DUP',plate:'34TT9999'}]},1),media,'Duplicate plates cannot silently select');
+assert.equal(resolvePrivateMediaVehicles({...media,photo_texts:['34 TT 99999']},d,1).fuel[0].vehicle_id,undefined);
+assert.equal(resolvePrivateMediaVehicles(media,d,0),media);assert.equal(resolvePrivateMediaVehicles({...media,fuel:[{photo:0,vehicle_id:'TEST_MANUAL'}]},d,1).fuel[0].vehicle_id,'TEST_MANUAL');
+assert.equal(resolvePrivateMediaVehicles(media,d,1).fuel[0].total,null);

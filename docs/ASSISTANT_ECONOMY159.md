@@ -6,7 +6,7 @@ Bu paket model zekâsında veya 15/38 hazır kart oranında artış iddia etmez.
 
 Gönder tamamlandığında son komutun gerçek API isteği, başarısız istek, araç turu, ek inceleme ve fiş tekrar okuma sayısı görünür. Yerel komut 0 istek gösterir. Günlük sayaç bu telefondaki kullanımdır; Google'ın kalan proje kotası değildir. Tanılama yalnız geçici bellektedir; mesaj, anahtar, URL ve kayıt kimliği tutulmaz. Günlük eski bütçe kapısı aynı şekilde çalışır.
 
-PDF/fotoğraf/ses yoluna tüm rehber ve tüm cari toplamları eklenmez. Mesajda eşleşen kayıtlar ve açık ilişkiler gönderilir. İlgisiz son çalışılan müşteriler eklenmez. Bilinmeyen bağlam tahminle tamamlanmaz.
+PDF/fotoğraf/ses yoluna tüm rehber ve tüm cari toplamları eklenmez. Mesajda eşleşen kayıtlar ve açık ilişkiler gönderilir. İlgisiz son çalışılan müşteriler eklenmez. Bilinmeyen bağlam tahminle tamamlanmaz. Yalnız fotoğraf içeren satırda araç kimliği yoksa, o fotoğrafın OCR metnindeki tam plaka telefondaki tek kayıtla eşleşebilir. Birden çok plaka/kayıt adayında seçim yapılmaz; dolu veya elle seçilmiş araç değişmez.
 
 Gönderilen metindeki kayıtlı adlar, plakalar ve kayıtlı iletişim/adres değerleri ile tanınan TR IBAN, e-posta ve Türkiye cep telefonu kalıpları istek içinde geçici belirteçlere çevrilir. Dönen plan telefonda eski değerlere çevrilir; para/tarih/alıntı doğrulaması bundan sonra çalışır. Eş adlı kayıtlar birleştirilmez. Harita cihaz belleğinde kalır, kayıt/ölçüm dosyasına yazılmaz.
 
