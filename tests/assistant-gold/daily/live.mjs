@@ -21,9 +21,10 @@ try{
  const db={metaTxn:async(_k,fn)=>{const r=fn({gemini_consent:true,gemini_daily_limit:budget,gemini_usage:usage});usage=r.set.gemini_usage;writeFileSync(usagePath,JSON.stringify(usage),{mode:0o600});return r.result;},metaUpdate:async(_k,fn)=>{usage=fn(usage);writeFileSync(usagePath,JSON.stringify(usage),{mode:0o600});}};
  for(const c of recordedCases){
   if(stopped)break;const metrics=requestMetrics(),fixture={...cards,...c.cardsPatch};let attempted=0;
-  scope=assistantRequestScope({metrics,privacy:assistantPrivacy(fixture),fetchImpl:async(url,init)=>{if(attempted++)throw Object.assign(Error('Örnek başına tek istek.'),{code:'SAMPLE_ONCE'});return gatedFetch(db)(url,init);}});
+  scope=assistantRequestScope({metrics,privacy:assistantPrivacy(fixture)});
+  const fetchOnce=async(url,init)=>{if(attempted++)throw Object.assign(Error('Örnek başına tek istek.'),{code:'SAMPLE_ONCE'});return gatedFetch(db,scope.fetchFn)(url,init);};
   const detail={id:c.id,success:false};
-  try{report.responses[c.id]=await geminiJson([{text:JSON.stringify({context:assistantContext(relevantAssistantData(fixture,c.message),'2026-11-02',c.message),message:c.message,syntheticPhotoTexts:c.photoTexts})}],{key,model,system:assistantSystem(),schema:assistantSchema(),fetchFn:scope.fetchFn});detail.success=true;}catch(e){detail.error=e.code||e.name||'ERROR';stopped=true;}
+  try{report.responses[c.id]=await geminiJson([{text:JSON.stringify({context:assistantContext(relevantAssistantData(fixture,c.message),'2026-11-02',c.message),message:c.message,syntheticPhotoTexts:c.photoTexts})}],{key,model,system:assistantSystem(),schema:assistantSchema(),fetchFn:fetchOnce});detail.success=true;}catch(e){detail.error=e.code||e.name||'ERROR';stopped=true;}
   finally{detail.usage=metrics.snapshot();report.commands.push(detail);scope.dispose();scope=null;persist();}
   if(!stopped)await new Promise(ok=>setTimeout(ok,6500));
  }
