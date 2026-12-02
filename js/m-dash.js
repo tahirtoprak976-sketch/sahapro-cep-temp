@@ -1,3 +1,5 @@
+import {financeResultText} from './finance-quality-ui.js';
+import {homeScope,homePriorities} from './home-overview.js';
 import {pendingCustomerCash,executiveHome,executiveHomeHTML} from './executive-home.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {mountFleetHome} from './fleet-document-ui.js';
@@ -73,6 +75,7 @@ async function loadAll(db) {
     "personnel",
     "price_book",
     "suppliers",
+    "contractors",
     "payables",
     "payroll_entries",
     "supplier_payments",
@@ -96,263 +99,20 @@ function dumpReviewNotice(months) {
 
 // ================= DASHBOARD =================
 async function dashboard(ctx) {
-  const { root, db, names } = ctx;
-  const today = todayStr();
-  const data = await loadAll(db);
-  const sum = daySummary(today, data);
-  const lastBackup = await db.metaGet("last_backup_at");
-  const alerts = smartAlerts(data, { today, lastBackupAt: lastBackup });
-  // Akşam (17:00 sonrası) gün kapatılmadıysa: eksik sayısı ana sayfada
-  let dayCloseOpen = null;
-  if (new Date().getHours() >= 17 && (await db.metaGet("day_closed"))?.date !== today) {
-    const attCount = {};
-    for (const a of await db.getAll("attachments")) attCount[a.record_type + ":" + a.record_id] = (attCount[a.record_type + ":" + a.record_id] || 0) + 1;
-    dayCloseOpen = (await import("./day-close-core.js")).dayCloseChecks(data, { date: today, attCount }).warns;
-  }
-  const board = todayBoard(data, { today, lastBackupAt: lastBackup, dayCloseOpen, yardSettings: (await db.metaGet("yard_settings")) || {}, collectNotes: (await db.metaGet("collect_notes")) || {} });
-  const months = monthlySeries(data, { today, months: 6, fuelRefPrice: await db.metaGet("fuel_ref_price") });
-  const vsr = vehicleSeries(data, { today, days: 30 }).slice(0, 5);
-  const mMax = Math.max(1, ...months.flatMap((m) => [m.work, m.collected, m.cost]));
-  const mChart = `<svg class="chart" viewBox="0 0 320 110" role="img" aria-label="Aylık iş değeri, tahsilat ve maliyet">
-    ${months.map((m, i) => {
-      const x = 10 + i * 51;
-      const bar = (v, dx, cls, fill) => { const h = Math.max(v ? 2 : 0, (v / mMax) * 70); return `<rect x="${x + dx}" y="${84 - h}" width="13" height="${h}" rx="2" fill="${fill}"><title>${cls}: ${fmtTL(v)} ₺</title></rect>`; };
-      return bar(m.work, 0, "İş değeri (parayla)", "#f5a623") + bar(m.collected, 15, "Tahsilat", "#2e9e6b") + bar(m.cost, 30, "Maliyet", "#d9534f") + `<text x="${x + 21}" y="100" text-anchor="middle" style="font-size:9px;fill:#93a4b5">${m.label}</text>`;
-    }).join("")}
-  </svg>`;
-  const { receivables, workAmount } = await import("./collect-core.js");
-  // Kendi depo kısayolu: stok + bu ayın kâr–zararı
-  let yardCard = "";
-  {
-    const yc = await import("./yard-core.js");
-    if (yc.yardSite(data) && yc.yardCustomer(data)) {
-      const ys = (await db.metaGet("yard_settings")) || {};
-      const st = yc.yardStock(data, { settings: ys, today });
-      const { dumpFee } = await import("./dump-fees.js");
-      const p = yc.yardPL(data, st, { settings: ys, pred: (x) => x.startsWith(today.slice(0, 7)), dumpFee, workAmount });
-      yardCard = `<div class="row between tap" data-go="#/kendi-depo"><span class="muted small">🏗 Kendi depo · stok ~${fmtNum(st.total)} kamyonet yükü</span><span class="strong" style="color:${p.result < 0 ? "#d9534f" : "#2e9e6b"}">${p.ins || p.outs ? (p.result < 0 ? "" : "+") + fmtTL(p.result) + " ₺ bu ay" : "aç ›"}</span></div><div class="divider"></div>`;
-    } else yardCard = `<div class="row between tap" data-go="#/kendi-depo"><span class="muted small">🏗 Kendi depo / stok sahası</span><span class="muted small">kur ›</span></div><div class="divider"></div>`;
-  }
-  const recv = receivables(data, { today, notes: (await db.metaGet("collect_notes")) || {} });
-  const cur = months[months.length - 1];
-  const tank = calcTankBalance(data.fuel_tank_movements);
-  const monthFuel = { depo: 0, other: 0 };
-  for (const f of (data.fuel_records || []).filter(isActive))
-    if (String(f.date).startsWith(today.slice(0, 7))) monthFuel[f.fuel_source === "Depo Tankı" ? "depo" : "other"] += Number(f.liters) || 0;
-
-  // Son 7 gün yakıt grafiği
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const fuelByDay = days.map((d) =>
-    data.fuel_records
-      .filter((f) => isActive(f) && f.date === d)
-      .reduce((s, f) => s + (Number(f.liters) || 0), 0),
-  );
-  const maxV = Math.max(1, ...fuelByDay);
-  const chart = `<svg class="chart" viewBox="0 0 300 74" preserveAspectRatio="none">
-    ${fuelByDay
-      .map((v, i) => {
-        const h = Math.max(3, (v / maxV) * 52);
-        const x = 8 + i * 42;
-        return `<rect class="bar" x="${x}" y="${58 - h}" width="26" height="${h}" rx="3"/><text x="${x + 13}" y="70" text-anchor="middle">${days[i].slice(8)}.${days[i].slice(5, 7)}</text>${v ? `<text x="${x + 13}" y="${54 - h}" text-anchor="middle" style="fill:#93a4b5">${fmtNum(v)}</text>` : ""}`;
-      })
-      .join("")}
-  </svg>`;
-
-  const works = data.work_records
-    .filter((w) => isActive(w) && w.date === today)
-    .slice(-3)
-    .reverse();
-  const openMaint = data.maintenance_records
-    .filter((m) => isActive(m) && m.status !== "Tamamlandı")
-    .slice(0, 3);
-  const pendingSum = pendingCustomerCash(data,today).total;
-  const decisions = executiveHome(data,{today,notes:(await db.metaGet('collect_notes'))||{},cash:await db.metaGet('cash_on_hand')});
-  const upcomingMaint = data.vehicles.filter(
-    (v) =>
-      isActive(v) &&
-      v.next_maintenance_date &&
-      v.next_maintenance_date <= addDays(today, 14),
-  );
-
-  const maintDue = (await import("./maint-core.js")).maintenanceBoard(data, { today }).filter((r) => r.state === "late" || r.state === "soon").slice(0, 5);
-  root.innerHTML = `
-    <div class="appbar" style="align-items:flex-start">
-      <div class="title">
-        <h1 style="font-size:20px;letter-spacing:.5px">SAHAPRO</h1>
-        <div class="sub">Muratoğlu Hafriyat · <span class="offline-dot${navigator.onLine ? "" : " off"}"></span>${navigator.onLine ? "çevrimiçi" : "çevrimdışı"} · ${trDate(today)}</div>
-      </div>
-      <button class="iconbtn" data-go="#/ara" aria-label="Ara">⌕</button>
-      <button class="iconbtn" data-go="#/ayarlar" aria-label="Ayarlar">⚙</button>
-    </div>
-
-    ${executiveHomeHTML(decisions)}
-    <section class="card assist-hero" aria-label="Akıllı asistan" data-assist-hero>
-      <h2 style="margin:0 0 2px;font-size:20px">Ne yapmak istiyorsunuz?</h2>
-      <a class="ultimate-home-link" href="#/saha-akisi"><b>Saha Akışı · Günlük kontrol →</b><small>Eksikleri tamamla · mesajlarla karşılaştır · kapanışı incele</small></a>
-      <button class="ultimate-home-link" data-overview-home data-go="#/isletme-panosu"><b>İşletme Panosu →</b><small>Dönem seç · grafiğe dokun · kaynak kaydı aç</small></button>
-      <div class="small muted" style="margin-bottom:8px">Yazın veya söyleyin — asistan kontrol kartı hazırlar, siz onaylamadan kayıt yazılmaz.</div>
-      <textarea data-hero-msg rows="2" placeholder="Örn: 34 KM 101 Kaya İnşaat 4 sefer moloz · Kaya'dan 20 bin tahsil ettim" style="width:100%;font-size:16px"></textarea>
-      <button class="btn primary block" data-hero-go style="margin-top:8px">🤖 Asistana gönder</button>
-      <div class="assist-chips" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px">
-        <button class="btn sm" data-go="#/akilli-asistan?yapistir=1">📋 Mesaj yapıştır</button>
-        <button class="btn sm" data-go="#/akilli-asistan?mic=1">🎤 Sesle anlat</button>
-        <button class="btn sm" data-go="#/akilli-asistan?foto=1">📷 Fiş / fotoğraf</button>
-        <button class="btn sm" data-go="#/isler/new">⚒ İş ekle</button>
-        <button class="btn sm" data-go="#/finans/kasa/new">💰 Tahsilat gir</button>
-        <button class="btn sm" data-go="#/akilli-asistan/soru">📊 Rapor sor</button>
-      </div>
-      <div class="tiny muted" style="margin-top:6px">${navigator.onLine ? "Asistan, gönderdiğinizde Gemini'ye bağlanır (günlük sınır geçerli). Formlar ve kayıtlar internetsiz de çalışır." : "Çevrimdışı: yazdığınız metin asistanda bekler; Gemini için internet gerekir. Formlar ve kayıtlar internetsiz çalışır."}</div>
-    </section>
-
-    <div data-brief style="margin-top:12px"></div>
-    <div data-operation-desk-mount style="margin-top:12px"></div>
-    <div data-yonetim></div>
-    <div data-fleet-home-mount></div>
-    ${board.items.length ? `<div class="section-title" style="margin-top:12px">Bugün Dikkat <span class="muted small">${board.alerts ? board.alerts + " acil" : ""}</span></div>` + board.items.slice(0, 6).map((i) => li({ ic: i.ic, href: i.href, t1: esc(i.text), t2: esc(i.sub || ""), end: i.amount ? `<div class="amt">${fmtTL(i.amount)} ₺</div>` : "", badgeHtml: i.kind === "alert" ? '<span class="badge danger">Acil</span>' : "" })).join("") + (board.items.length > 6 ? `<div class="card tap" data-board-all><div class="row between"><span class="small">+${board.items.length - 6} madde daha</span><span class="muted small">tümü ›</span></div></div>` : "") : ""}
-    ${alerts.length ? `<div class="card tap" data-alerts><div class="row between"><div class="row"><span style="font-size:18px">⚠</span><span class="strong">${alerts.length} uyarı</span></div><span class="muted small">göster ›</span></div></div>` : ""}
-
-    <div class="section-title" style="margin-top:12px">Bugün <span class="muted small">${trDate(today)}</span></div>
-    <div class="statgrid">
-      ${stat(fmtNum(sum.work_count), "İş")}
-      ${stat(fmtNum(sum.slip_count), "Fiş")}
-      ${stat(fmtNum(sum.total_sefer), "Sefer")}
-      ${stat(fmtNum(sum.total_saat), "Saat")}
-      ${stat(fmtNum(sum.fuel_liters), "Yakıt L (bugün)", sum.fuel_liters ? "accent" : "")}
-      ${stat(fmtTL(sum.expense_total), "Gider ₺", sum.expense_total ? "warn" : "")}
-      ${stat(fmtTL(sum.tahsilat_total), "Tahsilat ₺", sum.tahsilat_total ? "ok" : "")}
-      ${stat(fmtNum(sum.open_breakdowns), "Açık Arıza", sum.open_breakdowns ? "danger" : "")}
-    </div>
-
-    <div class="quickgrid">
-      <button data-go="#/isler/new"><span class="ic">⚒</span>İş</button>
-      <button data-go="#/fisler/new"><span class="ic">🧾</span>Fiş</button>
-      <button data-go="#/yakit/new"><span class="ic">⛽</span>Yakıt</button>
-      <button data-go="#/gider/new"><span class="ic">💸</span>Gider</button>
-      <button data-go="#/finans/kasa/new"><span class="ic">💰</span>Tahsilat</button>
-      <button data-go="#/bakim/new"><span class="ic">🔧</span>Arıza</button>
-    </div>
-    <button class="btn primary block" style="margin-top:10px" data-go="#/akilli-asistan">🤖 Akıllı Asistan — mesaj veya fiş fotoğrafından kayıt</button>
-    <button class="btn block" style="margin-top:8px" data-go="#/whatsapp-toplu">💬 WhatsApp grubu — günün mesajlarını toplu işle</button>
-
-    <div class="row between" style="margin-top:14px"><div class="section-title" style="margin:0">Bugünkü Son İşler</div><button class="btn sm ghost" data-go="#/isler">tümü ›</button></div>
-    ${
-      works.length
-        ? works
-            .map((w) =>
-              li({
-                ic: "⚒",
-                href: "#/isler/" + w.id,
-                t1: `${esc(names.customers[w.customer_id] || "—")} · ${esc(w.work_type || "İş")}`,
-                t2: `${esc(names.vehicles[w.vehicle_id] || "—")} — ${esc(names.personnel[w.personnel_id] || "—")}`,
-                end: `<div class="amt">${fmtNum(w.quantity)} ${esc(w.unit || "")}</div>`,
-              }),
-            )
-            .join("")
-        : emptyState(
-            "⚒",
-            "Bugün henüz iş kaydı yok",
-            '<button class="btn primary" data-go="#/isler/new">+ İş Kaydı</button>',
-          )
-    }
-
-    ${
-      openMaint.length
-        ? `<div class="section-title">Açık Arızalar</div>` +
-          openMaint
-            .map((m) =>
-              li({
-                ic: "🔧",
-                href: "#/bakim/" + m.id,
-                t1: esc(names.vehicles[m.vehicle_id] || "—"),
-                t2: esc(m.description || m.maint_type || ""),
-                badgeHtml: statusBadge(m.status || "Açık"),
-              }),
-            )
-            .join("")
-        : ""
-    }
-
-    <div class="card" style="margin-top:12px">
-      <div class="row between tap" data-go="#/tahsilat"><span class="muted small">💰 Müşteriden alacak${recv.buckets.b90 ? ` <span class="badge danger">90+ gün ${fmtTL(recv.buckets.b90)} ₺</span>` : recv.buckets.b60 ? ` <span class="badge warn">60+ gün ${fmtTL(recv.buckets.b60)} ₺</span>` : ""}</span><span class="strong">${fmtTL(recv.total)} ₺ ›</span></div>
-      <div class="divider"></div>
-      <div class="row between"><span class="muted small">Personelde / teslim onayı bekleyen</span><span class="amt ${pendingSum ? "badge warn" : ""}">${pendingSum==null?"Tutarı doğrulayın":fmtTL(pendingSum)+" ₺"}</span></div>
-      <div class="divider"></div>
-      ${yardCard}
-      <div class="row between tap" data-go="#/yakit"><span class="muted small">Bu ay verilen yakıt</span><span class="strong">${fmtNum(monthFuel.depo + monthFuel.other)} Lt${monthFuel.depo && monthFuel.other ? ` <span class="muted small">(depodan ${fmtNum(monthFuel.depo)})</span>` : ""}</span></div>
-      <div class="divider"></div>
-      <div class="row between tap" data-go="#/depo"><span class="muted small">Depo Yakıt (tahmini)</span><span class="strong">${fmtNum(tank.remaining)} Lt</span></div>
-    </div>
-
-    ${upcomingMaint.length || maintDue.length ? `<div class="section-title">Bakım Uyarıları</div>` + maintDue.map((r) => li({ ic: r.state === "late" ? "🔴" : "🟠", href: "#/bakim-takvimi/" + r.v.id, t1: esc(r.v.name + " · " + r.rule.title), t2: esc(r.text) })).join("") + upcomingMaint.map((v) => li({ ic: "🛠", href: "#/filo/" + v.id, t1: esc(v.name), t2: `Sonraki bakım: ${trDate(v.next_maintenance_date)}` })).join("") : ""}
-
-    <div class="section-title">Aylık Özet — son 6 ay</div>
-    <div class="card" data-monthly-costs>${mChart}${months.some(m => m.financialReview) ? notice("warn", "Bazı işlerde hakediş kaynağı doğrulanamadı. Kayıtlı tutarlar korunarak gösterildi; Veri Sağlığı ve kaynak işi kontrol edin.") : ""}${dumpReviewNotice(months)}
-      <div class="row small" style="gap:12px;margin-top:4px"><span><b style="color:#f5a623">■</b> İş değeri</span><span><b style="color:#2e9e6b">■</b> Tahsilat</span><span><b style="color:#d9534f">■</b> Maliyet</span></div>
-      <div style="margin-top:8px">${kv("Bu ay iş değeri", fmtTL(cur.work) + " ₺")}${cur.fuelPayL || cur.fuelGotL ? kv("Mazot karşılığı işler (TL sayılmaz)", fmtNum(cur.fuelPayL) + " L hak edildi · " + fmtNum(cur.fuelGotL) + " L alındı") : ""}${kv("Bu ay tahsilat", fmtTL(cur.collected) + " ₺")}${kv("Bu ay kayıtlı maliyet", fmtTL(cur.cost) + " ₺")}<div data-home-profit>${kv("Tahmini kâr (iş değeri − maliyet)", cur.fuelPending?"Hesaplanamadı — yakıt mutabakat bekliyor":cur.dumpUnknown||cur.dumpUnverified?"Hesaplanamadı — döküm maliyeti eksik":cur.financialReview?"Hesaplanamadı — hakediş kaynağı kontrol bekliyor":fmtTL(cur.profit) + " ₺")}</div></div>
-      ${cur.dump||cur.dumpUnknown||cur.dumpUnverified?'<div data-home-dump>'+kv("Döküm — kesinleşen",fmtTL(cur.dumpConfirmed)+" ₺")+kv("Döküm — kalan tahmin",fmtTL(cur.dumpEstimated)+" ₺"+(cur.dumpUnknown?" + bilinmeyen kısım":""))+'</div>':""}
-      ${cur.unpriced ? `<div class="muted tiny" style="margin-top:6px">⚠ Bu ay ${cur.unpriced} işin fiyatı yok; iş değeri eksik hesaplanır.</div>` : ""}
-    </div>
-    ${vsr.length ? `<div class="section-title">Araç Başına — son 30 gün</div>` + vsr.map((v) => li({ ic: "🚚", t1: esc(v.name), t2: `${v.works} iş · ${fmtNum(v.liters)} Lt yakıt`, end: `<div class="amt">${fmtTL(v.cost)} ₺</div>` })).join("") : ""}
-    <div class="section-title">Son 7 Gün — Yakıt (Lt)</div>
-    <div class="card">${chart}</div>
-
-    <div class="row" style="gap:8px;margin-top:14px">
-      <button class="btn primary grow" data-go="#/gunsonu">🌙 Günü Kapat</button>
-      <button class="btn grow" data-go="#/yonetici">📊 Yönetici</button>
-    </div>`;
-
-  await mountFleetHome(ctx);
-  {
-    const holder = qs("[data-operation-desk-mount]", root);
-    if (holder) {
-      try {
-        const operationData = { ...data };
-        for (const store of ["shift_assignments", "daily_closings", "attachments", "downtime_records", "meta"])
-          operationData[store] = (await db.getAll(store)) || [];
-        const { mountOperationDesk } = await import("./operation-ui.js");
-        await mountOperationDesk(ctx, holder, operationData);
-      } catch (e) {
-        holder.innerHTML = `<section class="card" data-operation-desk><div role="alert">Operasyon kayıtları okunamadı; boş veya sıfır kabul edilmedi. ${esc(e.message || e)}</div><button class="btn" data-op-reload>Yeniden dene</button></section>`;
-        qs("[data-op-reload]", holder)?.addEventListener("click", () => ctx.reload());
-      }
-    }
-  }
-
-  // Ana ekrandaki asistan alanı: metin asistana taşınır ve oradan gönderilir (ekran açılışında yapay zekâ çağrısı yok)
-  qs("[data-hero-go]", root)?.addEventListener("click", () => {
-    const t = qs("[data-hero-msg]", root).value.trim();
-    if (!t) { qs("[data-hero-msg]", root).focus(); return toast("Ne yapmak istediğinizi yazın ya da 🎤 Sesle anlat'a dokunun", "err"); }
-    try { sessionStorage.setItem("sp_hero_msg", t); } catch (e) {}
-    location.hash = "#/akilli-asistan?hazir=1";
-  });
-  // Yönetim özeti: dikkat isteyen işler (mevcut denetimlerden), son 14 gün, araçlar (birimler ayrı), mazot anlaşmaları (litre)
-  try {
-    const A = await import("./attention.js");
-    const { RESTORE_SET } = await import("./backup.js");
-    const reviewMeta=await db.getAll("meta");
-    const yb = qs("[data-yonetim]", root);
-    const items = A.attentionItems(data, { meta:reviewMeta, restoreSets:reviewMeta.filter(m=>m.key.startsWith(RESTORE_SET)).map(m=>m.value) });
-    const days = A.dailyWorks(data, today, 14), max = Math.max(1, ...days.map((x) => x.count));
-    const mStart = today.slice(0, 8) + "01", veh = A.vehicleSummary(data, mStart, today).slice(0, 8), fuel = A.fuelSummaries(data);
-    const n1 = (x) => Number(x || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-    const tr2 = (s) => s.slice(8, 10) + "." + s.slice(5, 7);
-    yb.innerHTML =
-      (items.length ? `<div class="section-title" style="margin-top:12px">Dikkat isteyen işler</div>` + items.map((i) => `<div class="card tap" data-go="${esc(i.hash)}" data-attn="${esc(i.key)}" style="padding:10px 12px"><div class="strong small">${esc(i.title)} ›</div><div class="tiny muted">Neden: ${esc(i.why)}</div><div class="tiny">Sonraki adım: ${esc(i.next)}</div></div>`).join("") : "") +
-      `<div class="section-title" style="margin-top:12px">Son 14 gün — günlük iş sayısı <span class="muted small">(dokunun: o günün işleri)</span></div>
-      <div class="card" style="padding:10px"><div data-daychart style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;align-items:end;height:110px">${days.map((x) => `<button data-go="#/isler?from=${x.date}&to=${x.date}" aria-label="${tr2(x.date)}: ${x.count} iş${Object.keys(x.units).length ? " (" + Object.entries(x.units).map(([u, q]) => n1(q) + " " + u.toLocaleLowerCase("tr-TR")).join(", ") + ")" : ""}" title="${tr2(x.date)}: ${x.count} iş" style="border:0;padding:0;background:transparent;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer"><span class="tiny" style="text-align:center">${x.count || ""}</span><span style="display:block;background:var(--brand-orange,#f5a623);border-radius:3px 3px 0 0;height:${Math.round((x.count / max) * 80)}px;min-height:${x.count ? 3 : 0}px"></span></button>`).join("")}</div>
-      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px" class="tiny muted">${days.map((x, i) => `<span style="text-align:center">${i % 2 ? "" : tr2(x.date).slice(0, 2)}</span>`).join("")}</div>
-      <div class="tiny muted">Çubuk: iş SAYISI. Saat, sefer ve ton ayrı birimlerdir; toplanmaz (çubuğa dokununca o günün işleri açılır).</div></div>` +
-      (veh.length ? `<div class="section-title" style="margin-top:12px">Araçlar — bu ay <span class="muted small">(birimler ayrı)</span></div><div class="card" style="padding:6px 10px;overflow-x:auto"><table class="tiny" style="width:100%;border-collapse:collapse"><tr class="muted"><th style="text-align:left">Araç</th><th>İş</th><th>Saat</th><th>Sefer</th><th>Yevmiye</th><th>Ton</th></tr>${veh.map((v) => `<tr data-go="#/filo/${esc(v.id)}" style="cursor:pointer;border-top:1px solid var(--border)"><td style="text-align:left;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.name)}</td><td style="text-align:center">${v.works}</td><td style="text-align:center">${v.Saat ? n1(v.Saat) : "—"}</td><td style="text-align:center">${v.Sefer ? n1(v.Sefer) : "—"}</td><td style="text-align:center">${v.Yevmiye ? n1(v.Yevmiye) : "—"}</td><td style="text-align:center">${v.Ton ? n1(v.Ton) : "—"}</td></tr>`).join("")}</table></div>` : "") +
-      (fuel.length ? `<div class="section-title" style="margin-top:12px">Mazot anlaşmaları <span class="muted small">(litre; TL bakiyeye dahil değil)</span></div>` + fuel.map((f) => `<div class="li" data-go="#/musteriler/${esc(f.id)}"><div class="grow"><div class="t1 ellipsis">${esc(f.name)}</div><div class="t2">Hak edilen ${n1(f.earned)} L · Alınan ${n1(f.received)} L</div></div><div class="end"><span class="amt">${f.balance >= 0 ? "Kalan " + n1(f.balance) : "Fazla " + n1(-f.balance)} L</span></div></div>`).join("") : "");
-  } catch (e) { console.warn(e);const target=qs("[data-yonetim]",root);if(target)target.innerHTML=notice("warn","Kontrol listesi yüklenemedi. Sayfayı yeniden açın."); }
-  {
-    const bh = qs("[data-brief]", root);
-    if (bh) (await import("./brief.js")).briefCard({ ...ctx, toast }, bh, data).catch((e) => console.warn(e));
-  }
-  const al = qs("[data-alerts]", root);
-  if (al) al.addEventListener("click", () => showAlerts(ctx, alerts));
-  qs("[data-board-all]", root)?.addEventListener("click", () =>
-    showAlerts(ctx, board.items.map((i) => ({ kind: i.kind, text: i.text + (i.sub ? " — " + i.sub : ""), href: i.href })), "Bugün Dikkat"));
+  const {root,db,names}=ctx,today=todayStr(),data=await loadAll(db),scope=homeScope(ctx.query||{},today);
+  const works=data.work_records.filter(w=>isActive(w)&&w.date>=scope.from&&w.date<=scope.to).sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  const fuel=data.fuel_records.filter(f=>isActive(f)&&f.date>=scope.from&&f.date<=scope.to).reduce((s,f)=>s+(Number(f.liters)||0),0);
+  const units={};for(const w of works)units[w.unit]=(units[w.unit]||0)+(Number(w.quantity)||0);
+  const board=todayBoard(data,{today,lastBackupAt:await db.metaGet('last_backup_at'),yardSettings:await db.metaGet('yard_settings')||{},collectNotes:await db.metaGet('collect_notes')||{}});
+  const decisions=executiveHome(data,{today,notes:await db.metaGet('collect_notes')||{},cash:await db.metaGet('cash_on_hand')});
+  const priorities=homePriorities(decisions,board);
+  const item=t=>`<a class="home-priority" href="${esc(t.href||'#/saha-akisi')}"><b>${esc(t.title)}</b>${t.why?`<small>${esc(t.why)}</small>`:''}<span>İncele ›</span></a>`;
+  root.innerHTML=appbar('Günlük özet',trDate(today),{right:'<a class="btn" href="#/ara" aria-label="Kayıtlarda ara">Ara</a>'})+`
+    <section class="card home-day" data-home-day><div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div class="home-actions"><a class="btn primary" href="#/isler/new">İş ekle</a><a class="btn" href="#/akilli-asistan?yapistir=1">Mesaj yapıştır</a><a class="btn" href="#/akilli-asistan?foto=1">Fiş yükle</a></div><a class="btn block" href="#/akilli-asistan" style="margin-top:8px">Asistana yaz / sesle anlat</a></section>
+    <section class="card" data-home-priorities><div class="row between"><h2>Öncelikli kontroller</h2><a class="btn sm" href="#/saha-akisi">Günlük kontrol</a></div>${priorities.slice(0,3).map(item).join('')||'<p>Bu kontrollerde öncelikli kayıt yok.</p>'}${priorities.length>3?`<details><summary>Diğer ${priorities.length-3} kontrolü gör</summary>${priorities.slice(3).map(item).join('')}</details>`:''}</section>
+    ${executiveHomeHTML(decisions,{compact:true})}
+    <section class="card" data-home-last><div class="row between"><h2>Son işler · ${scope.label}</h2><a class="btn sm" href="#/isler?from=${scope.from}&to=${scope.to}">Tümü</a></div>${works.slice(0,3).map(w=>li({ic:'⚒',href:'#/isler/'+w.id,t1:esc(names.customers[w.customer_id]||'Müşteri'),t2:esc(names.vehicles[w.vehicle_id]||'Araç')+' · '+trDate(w.date),end:fmtNum(w.quantity)+' '+esc(w.unit||'')})).join('')||'<p class="muted">Henüz kayıt yok.</p>'}</section>
+    <div class="home-actions"><a class="btn" href="#/saha-akisi">Operasyon ve kapanış</a><a class="btn" href="#/isletme-panosu">Grafikler ve dönem analizi</a><a class="btn" href="#/filo">Filo ve belgeler</a></div>`;
 }
 
 // Uyarının ilgili kaydı / bölümü
@@ -507,7 +267,7 @@ async function manager(ctx) {
       ${curM.dump ? kv("Döküm ücreti", fmtTL(curM.dump) + " ₺") : ""}
       ${curM.pay ? kv("Personel maaşı (kapatılan aylar)", fmtTL(curM.pay) + " ₺") : ""}
       <div class="divider"></div>
-      <div data-manager-profit>${kv("TAHMİNİ SONUÇ", curM.fuelPending?"Hesaplanamadı — yakıt mutabakat bekliyor":curM.dumpUnknown||curM.dumpUnverified?"Hesaplanamadı — döküm maliyeti eksik":curM.financialReview?"Hesaplanamadı — hakediş kaynağı kontrol bekliyor":fmtTL(curM.profit) + " ₺")}</div>
+      <div data-manager-profit>${kv("KDV hariç faaliyet farkı",financeResultText(curM))}</div>
       ${curM.financialReview ? notice("warn", `${curM.financialReview} işte hakediş kaynağı doğrulanamadı; kayıtlı tutarlar korunarak gösterildi. Veri Sağlığı ve kaynak işi kontrol edin.`) : ""}
       ${dumpReviewNotice([curM])}
       ${curM.unpriced ? `<div class="muted tiny">⚠ ${curM.unpriced} işin fiyatı yok; sonuç eksik olabilir.</div>` : ""}

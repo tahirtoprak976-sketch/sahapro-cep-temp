@@ -47,7 +47,8 @@ function expectSection(hash, target) {
 
 // The actual home collection destination must land in Finance, including a
 // customer detail and queries. Keep the test coupled to the displayed link.
-assert.match(read("m-dash.js"), /data-go="#\/tahsilat"/);
+assert.match(read("m-dash.js"), /executiveHomeHTML/);
+assert.match(read("executive-home.js"), /#\/tahsilat/);
 for (const hash of ["#/tahsilat", "#/tahsilat/customer-1", "#/tahsilat/customer-1?from=2026-10-01"])
   expectSection(hash, "#/finans");
 

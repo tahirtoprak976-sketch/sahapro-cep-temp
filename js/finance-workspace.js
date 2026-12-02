@@ -1,3 +1,4 @@
+import {financeDrilldown} from './finance-scope.js';
 // Read-only navigation and triage. Money calculations stay in their source modules.
 import {isActive,matchSearch} from './core.js';
 import {collectBoardItems} from './collect-core.js';
@@ -11,9 +12,9 @@ export function financeToolHTML(route,title,description='',icon='tools'){
 export const financeToolGroup=(title,html)=>`<section class="finance-tool-group" data-finance-tool-group><h3>${esc(title)}</h3>${html}</section>`;
 export function financeWorkspaceTasks(d,{today,from,to,summary,notes={}}){
  const items=[];
- if(summary.unpriced)items.push({key:'price',rank:0,title:`${summary.unpriced} işin fiyatı eksik`,why:'Seçili dönem · İş değeri ve alacak eksik görünebilir. Fiyatı bilinmeyen iş ücretsiz sayılmaz.',href:'#/isler?f=fiyatsiz&period=all',action:'İşleri incele'});
+ if(summary.unpriced)items.push({key:'price',rank:0,title:`${summary.unpriced} işin fiyatı eksik`,why:'Seçili dönem · İş değeri ve alacak eksik görünebilir. Fiyatı bilinmeyen iş ücretsiz sayılmaz.',href:financeDrilldown('#/isler',{f:'fiyatsiz',from,to}),action:'İşleri incele'});
  const waiting=(d.cash_records||[]).filter(r=>isActive(r)&&r.cash_type==='Müşteriden Para Alındı'&&r.cash_status==='TESLIM_BILDIRILDI'&&(!from||r.date>=from)&&r.date<=to);
- if(waiting.length)items.push({key:'handover',rank:1,title:`${waiting.length} teslim bildirimi onay bekliyor`,why:'Seçili dönem · Bildirim, kasaya teslim onayı değildir.',href:'#/kasa',action:'Teslimleri incele'});
+ if(waiting.length)items.push({key:'handover',rank:1,title:`${waiting.length} teslim bildirimi onay bekliyor`,why:'Seçili dönem · Bildirim, kasaya teslim onayı değildir.',href:financeDrilldown('#/kasa',{from,to,cash_status:'TESLIM_BILDIRILDI',cash_type:'Müşteriden Para Alındı'}),action:'Teslimleri incele'});
  const agenda=paymentAgenda(d,{today});
  const review=agenda.rows.filter(r=>r.bucket==='review');
  if(review.length)items.push({key:'pay-review',rank:2,title:`${review.length} ödeme belgesi kontrol istiyor`,why:'Bugün itibarıyla · Vade veya taraf bilgisi eksik; ödeme tutarı varsayılmadı.',href:'#/odeme-takibi',action:'Ödeme takibini aç'});

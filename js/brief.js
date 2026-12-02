@@ -46,7 +46,7 @@ export function morningBrief(d, { today = todayStr(), notes = {}, yard = null, f
   for (const r of risky) add("⏳", `${r.name}: ${fmt(r.total)} ₺, en eskisi ${r.oldest_days} gün${r.reminded_days != null ? ` (hatırlatma ${r.reminded_days} gün önce)` : " — hiç hatırlatılmadı"}`, "#/tahsilat/" + r.id, "warn");
   // 3) Depo tankı
   const tank = tankStatus(live(d, "fuel_tank_movements"), today);
-  if (tank.in || tank.out) add("🛢", `Depoda ${fmt(tank.remaining)} L mazot${tank.daysLeft != null ? ` · günde ~${fmt(tank.daily)} L → ${tank.daysLeft} gün yeter` : ""}`, "#/depo", tank.daysLeft != null && tank.daysLeft <= 3 ? "alert" : "");
+  if (tank.in || tank.out) add("🛢", `${tank.remaining<0?'Depo kaydı':'Depoda'} ${fmt(tank.remaining)} L${tank.remaining<0?" · Eksik girişleri kontrol edin; fiziksel stok doğrulanmalı":" mazot"}${tank.remaining >= 0 && tank.daysLeft != null ? ` · günde ~${fmt(tank.daily)} L → ${tank.daysLeft} gün yeter` : ""}`, "#/depo", tank.daysLeft != null && tank.daysLeft <= 3 ? "alert" : "");
   // 4) Belgeler (14 gün)
   const docs = latestDocuments(live(d, "documents")).filter((x) => x.expiry_date && x.expiry_date <= addDays(today, 14)).sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
   for (const x of docs.slice(0, 3)) add("📄", `${nm(d, "vehicles", x.vehicle_id || x.owner_id) || nm(d, "personnel", x.personnel_id || x.owner_id) || (x.owner_type === "company" ? "Şirket" : "Belge")} · ${x.category || "belge"} ${x.expiry_date < today ? "süresi doldu" : trDate(x.expiry_date) + "'de bitiyor"}`, "#/belgeler", x.expiry_date < today ? "alert" : "warn");
@@ -66,10 +66,10 @@ export function morningBrief(d, { today = todayStr(), notes = {}, yard = null, f
   if (yard && yard.total >= (yard.alert || 15)) add("🏗", `Kendi depoda ~${fmt(yard.total)} kamyonet yükü birikti — döküm sahasına gönderme zamanı`, "#/kendi-depo", "warn");
   // 6) Bu ay
   const m = monthlySeries(d, { today, months: 1, fuelRefPrice })[0];
-  const costUnknown=!!(m.fuelPending||m.dumpUnknown||m.dumpUnverified),resultUnknown=costUnknown||!!m.financialReview;
-  if (m.works || m.cost || m.fuelPending) add("📊", `Bu ay: iş değeri ${fmt(m.work)} ₺ · kayıtlı maliyet ${fmt(m.cost)} ₺ · ${resultUnknown?(m.financialReview?"hakediş kaynağı kontrol bekliyor, fark/kâr hesaplanmadı":m.fuelPending?"yakıt mutabakat bekliyor, fark/kâr hesaplanmadı":"döküm maliyeti eksik, fark/kâr hesaplanmadı"):"fark "+fmt(m.profit)+" ₺"}${m.fuelPayL ? ` · mazot karşılığı ${fmt(m.fuelPayL)} L` : ""}${m.unpriced ? ` · ${m.unpriced} iş fiyatsız` : ""}. KDV esasları farklı olabilir; bu fark kâr veya kasa bakiyesi değildir.`, "#/finans", resultUnknown || m.profit < 0 ? "warn" : "");
+  const costUnknown=!!m.costIncomplete,resultUnknown=!!m.resultIncomplete||costUnknown||!!m.financialReview;
+  if (m.works || m.cost || m.fuelPending) add("📊", `Bu ay: iş değeri ${fmt(m.work)} ₺ · kayıtlı maliyet ${fmt(m.cost)} ₺ · ${resultUnknown?(m.financialReview?"hakediş kaynağı kontrol bekliyor, fark/kâr hesaplanmadı":m.fuelPending?"yakıt mutabakat bekliyor, fark/kâr hesaplanmadı":m.dumpUnknown||m.dumpUnverified?"döküm maliyeti eksik, fark/kâr hesaplanmadı":"fiyat, maliyet veya KDV kontrol bekliyor; sonuç hesaplanmadı"):"fark "+fmt(m.profit)+" ₺"}${m.fuelPayL ? ` · mazot karşılığı ${fmt(m.fuelPayL)} L` : ""}${m.unpriced ? ` · ${m.unpriced} iş fiyatsız` : ""}. KDV esasları farklı olabilir; bu fark kâr veya kasa bakiyesi değildir.`, "#/finans", resultUnknown || m.profit < 0 ? "warn" : "");
   const text = lines.map((l) => (l.ic ? l.ic + " " : "   ") + l.text).join("\n");
-  return { date: today, lines, text, facts: { yesterday_works: yWorks.length, receivable: rec.total, overdue90: rec.buckets.b90, tank_days: tank.daysLeft, cost_incomplete:costUnknown, result_incomplete:resultUnknown, month_profit:resultUnknown?null:m.profit } };
+  return { date: today, lines, text, facts: { yesterday_works: yWorks.length, receivable: rec.total, overdue90: rec.buckets.b90, tank_days: tank.remaining<0?null:tank.daysLeft, cost_incomplete:costUnknown, result_incomplete:resultUnknown, month_profit:resultUnknown?null:m.profit } };
 }
 
 // Sesli okuma: tarayıcının kendi Türkçe sesi (ücretsiz, internetsiz)

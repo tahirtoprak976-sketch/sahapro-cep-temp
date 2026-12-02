@@ -1,3 +1,4 @@
+import {financeQuality} from './finance-quality.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {workAmount,missingCustomerWorkPrice,workReviewContext} from './collect-core.js';
@@ -81,7 +82,10 @@ function financialBuckets(data,keys,opts={},keyOf=monthKey){
     r.fuelPending=(r.fuelPending||0)+1; r.fuelPendingLiters=(r.fuelPendingLiters||0)+(Number(f.liters)||0);
   }
   for(const f of customerPaidFuelUnknown(data,{from,to:today})){const r=rows.get(keyOf(f.date));if(r)r.fuelCostUnknown=(r.fuelCostUnknown||0)+1;}
-  return [...rows.values()].map((r) => ({
+  return [...rows.values()].map((r) => {
+    const quality=financeQuality(data,{from:r.key==='period'?from:r.key+'-01',to:r.key==='period'?today:(r.key<today.slice(0,7)?todayStr(new Date(Number(r.key.slice(0,4)),Number(r.key.slice(5,7)),0)):today),today:opts.today||today});
+    const incomplete=!!(r.fuelPending||r.dumpUnknown||r.dumpUnverified||r.fuelCostUnknown||quality.costIncomplete);
+    return ({
     ...r,
     work: fromKurus(r.work),
     dump: fromKurus(r.dump),
@@ -98,9 +102,12 @@ function financialBuckets(data,keys,opts={},keyOf=monthKey){
     fuelPayL: Math.round(r.fuelPayL * 10) / 10,
     fuelGotL: Math.round(r.fuelGotL * 10) / 10,
     // tahmini kâr = fiyatlı (parayla) iş değeri − masraflar; mazotla ödenen işler litre olarak ayrı (fuelPayL / fuelGotL)
-    costIncomplete: !!(r.fuelPending || r.dumpUnknown || r.dumpUnverified || r.fuelCostUnknown),
-    profit: (r.fuelPending || r.dumpUnknown || r.dumpUnverified || r.financialReview || r.fuelCostUnknown) ? null : fromKurus(r.work - r.expense - r.fuel - r.maint - r.esnaf - r.dump - r.pay),
-  }));
+    quality,
+    recordedDifference: fromKurus(r.work-r.expense-r.fuel-r.maint-r.esnaf-r.dump-r.pay),
+    resultIncomplete: incomplete||!!r.financialReview||quality.vatUnknown.length>0,
+    costIncomplete: incomplete,
+    profit: (incomplete || r.financialReview || quality.vatUnknown.length) ? null : quality.netResult,
+  });});
 }
 
 // Son N gün araç başına iş sayısı, yakıt (Lt) ve maliyet (gider + yakıt ₺)

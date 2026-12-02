@@ -20,7 +20,7 @@ assert.equal(m.length, 3);
 const oct = m.at(-1), sep = m.at(-2);
 assert.equal(oct.work, 1000.5); assert.equal(oct.unpriced, 1); assert.equal(oct.works, 2);
 assert.equal(oct.collected, 400.1); assert.equal(oct.cost, 300.3);
-assert.equal(oct.profit, 700.2);
+assert.equal(oct.recordedDifference,700.2);assert.equal(oct.profit,null,'Eksik fiyat/KDV net sonuca dönüşmez');
 assert.equal(sep.work, 300);
 const v = vehicleSeries(data, { today: "2026-10-14", days: 30 });
 assert.equal(v[0].name, "34 ABC 123"); assert.equal(v[0].cost, 300.3); assert.equal(v[0].liters, 20);
@@ -36,7 +36,7 @@ console.log("finance-chart PASS");
   assert.equal(vehicleSeries(dd, { today: "2026-10-15", days: 30 })[0].cost, 0);
   // parayla alınan mazot masraf olarak kalır
   const m3 = monthlySeries({ ...dd, fuel_records: [...dd.fuel_records, { id: "g", date: "2026-10-12", vehicle_id: "V", liters: 50, fuel_source: "Akaryakıt İstasyonu", total: 2250 }] }, { today: "2026-10-15", months: 1 })[0];
-  assert.equal(m3.fuel, 2250); assert.equal(m3.profit, -2250);
+  assert.equal(m3.fuel, 2250); assert.equal(m3.recordedDifference,-2250);assert.equal(m3.profit,null,'İstasyon yakıtının KDV bilgisi eksik');
   const { costRows } = await import("../js/costs-core.js");
   assert.equal(costRows(dd, { from: "2026-10-01", to: "2026-10-31" }).filter((r) => r.kind === "yakit").length, 0, "müşteri mazotu masraf listesinde yok");
   console.log("mazot-deger PASS");
