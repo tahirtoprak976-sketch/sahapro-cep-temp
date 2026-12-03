@@ -1,4 +1,4 @@
-# v3.10.57 — yayın kapısı engelli
+# v3.10.57 — önceki yayın kapısı bulguları
 
 Canlıya alınmadı. PR taslaktır. Kullanıcının Bölüm6 durma kuralı uyarınca, tarayıcı kapısı CI'de ve düzeltme sonrası kalan senaryoların yerel kontrolünde geçmediği için çalışma durduruldu. İkinci tam CI koşusu başarıyla tamamlanmış gibi raporlanmaz.
 
@@ -28,3 +28,14 @@ Bu üç senaryonun değişmemiş v3.10.56'daki durumu ayrıca yeniden ölçülme
 - Dondurulmuş ölçüm: tekil25/38, toplu15/38; toplu14 gereksiz soru; sessiz yanlış/para tahmini/zorunlu işaret ihlali0/0/0. Bunlar canlı Gemini sonuçları değildir.
 - Gerçek Gemini, gerçek Android, WhatsApp ve kamera denenmedi.
 - Tam tarayıcı/yükseltme kapıları geçmedi. Merge ve Pages yayını yapılmadı. Eski kayıtlar düzeltilmedi, şema değişmedi, test beklentileri gevşetilmedi.
+
+
+## 3 Aralık: yeni yayın yetkisiyle yapılan düzeltmeler
+
+Kullanıcı yayına devam etme yetkisi verdi. Hakediş kaynağı doğrulanmadığında ana sayfada sayısal kâr yerine uyarı yeniden görünür. Personel ve teslim bildirimi toplamı, alt kırılımlarıyla ve bilinmeyeni sıfır saymadan gösterilir. Finans ayrıntıları açılır panellerde toplandı; 360px sınavında25 görünür kontrol ve2475px yükseklik elde edildi.26 kontrol/2500px eşikleri aynen korundu.
+
+Eski `executive_decisions107` testi, finansal doğruluğa ek olarak artık ana sayfada yer almayan işlem masasını hazır olma seçicisi olarak bekliyordu. Test güncel karar özetini bekler; ayrıca işlem masasını açık `op_tab=close` rotasında denetler. Banka20000/personelde0/borç300/yaşlı alacak10000/stres-200 beklentileri ve kayıt değişmezliği korunur. Ana sayfanın ilk bölümü, yayındaki sade tasarıma uygun günlük işlemler alanıdır; asistanın ilk ekranda erişilebilirliği aynı740px eşiğinde denetlenir. Üç öncelikli iş kontrolü güncel öncelik grubuna taşındı.
+
+Finans testindeki tarihsiz `#/gider` seçicisi, güncel tarih taşıyan gider bağlantısına yöneltildi. Her finans metriğinin dönem başlangıcını ve bitişini koruduğu ayrıca doğrulanır. Para doğruluğu, onay,26 kontrol,2500px,29 araç, yatay taşma ve hiçbir kaydı değiştirmeme beklentisi silinmedi veya gevşetilmedi.
+
+Geçici test kopyalarında ve ardından adayda bu akışlar doğrulanır. Tam CI ve yayın doğrulaması tamamlanana kadar birleştirme yapılmaz. Yukarıdaki durma kaydı önceki kontrolün tarihçesidir; yeni sonuçların yerine geçmez.
