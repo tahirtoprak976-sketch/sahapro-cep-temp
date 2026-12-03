@@ -9,7 +9,7 @@ with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);c=b.new_context(viewport={'width':360,'height':850},locale='tr-TR');c.add_init_script("localStorage.setItem('sp_role','boss')");p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)));url=base+'index.html?db=TEST_ceo107_'+uuid.uuid4().hex
  p.goto(url+'#/daha');p.wait_for_selector('#screen[data-view-ready="1"]')
  p.evaluate("""async()=>{const db=await import('./js/db.js'),e=await import('./js/enterprise-db.js'),C=await import('./js/core.js'),date=C.todayStr();const customer=await db.saveNew('customers',{name:'TEST Company'},'TEST'),bank=await e.saveBank({name:'TEST Bank',opening_balance:0,opening_date:date});await e.customerBankReceipt({date,customer_id:customer.id,amount:20000,bank_account_id:bank.id},'TEST_CEO_BANK');}""")
- p.goto(url+'&view=bank-proof#/');p.wait_for_selector('#screen[data-view-ready="1"]');p.locator('[data-operation-desk]' if a.baseline_proof else '[data-executive-home]').wait_for()
+ p.goto(url+'&view=bank-proof#/');p.wait_for_selector('#screen[data-view-ready="1"]');p.locator('[data-executive-home], [data-operation-desk]').first.wait_for()
  if a.baseline_proof:
   row=p.get_by_text('Kasada/Personelde Bekleyen',exact=True).locator('..');assert '20.000,00' in row.inner_text();print('BASELINE reproduced: bank-only 20000 wrongly appears as pending cash');b.close();raise SystemExit
  def snap():

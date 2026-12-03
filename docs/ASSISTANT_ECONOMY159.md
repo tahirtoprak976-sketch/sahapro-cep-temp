@@ -1,6 +1,6 @@
 # Asistan: ilk ölçüm ve veri azaltma paketi — v3.10.57
 
-**Yayın adayı; tam CI ve yayın doğrulaması bekleniyor.** Önceki engeller ve düzeltmeleri: [yayın kapısı bulguları](ASSISTANT_ECONOMY159_BLOCKERS.md).
+**Yayın koşulu: tam CI ve canlı dosya/servis çalışanı doğrulaması. Güncel yayın durumu PR #327’de izlenir.** Önceki engeller ve düzeltmeleri: [yayın kapısı bulguları](ASSISTANT_ECONOMY159_BLOCKERS.md).
 
 Bu paket model zekâsında veya 15/38 hazır kart oranında artış iddia etmez. Önce ölçüm, istek maliyeti ve veri paylaşımını düzeltir. Ajanın tur sınırı ve seçili model politikası korunur; ölçüm olmadan sınır kısılmaz. Gerçek Google kotası için sabit 20/500 gibi sayılar kullanılmaz.
 

@@ -1,6 +1,6 @@
 # v3.10.57 — önceki yayın kapısı bulguları
 
-Canlıya alınmadı. PR taslaktır. Kullanıcının Bölüm6 durma kuralı uyarınca, tarayıcı kapısı CI'de ve düzeltme sonrası kalan senaryoların yerel kontrolünde geçmediği için çalışma durduruldu. İkinci tam CI koşusu başarıyla tamamlanmış gibi raporlanmaz.
+2 Aralık kontrolünde canlıya alınmadı ve PR taslak bırakıldı. Kullanıcının Bölüm6 durma kuralı uyarınca, tarayıcı kapısı CI'de ve düzeltme sonrası kalan senaryoların yerel kontrolünde geçmediği için çalışma durduruldu. İkinci tam CI koşusu başarıyla tamamlanmış gibi raporlanmaz.
 
 ## Tam CI'de yakalanan ilk engel
 
@@ -39,3 +39,5 @@ Eski `executive_decisions107` testi, finansal doğruluğa ek olarak artık ana s
 Finans testindeki tarihsiz `#/gider` seçicisi, güncel tarih taşıyan gider bağlantısına yöneltildi. Her finans metriğinin dönem başlangıcını ve bitişini koruduğu ayrıca doğrulanır. Para doğruluğu, onay,26 kontrol,2500px,29 araç, yatay taşma ve hiçbir kaydı değiştirmeme beklentisi silinmedi veya gevşetilmedi.
 
 Geçici test kopyalarında ve ardından adayda bu akışlar doğrulanır. Tam CI ve yayın doğrulaması tamamlanana kadar birleştirme yapılmaz. Yukarıdaki durma kaydı önceki kontrolün tarihçesidir; yeni sonuçların yerine geçmez.
+
+Tarihî banka kanıtı aynı testi önce `--baseline-proof`, sonra normal modda eski sürüme karşı çalıştırır. Hazır olma seçicisi eski işlem masası veya güncel karar özetini kabul eder; bu sayede ikinci çağrı da gerçek banka dışlama beklentisine ulaşır. Eski sürümde banka20000 tutarının personelde görünmesi aynı finansal assertion ile reddedilir; adayda0 beklenir. Her iki eski-sürüm çağrısı ve aday aynı script ile ayrıca doğrulandı.
