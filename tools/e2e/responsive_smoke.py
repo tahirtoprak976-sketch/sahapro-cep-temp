@@ -22,7 +22,7 @@ with sync_playwright() as pw:
             assert dims['sw']<=dims['iw']+1,(width,label,dims)
             results.append({'width':width,'screen':label,'scrollWidth':dims['sw']})
         if width==390:
-            page.goto(BASE+'index.html?db=responsive_smoke#/');page.wait_for_selector('[data-operation-desk]')
+            page.goto(BASE+'index.html?db=responsive_smoke#/');page.wait_for_selector('[data-home-day]')
             page.screenshot(path=str(out/'operation-390.png'),full_page=True)
     page.set_viewport_size({'width':390,'height':850})
     page.goto(BASE+'index.html?db=responsive_smoke#/belge-bagla?work_id='+ids['work']);page.wait_for_selector('[data-link-form]')

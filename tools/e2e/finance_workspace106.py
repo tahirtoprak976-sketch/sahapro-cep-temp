@@ -20,6 +20,9 @@ with sync_playwright() as w:
  print(json.dumps({'version':version,'metrics':metrics}),flush=True);p.screenshot(path=str(out/(('before' if '05' in version else 'after')+'-360.png')),full_page=True)
  assert snap()==before,'Opening finance must not write any record, metadata, draft or original'
  assert metrics['primaryActions']==4,'Four primary finance actions must be reachable without opening the tool directory'
+ from urllib.parse import parse_qs
+ for href in p.locator('[data-finance-period] .finance-stat').evaluate_all('es=>es.map(e=>e.getAttribute("href"))'):
+  scope=parse_qs(href.split('?',1)[1]);assert scope['from']==[ids['date'][:8]+'01'] and scope['to']==[ids['date']],'Each financial metric must retain its date scope'
  assert metrics['visibleControls']<=26,metrics
  assert metrics['height']<=2500,metrics
  assert p.locator('[data-finance-tasks] > .finance-task').count()==3
@@ -38,7 +41,7 @@ with sync_playwright() as w:
  p.locator('[data-finance-tools] > summary').click();targets=p.locator('[data-finance-tool]').evaluate_all('es=>es.map(e=>e.getAttribute("href"))');assert len(set(targets))==29 and '#/esnaf' in targets
  for width in (320,360,390,768):
   p.set_viewport_size({'width':width,'height':850});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
-  assert p.locator('.finance-stat[href="#/gider"] .v').evaluate('el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length===1}'),width
+  assert p.locator('.finance-stat[href^="#/gider?"] .v').evaluate('el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length===1}'),width
  search.fill('banka');p.locator('[data-finance-tool]:visible').click();p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate('location.hash')=='#/bankalar'
  assert snap()==before,'Searching, opening groups and navigating existing forms must not write financial data'
  assert not errors and not external,(errors,external)

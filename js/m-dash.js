@@ -5,7 +5,7 @@ import {pendingFuelSummary} from './historical-fuel.js';
 import {mountFleetHome} from './fleet-document-ui.js';
 // SAHAPRO SOLO — Dashboard · Gün Sonu · Yönetici · Raporlar · Daha Fazla
 import { todayBoard } from "./today.js";
-import { monthlySeries, vehicleSeries } from "./finance-chart.js";
+import { monthlySeries, vehicleSeries, financePeriodSummary } from "./finance-chart.js";
 import {
   qs,
   qsa,
@@ -100,19 +100,36 @@ function dumpReviewNotice(months) {
 // ================= DASHBOARD =================
 async function dashboard(ctx) {
   const {root,db,names}=ctx,today=todayStr(),data=await loadAll(db),scope=homeScope(ctx.query||{},today);
+  // Existing operation/closing links are explicit requests, separate from the compact default home.
+  if(['op_date','op_vehicle','op_personnel','op_tab'].some(key=>Object.hasOwn(ctx.query||{},key))){
+    root.innerHTML=appbar('Operasyon ve kapanış',trDate(ctx.query.op_date||today))+'<div data-operation-desk-mount></div>';
+    const holder=qs('[data-operation-desk-mount]',root);
+    try{
+      const operationData={...data};
+      for(const store of ['shift_assignments','daily_closings','attachments','downtime_records','meta'])operationData[store]=(await db.getAll(store))||[];
+      const {mountOperationDesk}=await import('./operation-ui.js');await mountOperationDesk(ctx,holder,operationData);
+    }catch(error){holder.innerHTML=notice('warn','Operasyon kayıtları okunamadı; boş veya sıfır kabul edilmedi. '+esc(error.message||error))+'<button class="btn" data-op-reload>Yeniden dene</button>';qs('[data-op-reload]',holder).onclick=()=>ctx.reload();}
+    return;
+  }
   const works=data.work_records.filter(w=>isActive(w)&&w.date>=scope.from&&w.date<=scope.to).sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
   const fuel=data.fuel_records.filter(f=>isActive(f)&&f.date>=scope.from&&f.date<=scope.to).reduce((s,f)=>s+(Number(f.liters)||0),0);
   const units={};for(const w of works)units[w.unit]=(units[w.unit]||0)+(Number(w.quantity)||0);
   const board=todayBoard(data,{today,lastBackupAt:await db.metaGet('last_backup_at'),yardSettings:await db.metaGet('yard_settings')||{},collectNotes:await db.metaGet('collect_notes')||{}});
   const decisions=executiveHome(data,{today,notes:await db.metaGet('collect_notes')||{},cash:await db.metaGet('cash_on_hand')});
   const priorities=homePriorities(decisions,board);
+  const periodResult=financePeriodSummary(data,{from:scope.from,to:scope.to,today});
   const item=t=>`<a class="home-priority" href="${esc(t.href||'#/saha-akisi')}"><b>${esc(t.title)}</b>${t.why?`<small>${esc(t.why)}</small>`:''}<span>İncele ›</span></a>`;
   root.innerHTML=appbar('Günlük özet',trDate(today),{right:'<a class="btn" href="#/ara" aria-label="Kayıtlarda ara">Ara</a>'})+`
     <section class="card home-day" data-home-day><div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div class="home-actions"><a class="btn primary" href="#/isler/new">İş ekle</a><a class="btn" href="#/akilli-asistan?yapistir=1">Mesaj yapıştır</a><a class="btn" href="#/akilli-asistan?foto=1">Fiş yükle</a></div><a class="btn block" href="#/akilli-asistan" style="margin-top:8px">Asistana yaz / sesle anlat</a></section>
-    <section class="card" data-home-priorities><div class="row between"><h2>Öncelikli kontroller</h2><a class="btn sm" href="#/saha-akisi">Günlük kontrol</a></div>${priorities.slice(0,3).map(item).join('')||'<p>Bu kontrollerde öncelikli kayıt yok.</p>'}${priorities.length>3?`<details><summary>Diğer ${priorities.length-3} kontrolü gör</summary>${priorities.slice(3).map(item).join('')}</details>`:''}</section>
+    ${periodResult.resultIncomplete?`<section class="card" role="status" data-home-profit>${esc(financeResultText(periodResult))}<p class="small">Seçili dönemin eksik kaynaklarını doğrulamadan sayısal sonuç gösterilmez.</p>${dumpReviewNotice([periodResult])}<a href="#/veri-sagligi">Kaynakları incele</a></section>`:''}
+    <section class="card" data-home-priorities><div class="row between"><h2>Öncelikli kontroller</h2><a class="btn sm" href="#/saha-akisi">Günlük kontrol</a></div>${priorities.slice(0,3).map(item).join('')||'<p>Bu kontrollerde öncelikli kayıt yok.</p>'}${priorities.length>3?`<details><summary>Diğer ${priorities.length-3} kontrolü gör</summary>${priorities.slice(3).map(item).join('')}</details>`:''}<div data-brief></div></section>
     ${executiveHomeHTML(decisions,{compact:true})}
+    <details class="card" ${periodResult.dump||periodResult.dumpUnknown||periodResult.dumpUnverified?'open':''}><summary>Seçili dönemin maliyet ayrıntıları</summary><div data-monthly-costs>${kv('Kayıtlı maliyet · tahmin dahil',fmtTL(periodResult.cost)+' ₺')}${periodResult.dump||periodResult.dumpUnknown||periodResult.dumpUnverified?`<div data-home-dump>${kv('Döküm — kesinleşen',fmtTL(periodResult.dumpConfirmed)+' ₺')}${kv('Döküm — kalan tahmin',periodResult.dumpUnknown?'Hesaplanamadı — kalan tahmin eksik':fmtTL(periodResult.dumpEstimated)+' ₺')}</div>`:''}<p class="small muted">Bilinmeyen maliyetler sıfır değildir. Kesinleşen ve tahmini tutarlar ayrıdır; bu toplam kasadan çıkan para değildir.</p><a class="btn" href="#/gider?from=${scope.from}&to=${scope.to}">Dönemin maliyet kaynaklarını aç</a></div></details>
     <section class="card" data-home-last><div class="row between"><h2>Son işler · ${scope.label}</h2><a class="btn sm" href="#/isler?from=${scope.from}&to=${scope.to}">Tümü</a></div>${works.slice(0,3).map(w=>li({ic:'⚒',href:'#/isler/'+w.id,t1:esc(names.customers[w.customer_id]||'Müşteri'),t2:esc(names.vehicles[w.vehicle_id]||'Araç')+' · '+trDate(w.date),end:fmtNum(w.quantity)+' '+esc(w.unit||'')})).join('')||'<p class="muted">Henüz kayıt yok.</p>'}</section>
-    <div class="home-actions"><a class="btn" href="#/saha-akisi">Operasyon ve kapanış</a><a class="btn" href="#/isletme-panosu">Grafikler ve dönem analizi</a><a class="btn" href="#/filo">Filo ve belgeler</a></div>`;
+    <div data-fleet-home-mount></div><div class="home-actions"><a class="btn" href="#/saha-akisi">Operasyon ve kapanış</a><a class="btn" href="#/isletme-panosu">Grafikler ve dönem analizi</a><a class="btn" href="#/filo">Filo ve belgeler</a></div>`;
+  const brief=qs('[data-brief]',root);
+  await (await import('./brief.js')).briefCard({...ctx,toast},brief,data,{compact:true});
+  await mountFleetHome(ctx);
 }
 
 // Uyarının ilgili kaydı / bölümü

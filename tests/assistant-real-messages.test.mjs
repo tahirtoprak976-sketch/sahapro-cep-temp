@@ -10,6 +10,7 @@ for(const batch of [false,true]){
  const report=measureReal({batch});assert.equal(report.totals.silentWrong,0,JSON.stringify(report.totals));
  assert.equal(report.totals.missingCards,0);assert.equal(report.totals.extraCards,0);
  for(const detail of report.details)for(const row of detail.actual)for(const field of ['unit_price','amount','total','cost'])assert.ok(row[field]==null||row[field]==='',field+' invented');
+ if(batch)assert.ok(report.totals.unnecessaryQuestions<=14,JSON.stringify(report.totals));
  if(!batch){assert.ok(report.totals.readyCorrect>=23);assert.equal(report.totals.missedQuestions,0);}
 }
 const r=c=>validatePlan({works:[],fuel:[]},{message:message(c),d:fixture(),today:source.today_for_test,rules:fixtureSettings().assistant_rules});

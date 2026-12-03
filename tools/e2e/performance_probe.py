@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         page.evaluate('''async count=>{const db=await import('./js/db.js'),C=await import('./js/core.js');const c=await db.saveNew('customers',{name:'PERF'},'TEST'),v=await db.saveNew('vehicles',{name:'PERF',type:'Kamyon'},'TEST');const date=C.todayStr(),conn=await db.openDB();await new Promise((resolve,reject)=>{const t=conn.transaction('work_records','readwrite'),s=t.objectStore('work_records');for(let i=0;i<count;i++)s.add({id:'W'+i,date,customer_id:c.id,vehicle_id:v.id,work_type:'Makine Çalışması',unit:'Saat',quantity:1});t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(t.error);});}''',count)
         started=time.perf_counter()
         metrics=page.evaluate('''async()=>{const db=await import('./js/db.js'),F=await import('./js/field-stream.js'),O=await import('./js/operation-core.js'),C=await import('./js/core.js'),t0=performance.now(),d=await db.dumpAll(),t1=performance.now(),stream=F.fieldStream(d,{date:C.todayStr()}),t2=performance.now(),model=O.operationModel(d,{date:C.todayStr(),meta:d.meta||[]}),t3=performance.now();return {dumpAllMs:t1-t0,fieldStreamMs:t2-t1,operationModelMs:t3-t2,rows:model.stream.rows.length,works:model.stream.counts.work,units:model.stream.units.Saat};}''')
-        page.goto(BASE+'index.html?db='+name+'#/')
+        page.goto(BASE+'index.html?db='+name+'#/?op_tab=today')
         page.wait_for_selector('[data-operation-desk]',timeout=120000)
         metrics['navigationReadyMs']=round((time.perf_counter()-started)*1000,2)
         metrics['records']=count

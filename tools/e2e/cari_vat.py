@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     context.route('**/*',local_only)
     page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
     name='cari_vat_'+uuid.uuid4().hex[:12];APP=BASE+'index.html?db='+name
-    page.goto(APP+'#/');page.wait_for_selector('#screen[data-view-ready="1"] [data-operation-desk]')
+    page.goto(APP+'#/');page.wait_for_selector('#screen[data-view-ready="1"] [data-home-day], #screen[data-view-ready="1"] [data-operation-desk]')
     ids=page.evaluate('''async()=>{
       const db=await import('./js/db.js'),C=await import('./js/core.js'),date=C.todayStr();
       const customer=label=>db.saveNew('customers',{name:label},'TEST');
