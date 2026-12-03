@@ -86,7 +86,7 @@ export function speak(text) {
 }
 
 // Ana sayfa kartı
-export async function briefCard(ctx, host, data) {
+export async function briefCard(ctx, host, data, {compact=false}={}) {
   const { db } = ctx;
   const today = todayStr();
   const closed = (await db.metaGet("brief_closed")) === today;
@@ -96,7 +96,7 @@ export async function briefCard(ctx, host, data) {
   const B = morningBrief(data, { today, notes: (await db.metaGet("collect_notes")) || {}, yard, fuelRefPrice: await db.metaGet("fuel_ref_price") });
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const draw = (open) => {
-    host.innerHTML = open
+    host.innerHTML = compact ? `<div><button type="button" class="btn block" data-badv>Tüm öncelikleri ve ödeme kontrollerini incele</button><div data-badvice aria-live="polite"></div></div>` : open
       ? `<div class="card" style="border-left:4px solid #f5a623"><div class="row between"><b>☀️ Günaydın — sabah brifingi</b><button class="btn sm ghost" data-bclose aria-label="Kapat">✕</button></div>
         ${B.lines.map((l) => `<div class="small ${l.href ? "tap" : ""}" ${l.href ? `data-go="${esc(l.href)}"` : ""} style="margin:5px 0;${l.kind === "alert" ? "color:#d9534f;font-weight:600" : l.kind === "warn" ? "color:#b9770e" : ""}">${l.ic ? esc(l.ic) + " " : '<span style="display:inline-block;width:1.4em"></span>'}${esc(l.text)}</div>`).join("")}
         <div data-badvice aria-live="polite"></div>

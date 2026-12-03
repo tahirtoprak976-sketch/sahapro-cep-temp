@@ -32,7 +32,7 @@ with sync_playwright() as pw:
   elif (x.scheme,x.hostname,x.port)==(origin.scheme,origin.hostname,origin.port):r.continue_()
   else:r.abort()
  c.route('**/*',network);pg=c.new_page();pg.on('pageerror',lambda e:errors.append(str(e)))
- app=U+'index.html?db=a80_'+uuid.uuid4().hex[:12];pg.goto(app+'#/');pg.wait_for_selector('[data-operation-desk]')
+ app=U+'index.html?db=a80_'+uuid.uuid4().hex[:12];pg.goto(app+'#/');pg.wait_for_selector('[data-home-day], [data-operation-desk]')
  ids=pg.evaluate("""async()=>{const db=await import('./js/db.js'),C=await import('./js/core.js');const v=await db.saveNew('vehicles',{name:'TEST Audit JCB'},'TEST'),customer=await db.saveNew('customers',{name:'TEST Audit Kaya'},'TEST');for(const [k,v]of Object.entries({gemini_key:'TEST',gemini_model:'gemini-2.5-flash',gemini_consent:true,gemini_daily_limit:100}))await db.metaSet(k,v);return {v:v.id,c:customer.id,date:C.todayStr()}}""")
  def ready():pg.wait_for_function("()=>document.querySelector('[data-new-chat]')&&!document.querySelector('[data-new-chat]').disabled")
  def state():return pg.evaluate("async()=>await(await import('./js/db.js')).dumpAll()")

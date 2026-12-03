@@ -15,7 +15,7 @@ with sync_playwright() as pw:
   if (u.scheme,u.hostname,u.port)==(O.scheme,O.hostname,O.port):r.continue_()
   else:external.append(r.request.url);r.abort()
  c.route('**/*',local);page=c.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
- APP=BASE+'index.html?db=f79_'+uuid.uuid4().hex[:12];page.goto(APP+'#/');page.wait_for_selector('#screen[data-view-ready="1"] [data-operation-desk]')
+ APP=BASE+'index.html?db=f79_'+uuid.uuid4().hex[:12];page.goto(APP+'#/');page.wait_for_selector('#screen[data-view-ready="1"] [data-home-day], #screen[data-view-ready="1"] [data-operation-desk]')
  result=page.evaluate('''async()=>{
   const db=await import('./js/db.js'),E=await import('./js/enterprise-db.js'),C=await import('./js/core.js'),date=C.todayStr();
   const customer=await db.saveNew('customers',{name:'TEST Finance audit customer'},'TEST');
@@ -86,8 +86,8 @@ with sync_playwright() as pw:
   snapshot=lambda:page.evaluate("async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())")
   before=snapshot();page.goto(APP+'#/finans');page.wait_for_selector('[data-finance-custody]')
   custody=page.locator('[data-finance-custody]').inner_text();assert '100,50 ₺' in custody and '25,35 ₺' in custody,custody
-  assert '125,85' in page.locator('.finance-stat[href="#/kasa"] .v').inner_text()
-  assert page.locator('.finance-stat[href="#/cari"] .v').inner_text()=='0,00'
+  assert '125,85' in page.locator('[data-finance-period] .finance-stat[href^="#/kasa?"] .v').inner_text()
+  assert page.locator('[data-finance-period] .finance-stat[href^="#/isler?"] .v').inner_text()=='0,00'
   page.screenshot(path=str(out/'finance-custody-390.png'),full_page=True)
   for width in (320,390,768):
    page.set_viewport_size({'width':width,'height':850});page.wait_for_selector('[data-finance-custody]');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('finance',width)
