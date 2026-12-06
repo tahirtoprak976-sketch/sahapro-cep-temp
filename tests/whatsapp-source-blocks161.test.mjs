@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {whatsappSourceBlocks} from '../js/whatsapp-source-blocks.js';
 import {FIELD_STATE,validateField,confidenceQuestionFields,fieldPresent} from '../js/assistant-field-validation.js';
 test('source ranges refer to the original input and IDs are distinct',()=>{
- const raw='[04/11/2026 18:00] TEST Sender: İş 😀\r\nDevam\r\n04.11.2026 18:01 - TEST Other: İş 2';
+ const raw='[04/11/2026 18:00] TEST Sender: İş 😀  \r\nDevam\r\n04.11.2026 18:01 - TEST Other: İş 2';
  const b=whatsappSourceBlocks(raw,'2026-11-04');assert.equal(b.length,2);assert.notEqual(b[0].id,b[1].id);
  for(const block of b)for(const line of block.lines)assert.equal(raw.slice(line.start,line.end),line.text);
  assert.equal(b[1].sender,'TEST Other');assert.equal(b[1].date,'2026-11-04');

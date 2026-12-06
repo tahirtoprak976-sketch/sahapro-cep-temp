@@ -17,7 +17,7 @@ export function whatsappSourceBlocks(input,today){
  const text=String(input||''),blocks=[];let block=null,offset=0;
  for(const part of text.matchAll(/[^\n]*(?:\n|$)/g)){
   if(!part[0])continue;
-  const raw=part[0].replace(/\r?\n$/,''),line=raw.trim(),header=whatsappHeader(line,today);
+  const raw=part[0].replace(/\r?\n$/,''),line=raw.trimStart(),header=whatsappHeader(line,today);
   if(header){block={...header,raw,lines:[],start:offset,end:offset+raw.length,index:blocks.length+1};blocks.push(block);}
   else if(!block){block={sender:null,date:null,inferredYear:false,body:raw,header:'',canonical:raw,raw,lines:[],start:offset,end:offset+raw.length,index:blocks.length+1};blocks.push(block);}
   else{block.raw+='\n'+raw;block.body+='\n'+raw;block.canonical+='\n'+raw;block.end=offset+raw.length;}
