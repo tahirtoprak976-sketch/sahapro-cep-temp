@@ -24,3 +24,26 @@ test('revoked or missing channel fails closed; changed revision restarts',async(
 test('local diagnostics do not copy exception or credentials',()=>{
  const d=mirrorDiagnostic('revision',Error('TEST-secret'),'2026-01-01T00:00:00Z');assert.equal(d.phase,'revision');assert.equal(d.state,'waiting');assert(!JSON.stringify(d).includes('TEST-secret'));assert.equal(mirrorDiagnostic('TEST-secret').phase,'unknown');
 });
+
+import {analyzeRecovery} from '../infrastructure/solo-mcp/recovery-preflight.mjs';
+import {createHash} from 'node:crypto';
+const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+const hash=v=>createHash('sha256').update(canon(v)).digest('hex');
+const recoveryFixture=()=>{
+ const stores=['work_records',...Array.from({length:50},(_,i)=>'TEST_'+i)];
+ const central={format:'SAHAPRO_LIVE_MIRROR_V1',device_id:'TEST_device',stores,records:[{store:'work_records',id:'TEST_old',sha256:'a'.repeat(64)}],files:[]};
+ const phone=structuredClone(central);phone.records.push({store:'work_records',id:'TEST_new',sha256:'b'.repeat(64)});
+ const cursor={channel:'TEST_channel',revision:18,source_sha256:'c'.repeat(64)};
+ const head={channel:cursor.channel,device_id:phone.device_id,enabled:true,primary_ready:false,revision:19,source_sha256:hash(central),record_count:1,file_count:0};
+ return {phone,central,head,cursor,historicalReceipt:{...cursor}};
+};
+test('recovery preflight binds lineage, exact head and source; no write permission',()=>{
+ const f=recoveryFixture(),r=analyzeRecovery(f);assert.equal(r.status,'OWNER_REVIEW_REQUIRED');assert.equal(r.can_write,false);assert.equal(r.records.added.length,1);
+ f.phone.records.shift();assert.equal(analyzeRecovery(f).status,'BLOCKED_SOURCE_REMOVAL');
+ f.historicalReceipt.source_sha256='d'.repeat(64);assert.throws(()=>analyzeRecovery(f),/UNVERIFIED_LINEAGE/);
+});
+test('recovery preflight rejects wrong device, modified head, duplicate rows',()=>{
+ const f=recoveryFixture();f.phone.device_id='TEST_other';assert.throws(()=>analyzeRecovery(f),/UNVERIFIED_LINEAGE/);
+ const g=recoveryFixture();g.central.records[0].sha256='f'.repeat(64);assert.throws(()=>analyzeRecovery(g),/UNVERIFIED_LINEAGE/);
+ const h=recoveryFixture();h.phone.records.push(h.phone.records[0]);assert.throws(()=>analyzeRecovery(h),/INVALID_INDEX/);
+});
