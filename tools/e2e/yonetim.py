@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 4 — ana ekranda dikkat isteyen işler, günlük iş grafiği, araçlar (birimler ayrı), mazot anlaşmaları; asistanda kayıt temelli cevap. TEST VERİSİ.
 import sys
 from playwright.sync_api import sync_playwright
@@ -12,6 +13,7 @@ with sync_playwright() as p:
     CALLS = []
     ctx.route("https://generativelanguage.googleapis.com/**", lambda r: (CALLS.append(1), r.abort()))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ids = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');const core=await import('./js/core.js');

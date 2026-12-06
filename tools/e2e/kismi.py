@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Tek işlemde yazılmayan (kısmi kalabilen) yollar + geri alma (TEST VERİSİ, taklit Gemini).
 # Ön denetim reddi ayrıca ölçülür. Kısmi yazım için son bakım kaydının transaction'ına hata enjekte edilir; öncesinde yazılanlar
 # görülür, "Yarım kalan kaydı geri al" denenir. Ayrıca: bağlanmış kayıtta geri alma, iki kez geri alma, kapat-aç sonrası
@@ -17,6 +18,7 @@ with sync_playwright() as p:
         plan = PLANS.pop(0) if PLANS else {}
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js, *a: pg.evaluate(js, *a)
     T = ev("(async()=>(await import('./js/ui.js')).todayStr())()")

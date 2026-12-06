@@ -1,3 +1,4 @@
+import {hybridEligible,prepareHybrid,runHybrid} from './assistant-hybrid.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
@@ -537,8 +538,9 @@ export async function screen(ctx) {
     const localFuelPlan = !refine && !files.length && /forklift/i.test(message) ? customerFuelDraft(message, await db.dumpAll()) : null;
     const localStarter=!files.length?startDraftPlan(typed):null;
     const localPlan=localFuelPlan?{customer_fuel:[localFuelPlan]}:localStarter;
+    const hybridMode=!localPlan&&hybridEligible(message,{files:files.length,refine:!!refine});
     // Gemini anahtarı yoksa: yerel komutlar (yukarıda) çalıştı; kayıt okuma için anahtar gerekir
-    if (!localPlan && !g.ready && !/SP1:[A-Za-z0-9_-]{8,}/.test(message)) {
+    if (!localPlan && !hybridMode && !g.ready && !/SP1:[A-Za-z0-9_-]{8,}/.test(message)) {
       const slot=prev?.v._workflow?.panel.querySelector('[data-draft-reply]');
       const reply=slot?.isConnected?'Bu ifadeyi yerel alanlara eşleyemedim. Açık taslağınız korunuyor. Alan adını ve tam seçeneği yazabilir veya karttan seçebilirsiniz. Genel serbest konuşma için Gemini bağlantısı gerekir.':"Bu isteği serbest mesaj veya belge olarak okumak için Gemini bağlantısı gerekiyor. İş merkezindeki yerel işlemler anahtarsız çalışır: müşteri/şantiye/araç/personel oluşturma, iş/tahsilat/gider/yakıt/bakım taslağı, kayıt arama, günlük özet ve ödeme takibi. Metni internetsiz okumak için + İşlem → Metni yerel oku seçin. Genel okuma için Ayarlar → Yapay Zeka bölümünden bağlantıyı ayarlayın.";
       if(slot?.isConnected)showAssistantRequestError(slot,reply);else showAssistantRequestError(qs('[data-out]',root),reply+' Mevcut kontrol kartları korunuyor.');
@@ -547,7 +549,7 @@ export async function screen(ctx) {
     if (rec) return toast("Önce ses kaydını bitirin", "err");
     const images = bundleFiles || files.filter((f) => !isAudio(f) && !isTransfer(f)), audios = files.filter(isAudio);
     await db.metaSet("assistant_draft", message);
-    if(!localPlan&&!navigator.onLine){pendingLocalFallback={message:msgEl.value,reason:'İnternet yok.'};await finishChat({status:'clarify',reply:'İnternet yok; metin yerel okuyucuyla hazırlanacak. Ekler ve açık kartlar korunur.'});return;}
+    if(!localPlan&&!hybridMode&&!navigator.onLine){pendingLocalFallback={message:msgEl.value,reason:'İnternet yok.'};await finishChat({status:'clarify',reply:'İnternet yok; metin yerel okuyucuyla hazırlanacak. Ekler ve açık kartlar korunur.'});return;}
     const out = qs("[data-out]", root), btn = qs("[data-ask]", root);
     const priorNodes=[...out.childNodes];
     btn.disabled = true;
@@ -565,6 +567,22 @@ export async function screen(ctx) {
       // Sorgulama ve plan hazırlama işletme kartı/iş kaydı oluşturmaz.
       let d = await db.dumpAll();
       privacy=assistantPrivacy(d);
+      if(hybridMode){
+        const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
+        const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
+        const session=prepareHybrid(message,{d,today,rules});
+        const {withAssistantModelFallback}=await import('./ai-gemini.js');
+        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
+        requestScope.check();if(!msgEl.isConnected)return;
+        const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
+        const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||''}))]));
+        const previous=await readTask(db);
+        activeTask=await saveTaskProposal(db,{epoch:chatTurn.epoch,previous,result:{mode:'new',goal:'Yerel öncelikli WhatsApp kontrolü',plan},source:message});
+        v._chatTurn=chatTurn;v._agentTask=activeTask;v._draftOperation='agent:'+activeTask.id;
+        if(!await finishChat(resultReply(v)))return;
+        prev={message,plan,v,d};manualRefine=null;qs('[data-refine-wrap]',root).hidden=true;qs('[data-refine]',root).checked=false;
+        await renderOfflinePlan(ctx,out,v,d,{message});paintTask();msgEl.value='';await db.metaSet('assistant_draft','');turnPreview();return;
+      }
       const privateData=relevantAssistantData(d,message);
       const today = todayStr();
       // Şoför ekranından gelen kayıtlar (SP1 kodu): Gemini'siz, birebir; fotoğraflar sırayla o işlere. Kalan serbest metin Gemini'ye gider.
@@ -872,6 +890,7 @@ export async function renderOfflinePlan(ctx,out,v,d,{message}) {
   v._localOnly=true;
   render(ctx,out,v,d,{message,files:[],ms:0});
   for(const button of qsa('[data-review-compose],[data-question-reply]',out))button.hidden=true;
+  if(v._hybridCoverage?.length)out.insertAdjacentHTML('afterbegin','<details data-hybrid-coverage><summary>Kaynak kapsamı — '+v._hybridCoverage.filter(x=>x.state==='unresolved').length+' satır çözülemedi</summary>'+v._hybridCoverage.map(x=>'<div class="small" data-coverage-state="'+esc(x.state)+'">'+esc(x.sender||'')+' · '+esc(x.date||'Tarih belirsiz')+' · '+esc(x.text)+'</div>').join('')+'</details>');
   if(v._offlineNotices?.length)out.insertAdjacentHTML('afterbegin',notice('info',v._offlineNotices.map(esc).join(' ')));
 }
 

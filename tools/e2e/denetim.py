@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # SAHAPRO denetim e2e (v3.9.04): gerçek ekranlar + taklit Gemini. TEST VERİSİ kullanır (temiz tarayıcı profili).
 # Çalıştırma: python3 -m http.server 8841 (depo kökünde) açıkken  python3 tools/e2e/denetim.py
 import json, os, sys
@@ -24,6 +25,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     TODAY = pg.evaluate("(async()=>(await import('./js/ui.js')).todayStr())()")
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');

@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Müşteri panosu sunumu — gerçek ekran, telefon genişliği (TEST VERİSİ). Kayıt yazmaz, hesap değiştirmez.
 import sys
 from playwright.sync_api import sync_playwright
@@ -10,6 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 800}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     k = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');

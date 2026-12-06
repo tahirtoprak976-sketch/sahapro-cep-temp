@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 """SOLO ultimate: real mobile UI/IndexedDB; synthetic data, no real Gemini."""
 import base64
 from playwright.sync_api import sync_playwright
@@ -9,6 +10,7 @@ with sync_playwright() as p:
  pg=c.new_page();errors=[];calls=[]
  pg.on('pageerror',lambda e:errors.append(str(e)))
  pg.route('https://generativelanguage.googleapis.com/**',lambda r:(calls.append(r.request.url),r.abort()))
+ install_catalog(pg, U)
  pg.goto(U);pg.wait_for_timeout(1200)
  ids=pg.evaluate("""async()=>{const db=await import('./js/db.js'),C=await import('./js/core.js'),S=await import('./js/security-core.js');const T=C.todayStr();await db.metaSet('sec_lock',{...(await S.hashSecret('482917')),idle_min:30,away_min:15});await db.metaSet('gemini_key','TEST');await db.metaSet('gemini_model','gemini-2.5-flash');await db.metaSet('gemini_consent',true);
  const customer=await db.saveNew('customers',{name:'<img src=x onerror="window.__xss=1"> Uzun Örnek İnşaat Taahhüt Limited Şirketi'},'TEST');

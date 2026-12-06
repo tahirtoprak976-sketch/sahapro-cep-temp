@@ -38,6 +38,7 @@ export const AGENT_SYSTEM=[
  'Tamamen yeni istek için prepare_plan; açıklama/yorum için prepare_plan içinde yalnız answer. Eksik bilgi için ask_user. Son hazırlama aracını tek başına çağır; aynı turda okuma/hesap çağrısıyla karıştırma.',
  'İş, tahsilat, gider, müşteriye mazot teslimi ve müşteri verdiği mazot farklı işlemlerdir. Müşterinin forkliftine depodan teslimde customer_fuel; quote ilk teslimat cümlesinin birebir alıntısıdır, fiyat eksikse sor. Sonraki fiyat/tarih cevaplarını details_quotes dizisine sırayla birebir ekle; önceki alıntıları ve ilk quote alanını koru. Fiyat ve tarih ayrı cevaplarda gelebilir. Fiyat, miktar ve tarih alıntılardan doğrulanır. Alınan parayı işin birim fiyatına taşıma.',
  'Görev hedefini kullanıcıya kısa ve anlaşılır goal olarak yaz. Gizli düşünce zincirini açıklama. Yalnız doğrulanmış araç sonuçlarıyla hesap anlat. Yapmadığın bir işlemi kaydettim/gönderdim deme; hazırlanan kart kullanıcı onayı bekler.',
+ 'İş/yakıt source_id ve source_range yalnız telefonun verdiği geçici kaynak önerisidir; kimlik üretme veya başka kaynağa taşıma. quote, reporter ve date aynı telefon kaynağıyla birebir olmalı. Telefon bunları ayrıca doğrular; kimlik onay veya kayıt yetkisi değildir.',
  'Genel işlem planı şeması, yalnız alanları ve grupları tanımak içindir: '+JSON.stringify({...assistantSchema(),properties:{...assistantSchema().properties,...actionsSchemaProps()}}),
 ].join('\n');
 const norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim();

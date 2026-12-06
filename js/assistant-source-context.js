@@ -26,10 +26,16 @@ export function registeredMatches(d,store,text){
  const found=live(d,store).filter(r=>store==='vehicles'&&plateMatch(r)||compact(r.name).length>=3&&t.includes(compact(r.name))||live(d,'aliases').some(a=>a.active!==false&&a.target_type===singular&&a.target_id===r.id&&compact(a.alias).length>=3&&t.includes(compact(a.alias))));
  return found;
 }
+// A fresh request-local index: no cross-request cache can retain edited/deleted cards.
+function sourceMatcher(d){
+ const types={customers:'customer',sites:'site',vehicles:'vehicle',quarries:'quarry',dump_sites:'dump_site'},aliases=live(d,'aliases');
+ const index=Object.fromEntries(Object.entries(types).map(([store,type])=>[store,live(d,store).map(row=>({row,terms:[row.name,...aliases.filter(a=>a.target_type===type&&a.target_id===row.id).map(a=>a.alias)].map(compact).filter(t=>t.length>=3),plate:store==='vehicles'?/^(\d{2})([a-z]{1,3})(\d{2,5})$/.exec(compact(row.plate)):null}))]));
+ return (store,text)=>{const t=compact(text),raw=foldTr(String(text));return (index[store]||[]).filter(({terms,plate})=>terms.some(n=>t.includes(n))||plate&&new RegExp('(?:^|[^a-z0-9])'+plate.slice(1).join('\\s*')+'(?![a-z0-9])','i').test(raw)).map(x=>x.row);};
+}
 // One character typo in a long registered site name: a unique local candidate,
 // never a digit/address guess and never preferred over an exact match.
-function siteMatches(d,text){
- const exact=registeredMatches(d,'sites',text);if(exact.length)return {rows:exact,inferred:false};
+function siteMatches(d,text,match=(store,text)=>registeredMatches(d,store,text)){
+ const exact=match('sites',text);if(exact.length)return {rows:exact,inferred:false};
  const words=norm(text).split(' '),near=[];
  const oneEdit=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,edits=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++edits>1)return false;if(a.length>=b.length)i++;if(b.length>=a.length)j++;}return edits+(a.length-i)+(b.length-j)===1;};
  for(const site of live(d,'sites')){
@@ -91,20 +97,20 @@ function workType(unit,vehicle,material){
  const type=canonicalVehicleType(vehicle?.type),registered=norm(vehicle?.type);return type==='Telehandler'||registered==='manitou'?'Manitou Çalışması':['JCB','Kazıcı Yükleyici'].includes(type)?'JCB Çalışması':registered==='mini ekskavator'?'Mini Kato Çalışması':'Makine Çalışması';
 }
 export function sourceCandidates(message,d,today,rulesText=''){
- const rules=businessRules(rulesText);
+ const rules=businessRules(rulesText),match=sourceMatcher(d);
  const works=[],fuel=[];let prevSender=null,prevHeader=null,prevDatePart=null,context={};
  for(const line of linesFor(message,d,today)){
   if(line.sender.id!==prevSender||line.scope.block!==prevHeader||line.scope.datePart!==prevDatePart){context={};prevSender=line.sender.id;prevHeader=line.scope.block;prevDatePart=line.scope.datePart;}
   for(const text of splitMachines(line.text,d)){
    const n=norm(text);if(/(?:tahsil|avans|odeme|odeyecek|teklif|biz verdik|musteriye.*mazot)/.test(n))context={};if(/(?:odeme onda|gonderdi)/.test(n)&&!WORK_QUANTITY.test(text)&&!FUEL_QUANTITY.test(text)){WORK_QUANTITY.lastIndex=0;FUEL_QUANTITY.lastIndex=0;continue;}WORK_QUANTITY.lastIndex=0;FUEL_QUANTITY.lastIndex=0;
    const assigned=live(d,'vehicles').filter(v=>v.assignee_id===line.sender.id||v.id===line.sender.vehicle_id);
-   const explicitVehicles=registeredMatches(d,'vehicles',text),unknownMachine=/\d+\s*tonluk\s+makine/iu.exec(text),vehicle=explicitVehicles.length===1?explicitVehicles[0]:unknownMachine||explicitVehicles.length>1?null:live(d,'vehicles').find(v=>v.id===(context.vehicle_id||(!context.blockVehicleInference&&assigned.length===1?assigned[0].id:null)));
+   const explicitVehicles=match('vehicles',text),unknownMachine=/\d+\s*tonluk\s+makine/iu.exec(text),vehicle=explicitVehicles.length===1?explicitVehicles[0]:unknownMachine||explicitVehicles.length>1?null:live(d,'vehicles').find(v=>v.id===(context.vehicle_id||(!context.blockVehicleInference&&assigned.length===1?assigned[0].id:null)));
    const unknownVehicle=explicitVehicles.length>1||!!unknownMachine&&!explicitVehicles.length||!!context.blockVehicleInference&&!explicitVehicles.length;
    const unknownVehicleLabel=explicitVehicles.length>1?'Birden fazla araç: '+explicitVehicles.map(v=>v.name).join(', '):unknownMachine?.[0]||context.unknownVehicleLabel;
    if(explicitVehicles.length&&context.vehicle_id&&vehicle?.id!==context.vehicle_id){context.customer_id=null;context.site_id=null;context.material=null;}
    if(vehicle){context.vehicle_id=vehicle.id;context.blockVehicleInference=false;}if(unknownVehicle){context={vehicle_id:null,blockVehicleInference:true,unknownVehicleLabel};}
    const dispatch=bossDispatch(text,d,rulesText),names=dispatch?bossNames(d,rulesText):[],blocked=live(d,'customers').filter(c=>names.some(name=>norm(name)===norm(c.name))).map(c=>c.id);
-   const cs=registeredMatches(d,'customers',text).filter(c=>!blocked.includes(c.id)),siteEvidence=siteMatches(d,text),ss=siteEvidence.rows,site=ss.length===1?ss[0]:null;
+   const cs=match('customers',text).filter(c=>!blocked.includes(c.id)),siteEvidence=siteMatches(d,text,match),ss=siteEvidence.rows,site=ss.length===1?ss[0]:null;
    // Only explicit catalog matches or a quantity-led continuation may inherit a client.
    // An unknown place/name must not silently borrow the previous client's identity.
    const continuation=/^\s*\d+(?:[.,]\d+)?\s*(?:sefer|saat|yevmiye|tanesi)/iu.test(text);
@@ -115,8 +121,8 @@ export function sourceCandidates(message,d,today,rulesText=''){
    const newCustomer=null;
    const inheritedSite=site||live(d,'sites').find(s=>s.id===context.site_id&&s.customer_id===customer?.id);
    const material=materialIn(text)||context.material||null;if(material)context.material=material;
-   const quarries=registeredMatches(d,'quarries',text),dumps=registeredMatches(d,'dump_sites',text),own=live(d,'dump_sites').find(s=>s.own_yard);
-   const yardMention=value=>{const scope=rules.yardIsOwn?value:String(value).replace(/şant[ıi]ye(?:den|ye)?/giu,'');return !!own&&(registeredMatches(d,'dump_sites',scope).some(x=>x.id===own.id)||rules.yardIsOwn&&/(?:^| )santiye(?:den|ye)?(?: |$)/.test(norm(scope)));};
+   const quarries=match('quarries',text),dumps=match('dump_sites',text),own=live(d,'dump_sites').find(s=>s.own_yard);
+   const yardMention=value=>{const scope=rules.yardIsOwn?value:String(value).replace(/şant[ıi]ye(?:den|ye)?/giu,'');return !!own&&(match('dump_sites',scope).some(x=>x.id===own.id)||rules.yardIsOwn&&/(?:^| )santiye(?:den|ye)?(?: |$)/.test(norm(scope)));};
    const allowedDumps=dumps.filter(x=>!x.own_yard||yardMention(text)),dump=allowedDumps.length===1?allowedDumps[0]:yardMention(text)?own:null;
    const fuels=[...text.matchAll(FUEL_QUANTITY)];
    if(fuels.length&&/mazot|yakit|motorin/.test(n)&&/alindi|aldim|aldi|doldur/.test(n))for(const q of fuels){
@@ -132,7 +138,7 @@ export function sourceCandidates(message,d,today,rulesText=''){
    if(!distribution.length)for(const m of text.matchAll(/(?:biri|birisi)\s+([^\n]+?)(?=(?:biri|birisi)\s+|$)/giu)){const entry=[m[0],'1',m[1]];entry.index=m.index;distribution.push(entry);}
    if(quantities.length===1&&quantities[0].unit==='Sefer'&&distribution.length>1&&distribution.reduce((s,m)=>s+Number(m[1]),0)===quantities[0].quantity)quantities=distribution.map(m=>({quantity:Number(m[1]),unit:'Sefer',at:m.index,end:m.index+m[0].length,destination:m[2]}));
    for(let qi=0;qi<quantities.length;qi++){
-    const q=quantities[qi],part=q.destination||text.slice(q.at,quantities[qi+1]?.at??text.length),partMaterial=materialIn(part)||material,partDumps=registeredMatches(d,'dump_sites',part).filter(x=>!x.own_yard||yardMention(part)),partYard=yardMention(part),dest=partDumps.length===1?partDumps[0]:partYard?own:quantities.length===1?dump:null;
+    const q=quantities[qi],part=q.destination||text.slice(q.at,quantities[qi+1]?.at??text.length),partMaterial=materialIn(part)||material,partDumps=match('dump_sites',part).filter(x=>!x.own_yard||yardMention(part)),partYard=yardMention(part),dest=partDumps.length===1?partDumps[0]:partYard?own:quantities.length===1?dump:null;
     const row={date:line.date,date_source:'whatsapp',customer_id:customer?.id||null,new_customer:newCustomer,site_id:inheritedSite?.id||null,vehicle_id:vehicle?.id||null,personnel_id:line.sender.id,reporter:line.sender.name,quantity:q.quantity,unit:q.unit,work_type:workType(q.unit,vehicle,partMaterial),material:q.unit==='Saat'&&partMaterial==='hafriyat'&&/hafriyat yukleme/.test(n)?'hafriyat yükleme':partMaterial,quarry_id:(quantities.length===1||qi===0)&&quarries.length===1?quarries[0].id:null,dump_site_id:dest?.id||null,from_place:(quantities.length===1||qi===0)&&quarries.length===1?quarries[0].name:null,to_place:dest?.name||null,quote:text,description:text,note:rules.sundayPersonnelNote&&/pazar mesa[yi]*s/.test(n)?'Pazar mesaisi (personel ücreti; müşteri fiyatı değişmez)':''};
     const location=/([\p{L}'’]+\s+[\p{L}'’]+\s+evinin\s+arkası)/iu.exec(text);if(location&&customer&&!inheritedSite)row.new_site=location[1];
     const fields={date:INFERRED(line.date,'Satırdaki iş tarihi / WhatsApp başlığı'),personnel_id:CERTAIN(line.sender.id,'WhatsApp göndereni','sender_row'),work_type:INFERRED(row.work_type,'İşin birimi ve kayıtlı araç türü'),unit:CERTAIN(q.unit,'Satırdaki çalışma birimi')};
@@ -168,7 +174,7 @@ export function prepareSourcePlan(plan,{message,d,today,rules=''}){
  const scopeCache=new WeakMap();
  const scopesFor=r=>{if(!scopeCache.has(r))scopeCache.set(r,scopeCandidatesFor(r));return scopeCache.get(r);};
  for(const group of ['works','fuel']){
-  const old=plan[group]||[],used=new Set(),output=[];
+  const old=plan[group]||[],used=new Set(),output=[],refCounts=new Map();for(const r of old)if(r.source_id)refCounts.set(r.source_id,(refCounts.get(r.source_id)||0)+1);
   for(const c of candidates[group]){
    const candidatesOld=old.map((r,i)=>({r,i})).filter(x=>!used.has(x.i)&&!x.r.from_driver).filter(x=>{const ids=scopesFor(x.r);return ids.length===1&&ids[0]===sourceProof(c).scope.sourceId;});
    const sameQuote=candidatesOld.filter(x=>x.r.quote&&compact(quoteBody(x.r.quote)).length>=12&&(compact(c.quote).includes(compact(quoteBody(x.r.quote)))||compact(quoteBody(x.r.quote)).includes(compact(c.quote))));
@@ -188,7 +194,9 @@ export function prepareSourcePlan(plan,{message,d,today,rules=''}){
     for(const key of ['date','customer_id','site_id','vehicle_id','personnel_id','work_type','quantity','unit','material','quarry_id','dump_site_id','from_place','to_place','new_site','new_customer'])if(merged[key]==null||merged[key]==='')merged[key]=c[key];
     // Source metadata only describes fields actually matching phone evidence, never invented model values.
     const fields=Object.fromEntries(Object.entries(proof.fields).filter(([key,v])=>merged[key]===v.value));
-    merged[PROOF]={...proof,fields,dateMismatch};if(c.note&&!String(merged.note||'').includes(c.note))merged.note=[merged.note,c.note].filter(Boolean).join(' · ');output.push(merged);
+    const hasRef=original.source_id!=null||original.source_range!=null;
+    const invalidRef=hasRef&&(original.source_id!==proof.candidateId||refCounts.get(original.source_id)!==1||JSON.stringify(original.source_range)!==JSON.stringify([proof.scope.lineStart,proof.scope.lineEnd])||original.quote!==c.quote||original.reporter!==c.reporter);
+    merged[PROOF]={...proof,fields,dateMismatch,...(invalidRef?{ambiguousSource:true}:{})};if(c.note&&!String(merged.note||'').includes(c.note))merged.note=[merged.note,c.note].filter(Boolean).join(' · ');output.push(merged);
    }else output.push(c);
   }
   for(const [i,r]of old.entries())if(!used.has(i)){
@@ -223,5 +231,5 @@ export const OPERATIONAL_GUIDANCE=[
 // Bounded local block evidence for model input; no amounts, authority flags or arbitrary stores.
 export function sourceContextHints(message,d,today,rules=''){
  const p=sourceCandidates(message,d,today,rules);
- return ['works','fuel'].flatMap(group=>p[group].map(r=>{const proof=sourceProof(r);return {kind:group==='works'?'work':'fuel',quote:r.quote.slice(0,1600),date:r.date,block:proof.scope.block,datePart:proof.scope.datePart,source_id:proof.candidateId,source_range:[proof.scope.lineStart,proof.scope.lineEnd],sender_id:proof.sender.id,fields:proof.fields,date_needs_confirmation:!!(proof.dateIssue||proof.weekdayConflict)};})).slice(0,100);
+ return ['works','fuel'].flatMap(group=>p[group].map(r=>{const proof=sourceProof(r);return {kind:group==='works'?'work':'fuel',quote:r.quote.slice(0,1600),date:r.date,block:proof.scope.block,datePart:proof.scope.datePart,source_id:proof.candidateId,source_range:[proof.scope.lineStart,proof.scope.lineEnd],sender_id:proof.sender.id,reporter:r.reporter,fields:proof.fields,date_needs_confirmation:!!(proof.dateIssue||proof.weekdayConflict)};})).slice(0,100);
 }

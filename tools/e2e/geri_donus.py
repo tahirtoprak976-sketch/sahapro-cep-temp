@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # GERÇEK geri dönüş testi: v3.9.05 ile veri üret → AYNI adreste dosyaları v3.9.04 (canlıdaki, 1eaebf1) ile değiştir →
 # tarayıcı güncellemesi → eski kodun yeni veriyle davranışı; sonra yeniden v3.9.05'e ileri dönüş. (Test verisi, yerel sunucu.)
 import re, os, sys, shutil, subprocess, socket, time, tempfile, json, io, tarfile
@@ -32,6 +33,7 @@ def switch(pg, label):
     pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>0)"); pg.wait_for_timeout(4000)
     st = pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>{const w=r&&(r.waiting||r.installing);if(w)w.postMessage({type:'SKIP_WAITING'});return w?'güncelle':'bekleyen yok'})")
     pg.wait_for_timeout(3000)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(4000); pg.reload(); pg.wait_for_timeout(4000)
     print(f"     {label}: Güncelle → {st}")
     v = pg.evaluate("(async()=>(await import('./js/core.js')).APP_VERSION)()")

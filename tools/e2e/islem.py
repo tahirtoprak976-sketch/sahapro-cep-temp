@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 2 — asistanla ekran açma, listeleme, düzeltilecek kaydı bulma, bağlam, mevcut kayda fotoğraf. TEST VERİSİ, taklit Gemini.
 import sys, json, base64, os
 from playwright.sync_api import sync_playwright
@@ -13,6 +14,7 @@ with sync_playwright() as p:
     CALLS = []
     ctx.route("https://generativelanguage.googleapis.com/**", lambda r: (CALLS.append(1), r.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{}"}]}, "finishReason": "STOP"}]}))))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ids = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');const core=await import('./js/core.js');

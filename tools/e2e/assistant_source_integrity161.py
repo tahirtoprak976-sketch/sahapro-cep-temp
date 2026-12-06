@@ -22,7 +22,7 @@ with sync_playwright() as w:
  p.goto(url+'#/akilli-asistan');p.wait_for_function("()=>document.querySelector('[data-ask]')?.disabled===false")
  p.fill('[data-msg]','[03/11/2026 18:00] Sentetik Operatör A: TEST Manitou 0 Sentetik Yapı 2 saat çalışma\n[04/11/2026 18:00] Sentetik Operatör B: TEST Manitou 1 Sentetik Yapı 2 saat çalışma')
  start=time.monotonic();p.click('[data-ask]');p.wait_for_selector('[data-kind=work]');p.wait_for_function("()=>document.querySelector('[data-ask]')?.disabled===false")
- cards=p.locator('[data-kind=work]');assert cards.count()==2,cards.count();assert len(calls)==1
+ cards=p.locator('[data-kind=work]');assert cards.count()==2,cards.count();assert len(calls)==0
  assert [cards.nth(i).locator('[name=date]').input_value() for i in range(2)]==['2026-11-03','2026-11-04']
  assert set(cards.locator('[name=vehicle]').evaluate_all('(xs)=>xs.map(x=>x.value)'))=={'TEST_V0','TEST_V1'}
  assert p.evaluate(snap)==before;assert 'Sentetik Yapı' not in json.dumps(calls,ensure_ascii=False)

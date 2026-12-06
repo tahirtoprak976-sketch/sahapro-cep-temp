@@ -5,7 +5,8 @@ const authority=async()=>({channel,key:await crypto.subtle.generateKey({name:'AE
 test('encrypted request roundtrip; channel, request identity, direction, expiry and ciphertext authenticated',async()=>{
  const a=await authority(),now=Date.now(),value={type:'catalog',store:'sites'},box=await sealLive(value,a,id,'request',{now});
  assert.deepEqual(await openLive(box,a,id,'request',{now}),value);
- for(const changed of [{...box,direction:'response'},{...box,id:channel},{...box,expires_at:new Date(now+7200000).toISOString()},{...box,ciphertext:box.ciphertext.slice(0,-2)+'AA'}])await assert.rejects(()=>openLive(changed,a,id,'request',{now}));
+ const bytes=Buffer.from(box.ciphertext,'base64url');bytes[0]^=1;const changedCiphertext=bytes.toString('base64url');assert.notEqual(changedCiphertext,box.ciphertext);assert.notDeepEqual(Buffer.from(changedCiphertext,'base64url'),Buffer.from(box.ciphertext,'base64url'));
+ for(const changed of [{...box,direction:'response'},{...box,id:channel},{...box,expires_at:new Date(now+7200000).toISOString()},{...box,ciphertext:changedCiphertext}])await assert.rejects(()=>openLive(changed,a,id,'request',{now}));
  await assert.rejects(()=>openLive(box,a,id,'request',{now:now+3600001}));
  await assert.rejects(()=>openLive(box,awaitAuthorityPlaceholder,id,'request'));
 });

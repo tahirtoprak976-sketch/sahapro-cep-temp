@@ -1228,17 +1228,18 @@ const S = (type, extra = {}) => ({ type, ...extra });
 const NS = { type: ["string", "null"] }, NN = { type: ["number", "null"] }, NB = { type: ["boolean", "null"] };
 export function assistantSchema() {
   const row = (props) => ({ type: "array", items: { type: "object", properties: { ...props, quote: NS } } });
+  const sourceRef={source_id:NS,source_range:{type:["array","null"],items:{type:"integer"}},reporter:NS};
   return {
     type: "object",
     properties: {
-      works: row({ date: NS, customer_id: NS, new_customer: NS, new_customer_parent_id: NS, site_id: NS, new_site: NS, vehicle_id: NS, personnel_id: NS,
+      works: row({ ...sourceRef, date: NS, customer_id: NS, new_customer: NS, new_customer_parent_id: NS, site_id: NS, new_site: NS, vehicle_id: NS, personnel_id: NS,
         work_type: { type: ["string", "null"], enum: [...WORK_TYPES, null] }, quantity: NN, unit: { type: ["string", "null"], enum: [...ASSIST_UNITS, null] },
         guessed: NB, customer_guess: NB, reporter: NS, date_source: NS, from_place: NS, quarry_id: NS, to_place: NS, to_is_dump: NB, slip_no: NS, description: NS, material: NS, dump_site_id: NS, unit_price: NN, dump_cost: NN, note: NS,
         mentions: { type: "object", properties: { customer: NS, site: NS, vehicle: NS, personnel: NS } } }),
       expenses: row({ date: NS, amount: NN, category: NS, company: NS, vehicle_id: NS, supplier_id: NS, credit: NB, payment_method: NS, paid_by_personnel_id: NS, photo: { type: ["integer", "null"] }, note: NS, place: NS,
         // Fatura ayrıntısı serbest nesne (biçimi komutta yazılı); şablon Gemini'nin boyut sınırını aşmasın diye açılmadı
         invoice: { type: ["object", "null"] } }),
-      fuel: row({ date: NS, vehicle_id: NS, liters: NN, total: NN, km: NN, machine_hours: NN, photo: { type: ["integer", "null"] }, source: NS, customer_id: NS }),
+      fuel: row({ ...sourceRef, date: NS, vehicle_id: NS, liters: NN, total: NN, km: NN, machine_hours: NN, photo: { type: ["integer", "null"] }, source: NS, customer_id: NS }),
       customer_fuel: row({ date: NS, customer_id: NS, liters: NN, unit_price: NN, total: NN, machine: NS, source: NS, quote: NS, details_quote: NS, details_quotes: { type: "array", items: { type: "string" } } }),
       tank_in: row({ date: NS, liters: NN, unit_price: NN, total: NN, supplier_id: NS, credit: NB, customer_id: NS, note: NS, photo: { type: ["integer", "null"] }, company: NS, irsaliye_no: NS,
         invoice_no: NS, ettn: NS, seller_tax_no: NS, net: NN, kdv: NN }),

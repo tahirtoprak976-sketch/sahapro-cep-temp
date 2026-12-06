@@ -18,7 +18,8 @@ export function assistantQuestions(rows){
    const scope=sourceProof(r)?.scope,info=r.fieldConfidence?.[raw[field]||field];
    const commonDate=field==='date'&&scope&&info?.suggestedValue&&!info.photoConflict;
    const manual=String(info?.source||'').startsWith('user');
-   const subject=manual?null:hint?field+':'+hint:commonDate?'date:'+scope.datePart+':'+info.suggestedValue:null;
+   const materialScope=field==='material'&&scope?.customer&&scope?.site&&scope.lineStart!=null&&!r.vehicleGuess?[scope.customer,scope.site,r.vehicle_id,r.date,scope.lineStart,scope.lineEnd].join(':'):null;
+   const subject=manual?null:materialScope?'material:'+materialScope:hint?field+':'+hint:commonDate?'date:'+scope.datePart+':'+info.suggestedValue:null;
    const groupKey=subject?(scope?'block:'+(scope.sourceId||scope.block)+':'+scope.sender+':':'')+subject:row.kind+':'+row.index+':'+field;
    // Keep the established single-card question identity; only the internal grouping key uses provenance.
    const key=commonDate&&!hint?row.kind+':'+row.index+':'+field:groupKey;

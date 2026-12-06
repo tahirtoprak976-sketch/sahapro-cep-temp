@@ -4,6 +4,7 @@ name: SOLO data preservation validation
 on:
   push:
     branches:
+      - feat/whatsapp-batch-intelligence161
       - fix/manual-work-units160
       - feat/assistant-economy159
       - fix/bulk-vehicle156
@@ -137,6 +138,15 @@ jobs:
           git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
           sha256sum tests/*.test.mjs tools/e2e/*.py > /tmp/solo-tests.sha256
           sha256sum js/*.js sw.js index.html manifest.webmanifest > /tmp/solo-source.sha256
+
+      - name: Local-first hybrid TEST pilot and installed upgrade (no live API)
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8895 --bind 127.0.0.1 >/tmp/hybrid162-server.log 2>&1 &
+          hybrid_pid=$!
+          trap 'kill "$hybrid_pid" || true' EXIT
+          /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_hybrid162.py http://127.0.0.1:8895/
+          /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_hybrid162.py --source-root . --artifacts /tmp/hybrid162-upgrade
 
       - name: Fetch the pinned read-only QA source for exact byte comparisons
         run: git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags origin e1c5f2b6bd6328cda4ea21b3b0c20ee52d784386

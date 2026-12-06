@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 """Adversarial driver-photo import. Isolated data, signed packets, no external AI/messages."""
 import io,base64
 from PIL import Image
@@ -11,6 +12,7 @@ def photos(n):
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);c=b.new_context(viewport={'width':360,'height':800});c.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
  pg=c.new_page();errors=[];calls=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.route('https://generativelanguage.googleapis.com/**',lambda r:(calls.append(r.request.url),r.abort()))
+ install_catalog(pg, U)
  pg.goto(U);pg.evaluate('async()=>await navigator.serviceWorker.ready');pg.wait_for_timeout(800)
  packets=pg.evaluate(r'''async()=>{const db=await import('./js/db.js'),D=await import('./js/driver-core.js'),C=await import('./js/core.js'),S=await import('./js/security.js');const d=await db.dumpAll(),v=d.vehicles[0].id,p=d.personnel[0].id;const customer=await db.saveNew('customers',{name:'Critic TEST'},'TEST'),l=await S.newDriverLink({pid:p,name:d.personnel[0].name}),cfg={...D.driverConfig(await db.dumpAll(),{personnel_id:p,vehicle_id:v}),...l.forDriver},date=C.todayStr();const w=(id,ph)=>({id,date,vid:v,cid:customer.id,wt:'Hafriyat Nakliye',q:1,u:'Sefer',ph});const badLink=await S.newDriverLink({pid:p,name:d.personnel[0].name});await S.revokeLink(badLink.link.lid);return {extra:await D.driverMessage([w('extra',1)],cfg),zero:await D.driverMessage([w('zero',0)],cfg),missing:await D.driverMessage([w('missing',2)],cfg),twenty:await D.driverMessage([w('ten-a',10),w('ten-b',10)],cfg),mixed:await D.driverMessage([w('mixed',1)],cfg)+'\n'+await D.driverMessage([w('rejected',1)],{...cfg,...badLink.forDriver})}}''')
  def open_packet(text,n):

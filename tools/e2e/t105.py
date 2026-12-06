@@ -1,8 +1,10 @@
+from support.synthetic_catalog import install_catalog
 from playwright.sync_api import sync_playwright
 U = "http://localhost:8841/index.html"
 with sync_playwright() as p:
     b = p.chromium.launch(); c = b.new_context(viewport={'width':412,'height':900}); c.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
     pg = c.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U); pg.wait_for_timeout(4500)
     pg.evaluate("""async()=>{const db=await import('./js/db.js');
       const v=(await db.listActive('vehicles'))[0];
