@@ -24,11 +24,22 @@ q+='select solo_central.seed_mirror('+sql(shadow.manifest.id)+'::uuid,'+sql(p0.t
 for(let i=1;i<=2;i++){const p=plans[i],b=begin(p,i-1);q+='select '+call('begin',b)+';\nselect '+call('records',{id:b.id,rows:[...p.content.values()]})+';\nselect '+call('finish',{id:b.id})+';\n';}
 const p=plans[3],b=begin(p,2),gid=randomUUID(),diff=sha('TEST reviewed diff');
 const request={grant_id:gid,reviewed_diff_hash:diff,begin:b};
+const reviewData={manifest:p.text,sha256:p.hash,cursor_revision:1,cursor_hash:plans[1].hash};
+const reviewCall=(v,h=hash)=>'public.solo_mirror_recovery_review('+c+','+h+",'recovery_review',"+j(v)+')';
+const ownerIssue=(id,digest)=>'solo_central.issue_recovery_grant('+c+','+j(reviewData)+','+digest+','+sql(id)+'::uuid)';
 const insertGrant=(id,over={})=>{const v={cursor:1,cursorHash:plans[1].hash,head:2,headHash:plans[2].hash,phoneHash:p.hash,device,...over};return 'insert into solo_central.mirror_recovery_grants(id,channel,device_id,cursor_revision,cursor_hash,head_revision,head_hash,phone_hash,reviewed_diff_hash,expires_at) values('+sql(id)+'::uuid,'+c+','+sql(v.device)+','+v.cursor+','+sql(v.cursorHash)+','+v.head+','+sql(v.headHash)+','+sql(v.phoneHash)+','+sql(diff)+",now()+interval '10 minutes');\n";};
 q+=insertGrant(gid);
+const ownerGrant=randomUUID(),reviewDigest="("+reviewCall(reviewData)+"->>'diff_hash')";
+q+="do $t$ declare v jsonb;begin v:="+reviewCall(reviewData)+";if v->>'status'<>'OWNER_REVIEW_REQUIRED' or jsonb_array_length(v->'records'->'added')<>1 or jsonb_array_length(v->'records'->'missing')<>0 then raise exception 'TEST review failed';end if;end;$t$;\n";
+q+=reject('perform '+ownerIssue(randomUUID(),sql(sha('TEST wrong diff'))),'RECOVERY_CONFLICT');
+q+='select '+ownerIssue(ownerGrant,reviewDigest)+';\n';
+
 const bad=randomUUID();q+=insertGrant(bad,{cursorHash:sha('TEST wrong receipt')});
 const wrong=randomUUID();q+=insertGrant(wrong,{device:'TEST wrong device'});
 q+='set local role service_role;\n';
+q+=reject('perform '+ownerIssue(randomUUID(),reviewDigest),'permission denied');
+q+=reject('perform '+reviewCall(reviewData,sql(sha('TEST wrong token'))),'Access denied');
+q+=reject('perform '+reviewCall({...reviewData,cursor_hash:sha('TEST wrong lineage')}),'RECOVERY_LINEAGE');
 q+=reject('perform '+rec(request,sql(sha('TEST invalid token'))),'Access denied');
 q+=reject('perform '+rec({...request,grant_id:bad}),'RECOVERY_LINEAGE');
 q+=reject('perform '+rec({...request,grant_id:wrong}),'RECOVERY_CONFLICT');

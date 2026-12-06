@@ -85,7 +85,7 @@ import {rpcName} from '../infrastructure/solo-mcp/recovery-route.mjs';
 test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown errors',async()=>{
  const seen=[], token='A'.repeat(43), request=(action,data,extra={},origin='https://tahirtoprak976-sketch.github.io',bearer=token)=>new Request('https://example.invalid',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},body:JSON.stringify({channel,action,data,...extra})});
  const handler=makeRecoveryHandler({rpc:async a=>{seen.push(a);return {ok:true,value:{route:rpcName(a.p_action)}};}});
- for(const [action,name] of [['status','solo_live_mirror'],['confirm','solo_mirror_confirm'],['recovery_begin','solo_mirror_recovery_begin'],['receipt','solo_mirror_receipt']]){
+ for(const [action,name] of [['status','solo_live_mirror'],['confirm','solo_mirror_confirm'],['recovery_begin','solo_mirror_recovery_begin'],['receipt','solo_mirror_receipt'],['recovery_review','solo_mirror_recovery_review']]){
   const response=await handler(request(action,{}));assert.equal(response.status,200);assert.equal((await response.json()).result.route,name);
  }
  assert(seen.every(a=>a.p_token_hash!==token&&/^[a-f0-9]{64}$/.test(a.p_token_hash)));
@@ -93,7 +93,7 @@ test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown
  assert.equal((await handler(request('receipt',{}, {rpc:'other'}))).status,400);
  assert.equal((await handler(request('receipt',{}, {},'https://evil.invalid'))).status,403);
  assert.equal((await handler(request('receipt',{}, {},undefined,'bad'))).status,401);
- assert.equal(seen.length,4);
+ assert.equal(seen.length,5);
  const denied=makeRecoveryHandler({rpc:async()=>({ok:false,code:'28000',message:'TEST secret'})});
  const response=await denied(request('receipt',{}));assert.equal(response.status,401);assert.deepEqual(await response.json(),{error:'Access denied'});
  const conflict=makeRecoveryHandler({rpc:async()=>({ok:false,message:'RECOVERY_CONFLICT'})});
