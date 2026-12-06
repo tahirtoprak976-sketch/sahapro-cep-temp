@@ -34,11 +34,3 @@ export async function publishMirror(plan,head,call,{id=crypto.randomUUID(),check
  for(const fileId of begin.files){const blob=plan.blobs.get(fileId);if(!blob)throw Error('Kaynakta olmayan dosya istendi');for(let part=0;part<Math.max(1,Math.ceil(blob.size/196608));part++){const bytes=new Uint8Array(await blob.slice(part*196608,(part+1)*196608).arrayBuffer());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));await send('file',{id,file_id:fileId,part,base64:btoa(s),sha256:await digest(bytes)});}onProgress();}
  const result=await send('finish',{id});if(result.source_sha256!==plan.hash||result.revision!==head.revision+1||result.record_count!==plan.manifest.records.length||result.file_count!==plan.manifest.files.length)throw Error('Merkezi kayıt makbuzu uyuşmadı');return result;
 }
-
- // Fixed diagnostic fields only; no token, device ID, record content or raw exceptions.
- export function mirrorDiagnostic(phase,error,at=new Date().toISOString()){
-  const phases=['status','snapshot','prepare','revision','begin','records','file','finish','confirm','receipt','local_cursor','disabled'];
-  const p=phases.includes(phase)?phase:'unknown';
-  const labels={status:'Sunucu durumu',snapshot:'Telefon görüntüsü',prepare:'Kayıt/dosya doğrulama',revision:'Revizyon kontrolü',begin:'Aktarım başlangıcı',records:'Kayıt aktarımı',file:'Dosya aktarımı',finish:'Atomik yayın',confirm:'Güncellik doğrulaması',receipt:'Makbuz kontrolü',local_cursor:'Yerel makbuz',disabled:'Merkez kapalı',unknown:'Bilinmeyen aşama'};
-  return {state:'waiting',at,phase:p,message:'Merkezi kopya bekliyor: '+labels[p]+'. Telefon kayıtları korunuyor.'};
- }

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createReadTools,toolDefinitions} from '../infrastructure/solo-mcp/read-tools.mjs';
-import {mirrorDiagnostic} from '../js/central-mirror-core.js';
+import {mirrorDiagnostic} from '../infrastructure/solo-mcp/mirror-diagnostic.mjs';
 const channel='00000000-0000-4000-8000-000000000001';
 const head={revision:'19',captured_at:'2026-01-01T00:00:00Z',verified_at:'2026-01-01T00:00:01Z',checked_at:'2026-01-01T00:06:00Z',record_count:2,file_count:1};
 test('read-only status with explicit stale marker',async()=>{
