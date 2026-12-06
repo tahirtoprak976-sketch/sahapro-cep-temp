@@ -30,7 +30,7 @@ export function periodRange(key, today = todayStr()) {
   return { from, to, label: PERIODS[key]?.[0] || "Tümü" };
 }
 
-export function customerReportData(d, id, { from = "", to = todayStr(), subs = false, today = todayStr() } = {}) {
+export function customerReportData(d, id, { today = todayStr(), from = "", to = today, subs = false } = {}) {
   validateReportPeriod({from,to});
   const me = live(d, "customers").find((c) => c.id === id);
   if (!me) throw Error("Müşteri bulunamadı");

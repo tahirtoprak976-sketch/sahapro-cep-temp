@@ -17,6 +17,7 @@ if(time){
   const {customerReportData,customerReportSpec,panelModel,periodRange}=await import('../js/customer-report.js');
   const data={customers:[customer],personnel:[{id:'TEST-P163',name:'TEST Person163'}],work_records:[{id:'TEST-W163',date:today,customer_id:customer.id,quantity:1,unit:'Sefer',customer_fuel_allowance_l:75.125},{id:'TEST-FUTURE163',date:'2026-12-07',customer_id:customer.id,quantity:1,unit:'Sefer',customer_fuel_allowance_l:900}],fuel_records:[],fuel_tank_movements:[]};
   const snapshot=JSON.stringify(data),s=customerFuelStatement(data,customer.id),ledger=customerFuelLedger(data,customer.id),report=customerReportData(data,customer.id),spec=JSON.stringify(customerReportSpec(report)),text=fuelStatementText(data,customer.id),panel=JSON.stringify(panelModel(report));
+  assert.equal(customerReportData(data,customer.id,{today:'2026-12-05'}).fuelStatement.to,'2026-12-05');
   assert.equal(s.as_of_date,today);assert.equal(s.to,today);assert.equal(report.fuelStatement.as_of_date,today);
   assert.equal(ledger.balance,75.125);assert.equal(ledger.balance,s.current_balance_l);assert.equal(fuelLedgers(data)[0].balance,75.125);
   assert.equal(fuelDeliveryPlan(packet,data).balance_before_l,75.125);
