@@ -88,6 +88,11 @@ jobs:
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-intake-proof.sql
           node tools/central-mirror-proof.mjs /tmp/TEST-mirror-proof.sql
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-mirror-proof.sql
+      - name: Test draft recovery grant on disposable PostgreSQL only
+        run: |
+          psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f infrastructure/solo-mcp/recovery-grant.draft.sql
+          node tools/central-mirror-recovery-proof.mjs /tmp/TEST-recovery-proof.sql
+          psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-recovery-proof.sql
       - name: Verify mobile upload and existing cached worker compatibility
         run: |
           python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/TEST-intake-http.log 2>&1 &
