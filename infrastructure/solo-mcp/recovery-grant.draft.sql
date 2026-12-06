@@ -74,7 +74,7 @@ grant execute on function public.solo_mirror_receipt(uuid,text,text,jsonb) to se
 -- verified indices. No plaintext business rows or file bytes returned by this RPC.
 create function solo_central.recovery_review(p_channel uuid,p_data jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $$
-declare h solo_central.mirror_heads%rowtype; m jsonb; cr bigint; ch text; ph text; dif jsonb; rec jsonb; fil jsonb; blocked boolean;
+declare h solo_central.mirror_heads%rowtype; m jsonb; cr bigint; ch text; ph text; dif jsonb; rec jsonb; fil jsonb; blocked boolean; names text[]:=array['customers','sites','vehicles','personnel','work_records','fuel_records','pending_fuel_records','fuel_tank_movements','expense_records','maintenance_records','cash_records','personnel_events','izin_kayitlari','puantaj_kayitlari','documents','slips','quotes','price_book','hakedis','cari_movements','contractors','aliases','audit_log','contracts','dump_sites','quarries','suppliers','payables','supplier_payments','bank_accounts','bank_movements','receivable_plans','settlement_allocations','purchase_orders','payroll_entries','service_plans','activities','expense_categories','daily_closings','instruments','inbox_messages','meter_readings','shift_assignments','custody_records','downtime_records','maintenance_parts','cost_allocations','bank_import_rows','stock_counts','dump_entries']||array['business_settings']; settings text[]:=array['company_profile','crane_first_hour','crane_next_hour','fuel_ref_price','kdv_default','seq_hakedis','seq_slip','vehicle_types_v1','yard_settings'];
 begin
  if jsonb_typeof(p_data) is distinct from 'object' or (select count(*) from jsonb_object_keys(p_data))<>4 or jsonb_typeof(p_data->'manifest') is distinct from 'string' or octet_length(p_data->>'manifest')>800000 or jsonb_typeof(p_data->'cursor_revision') is distinct from 'number' or (p_data->>'cursor_hash') !~ '^[a-f0-9]{64}$' or (p_data->>'sha256') !~ '^[a-f0-9]{64}$' then raise exception 'RECOVERY_INVALID'; end if;
  cr:=(p_data->>'cursor_revision')::bigint;ch:=p_data->>'cursor_hash';ph:=p_data->>'sha256';m:=(p_data->>'manifest')::jsonb;
@@ -82,9 +82,10 @@ begin
  select * into h from solo_central.mirror_heads where channel=p_channel and enabled;
  if not found or not exists(select 1 from solo_access.devices where channel=p_channel and enabled and expires_at>statement_timestamp()) then raise exception 'Mirror unavailable';end if;
  if cr is null or cr<1 or cr>=h.revision or not exists(select 1 from solo_central.mirror_events e where e.channel=p_channel and e.revision=cr and e.receipt->>'source_sha256'=ch) then raise exception 'RECOVERY_LINEAGE';end if;
- if m->>'format' is distinct from 'SAHAPRO_LIVE_MIRROR_V1' or m->>'device_id' is distinct from h.device_id or jsonb_typeof(m->'stores') is distinct from 'array' or jsonb_array_length(m->'stores')<>51 or jsonb_typeof(m->'records') is distinct from 'array' or jsonb_array_length(m->'records')>10000 or jsonb_typeof(m->'files') is distinct from 'array' or jsonb_array_length(m->'files')>500 then raise exception 'RECOVERY_INVALID';end if;
- if exists(select 1 from jsonb_array_elements(m->'records') x where jsonb_typeof(x) is distinct from 'object' or (select count(*) from jsonb_object_keys(x))<>3 or length(x->>'store') is null or length(x->>'id') not between 1 and 200 or x->>'id' is null or (x->>'sha256'~'^[a-f0-9]{64}$') is not true)
- or exists(select 1 from jsonb_array_elements(m->'files') x where jsonb_typeof(x) is distinct from 'object' or (select count(*) from jsonb_object_keys(x))<>4 or x->>'id' is null or length(x->>'id') not between 1 and 200 or (x->>'sha256'~'^[a-f0-9]{64}$') is not true or jsonb_typeof(x->'metadata') is distinct from 'string' or jsonb_typeof(x->'bytes') is distinct from 'number' or (x->>'bytes')::bigint not between 0 and 67108864) then raise exception 'RECOVERY_INVALID';end if;
+ if jsonb_typeof(m) is distinct from 'object' or (select count(*) from jsonb_object_keys(m))<>5 or m->>'format' is distinct from 'SAHAPRO_LIVE_MIRROR_V1' or m->>'device_id' is distinct from h.device_id or jsonb_typeof(m->'stores') is distinct from 'array' or jsonb_array_length(m->'stores')<>51 or (select array_agg(value order by value) from jsonb_array_elements_text(m->'stores')) is distinct from (select array_agg(v order by v) from unnest(names)v) or jsonb_typeof(m->'records') is distinct from 'array' or jsonb_array_length(m->'records')>10000 or jsonb_typeof(m->'files') is distinct from 'array' or jsonb_array_length(m->'files')>500 then raise exception 'RECOVERY_INVALID';end if;
+ if exists(select 1 from jsonb_array_elements(m->'records') x where jsonb_typeof(x) is distinct from 'object' or (select count(*) from jsonb_object_keys(x))<>3 or (x->>'store'=any(names)) is not true or (x->>'store'='business_settings' and (x->>'id'=any(settings)) is not true) or length(x->>'id') not between 1 and 200 or x->>'id' is null or (x->>'sha256'~'^[a-f0-9]{64}$') is not true)
+ or exists(select 1 from jsonb_array_elements(m->'files') x where jsonb_typeof(x) is distinct from 'object' or (select count(*) from jsonb_object_keys(x))<>4 or x->>'id' is null or length(x->>'id') not between 1 and 200 or (x->>'sha256'~'^[a-f0-9]{64}$') is not true or jsonb_typeof(x->'metadata') is distinct from 'string' or jsonb_typeof(x->'bytes') is distinct from 'number' or (x->>'bytes')::bigint not between 0 and 67108864 or (x->>'metadata')::jsonb->>'id' is distinct from x->>'id' or ((x->>'metadata')::jsonb->>'size')::bigint is distinct from (x->>'bytes')::bigint) then raise exception 'RECOVERY_INVALID';end if;
+ if (select coalesce(sum((x->>'bytes')::bigint),0) from jsonb_array_elements(m->'files') x)>134217728 then raise exception 'Capacity unavailable';end if;
  if (select count(distinct (x->>'store',x->>'id')) from jsonb_array_elements(m->'records') x)<>jsonb_array_length(m->'records') or (select count(distinct x->>'id') from jsonb_array_elements(m->'files') x)<>jsonb_array_length(m->'files') then raise exception 'RECOVERY_INVALID';end if;
  with p as(select x->>'store' s,x->>'id' id,x->>'sha256' sha from jsonb_array_elements(m->'records') x),
  c as(select store_name s,entity_id id,sha256 sha from solo_central.mirror_rows where channel=p_channel),
@@ -125,3 +126,20 @@ begin
  return to_jsonb(g)-'used_at'-'run_id';
 end;$$;
 revoke all on function solo_central.issue_recovery_grant(uuid,jsonb,text,uuid) from public,anon,authenticated,service_role;
+
+-- The paired phone can retrieve a grant issued for exactly its current reviewed
+-- source, but cannot create or broaden it. Do not disclose another channel.
+create function public.solo_mirror_recovery_grant(p_channel uuid,p_token_hash text,p_action text,p_data jsonb)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare h solo_central.mirror_heads%rowtype;g solo_central.mirror_recovery_grants%rowtype;
+begin
+ if p_action is distinct from 'recovery_grant' or jsonb_typeof(p_data) is distinct from 'object' or (select count(*) from jsonb_object_keys(p_data))<>5 or jsonb_typeof(p_data->'cursor_revision') is distinct from 'number' or jsonb_typeof(p_data->'head_revision') is distinct from 'number' or (p_data->>'cursor_hash'~'^[a-f0-9]{64}$') is not true or (p_data->>'phone_hash'~'^[a-f0-9]{64}$') is not true or (p_data->>'reviewed_diff_hash'~'^[a-f0-9]{64}$') is not true then raise exception 'RECOVERY_INVALID';end if;
+ if not exists(select 1 from solo_access.devices where channel=p_channel and token_hash=p_token_hash and enabled and expires_at>statement_timestamp()) then raise exception using errcode='28000',message='Access denied';end if;
+ select * into h from solo_central.mirror_heads where channel=p_channel and enabled;
+ if not found then raise exception 'Mirror unavailable';end if;
+ select * into g from solo_central.mirror_recovery_grants a where a.channel=p_channel and a.device_id=h.device_id and a.head_revision=h.revision and a.head_hash=h.source_sha256 and a.head_revision=(p_data->>'head_revision')::bigint and a.cursor_revision=(p_data->>'cursor_revision')::bigint and a.cursor_hash=p_data->>'cursor_hash' and a.phone_hash=p_data->>'phone_hash' and a.reviewed_diff_hash=p_data->>'reviewed_diff_hash' and a.run_id is null and a.approved_at<=statement_timestamp() and a.expires_at>statement_timestamp() order by a.approved_at desc,a.id limit 1;
+ if not found then return jsonb_build_object('state','waiting_owner_grant');end if;
+ return jsonb_build_object('state','approved','grant',to_jsonb(g)-'used_at'-'run_id');
+end;$$;
+revoke all on function public.solo_mirror_recovery_grant(uuid,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.solo_mirror_recovery_grant(uuid,text,text,jsonb) to service_role;

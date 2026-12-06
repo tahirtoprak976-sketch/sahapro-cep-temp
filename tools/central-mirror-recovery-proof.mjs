@@ -26,6 +26,7 @@ const p=plans[3],b=begin(p,2),gid=randomUUID(),diff=sha('TEST reviewed diff');
 const request={grant_id:gid,reviewed_diff_hash:diff,begin:b};
 const reviewData={manifest:p.text,sha256:p.hash,cursor_revision:1,cursor_hash:plans[1].hash};
 const reviewCall=(v,h=hash)=>'public.solo_mirror_recovery_review('+c+','+h+",'recovery_review',"+j(v)+')';
+const lookup=(v,h=hash)=>'public.solo_mirror_recovery_grant('+c+','+h+",'recovery_grant',"+j(v)+')';
 const ownerIssue=(id,digest)=>'solo_central.issue_recovery_grant('+c+','+j(reviewData)+','+digest+','+sql(id)+'::uuid)';
 const insertGrant=(id,over={})=>{const v={cursor:1,cursorHash:plans[1].hash,head:2,headHash:plans[2].hash,phoneHash:p.hash,device,...over};return 'insert into solo_central.mirror_recovery_grants(id,channel,device_id,cursor_revision,cursor_hash,head_revision,head_hash,phone_hash,reviewed_diff_hash,expires_at) values('+sql(id)+'::uuid,'+c+','+sql(v.device)+','+v.cursor+','+sql(v.cursorHash)+','+v.head+','+sql(v.headHash)+','+sql(v.phoneHash)+','+sql(diff)+",now()+interval '10 minutes');\n";};
 q+=insertGrant(gid);
@@ -33,6 +34,11 @@ const ownerGrant=randomUUID(),reviewDigest="("+reviewCall(reviewData)+"->>'diff_
 q+="do $t$ declare v jsonb;begin v:="+reviewCall(reviewData)+";if v->>'status'<>'OWNER_REVIEW_REQUIRED' or jsonb_array_length(v->'records'->'added')<>1 or jsonb_array_length(v->'records'->'missing')<>0 then raise exception 'TEST review failed';end if;end;$t$;\n";
 q+=reject('perform '+ownerIssue(randomUUID(),sql(sha('TEST wrong diff'))),'RECOVERY_CONFLICT');
 q+='select '+ownerIssue(ownerGrant,reviewDigest)+';\n';
+const lookupData={cursor_revision:1,cursor_hash:plans[1].hash,head_revision:2,phone_hash:p.hash,reviewed_diff_hash:diff};
+const lookupApproved="public.solo_mirror_recovery_grant("+c+","+hash+",'recovery_grant',jsonb_build_object('cursor_revision',1,'cursor_hash',"+sql(plans[1].hash)+",'head_revision',2,'phone_hash',"+sql(p.hash)+",'reviewed_diff_hash',"+reviewDigest+"))";
+q+="do $t$ declare v jsonb;begin v:="+lookupApproved+";if v->>'state'<>'approved' or v->'grant'->>'id'<>"+sql(ownerGrant)+" then raise exception 'TEST grant lookup failed';end if;end;$t$;\n";
+q+="do $t$ begin if "+lookup({...lookupData,phone_hash:sha('TEST wrong phone')})+"->>'state'<>'waiting_owner_grant' then raise exception 'TEST unrelated grant exposed';end if;end;$t$;\n";
+
 
 const bad=randomUUID();q+=insertGrant(bad,{cursorHash:sha('TEST wrong receipt')});
 const wrong=randomUUID();q+=insertGrant(wrong,{device:'TEST wrong device'});
