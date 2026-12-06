@@ -20,6 +20,9 @@ on:
       - 'tools/central-mirror*.mjs'
       - 'tools/e2e/*mirror153.py'
       - 'tests/central-mirror153.test.mjs'
+      - 'infrastructure/solo-mcp/**'
+      - 'tests/central-mirror-mcp.test.mjs'
+      - 'js/live-access-ui.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,7 +54,7 @@ jobs:
       - name: Trust only this checked-out repository inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Native backup and private operator tests
-        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/fuel-barter154.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
+        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/central-mirror-mcp.test.mjs tests/fuel-barter154.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
       - name: Install SQL client for the disposable test database
         run: |
           apt-get update

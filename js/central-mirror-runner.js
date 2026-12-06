@@ -1,4 +1,4 @@
-import{MIRROR_URL,prepareMirror,revisionVerdict,publishMirror}from'./central-mirror-core.js';
+import{MIRROR_URL,prepareMirror,revisionVerdict,publishMirror,mirrorDiagnostic}from'./central-mirror-core.js';
 import{getLiveAccess}from'./secure-transfer-db.js';
 import{remoteAuthority}from'./remote-approved-db.js';
 import{isSessionUnlocked}from'./security.js';
@@ -16,19 +16,20 @@ export async function checkCentralMirror(){
  try{return await navigator.locks.request('sahapro-central-mirror',{ifAvailable:true},async lock=>{
   if(!lock)return;const config=await getLiveAccess(),authority=await remoteAuthority();if(!config?.enabled||authority?.channel!==config.channel||!ready())return;
   const still=async()=>{const c=await getLiveAccess();return ready()&&c?.enabled&&c.channel===config.channel&&c.token===config.token&&(await remoteAuthority())?.channel===config.channel;};
-  const call=async(action,data)=>{if(!await still())throw Error('Eşitleme duraklatıldı');return mirrorTransport(config,action,data);};
+  let phase='status';
+  const call=async(action,data)=>{phase=action;if(!await still())throw Error('Eşitleme duraklatıldı');return mirrorTransport(config,action,data);};
   const release=startActivity('central-mirror');
   try{
-   const head=await call('status',{});if(!head.enabled)return;
-   const plan=await prepareMirror(await db.readSnapshot({attachments:true,meta:true,drafts:false}));if(!await still())return;
-   const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);
+   const head=await call('status',{});if(!head.enabled){await db.metaSet('central_mirror_status_v1',mirrorDiagnostic('disabled'));window.dispatchEvent(new Event('sp-central-mirror'));return;}
+   phase='snapshot';const snapshot=await db.readSnapshot({attachments:true,meta:true,drafts:false});phase='prepare';const plan=await prepareMirror(snapshot);if(!await still())return;
+   phase='revision';const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);
    const receipt=verdict==='same'?await call('confirm',{revision:head.revision,sha256:plan.hash,captured_at:plan.captured_at}):await publishMirror(plan,head,call,{check:ready});
-   if(verdict==='same'&&receipt.revision!==head.revision||receipt.source_sha256!==plan.hash||receipt.record_count!==plan.manifest.records.length||receipt.file_count!==plan.manifest.files.length)throw Error('Merkezi doğrulama makbuzu uyuşmuyor');
+   phase='receipt';if(verdict==='same'&&receipt.revision!==head.revision||receipt.source_sha256!==plan.hash||receipt.record_count!==plan.manifest.records.length||receipt.file_count!==plan.manifest.files.length)throw Error('Merkezi doğrulama makbuzu uyuşmuyor');
    if(!await still())return;
-   await db.metaSet('central_mirror_cursor_v1',{channel:config.channel,revision:receipt.revision,source_sha256:receipt.source_sha256});
+   phase='local_cursor';await db.metaSet('central_mirror_cursor_v1',{channel:config.channel,revision:receipt.revision,source_sha256:receipt.source_sha256});
    await db.metaSet('central_mirror_status_v1',{state:'verified',at:new Date().toISOString(),captured_at:receipt.captured_at,revision:receipt.revision,records:receipt.record_count,files:receipt.file_count});
    window.dispatchEvent(new Event('sp-central-mirror'));return receipt;
-  }catch(e){await db.metaSet('central_mirror_status_v1',{state:'waiting',at:new Date().toISOString(),message:String(e.message).slice(0,250)});window.dispatchEvent(new Event('sp-central-mirror'));throw e;}finally{release();}
+  }catch(e){await db.metaSet('central_mirror_status_v1',mirrorDiagnostic(phase,e));window.dispatchEvent(new Event('sp-central-mirror'));throw e;}finally{release();}
  });}finally{running=false;}
 }
 export function startCentralMirror(){if(started)return;started=true;let timer;const tick=()=>checkCentralMirror().catch(()=>{});const changed=()=>{clearTimeout(timer);timer=setTimeout(tick,4000);};setInterval(tick,60000);window.addEventListener('online',changed);window.addEventListener('sp-records-committed',changed);document.addEventListener('visibilitychange',changed);setTimeout(tick,8000);}

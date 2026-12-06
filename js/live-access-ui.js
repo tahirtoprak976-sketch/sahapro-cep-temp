@@ -26,7 +26,7 @@ export async function mountLiveAccess(host){
    }catch(e){qs('[data-live-status]',panel).textContent=e.message;}finally{busy=false;if(button.isConnected)button.disabled=false;}
   });
   qs('[data-live-stop]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{if(!await reauth('Canlı paylaşımı kapat'))return;await stopLiveAccess();await render();}finally{busy=false;}});
-  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();await checkCentralMirror();qs('[data-live-status]',panel).textContent='Kontrol tamamlandı; açık form veya kilit varsa talepler bekler.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
+  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();const receipt=await checkCentralMirror();qs('[data-live-status]',panel).textContent=receipt?'Merkezi kopya bu kontrolde doğrulandı.':'Bu kontrolde yeni merkezi doğrulama makbuzu alınmadı; bağlantı, açık form veya oturum durumu incelenmeli.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
  }
  const onMirror=async()=>{if(!panel.isConnected)return;const s=await db.metaGet('central_mirror_status_v1'),el=qs('[data-central-copy]',panel);if(el)el.textContent=s?.state==='verified'?'Merkezi kopya doğrulandı · '+new Date(s.at).toLocaleString('tr-TR'):s?.message||'Merkezi kopya kontrolü bekleniyor.';};
  window.addEventListener('sp-central-mirror',onMirror);const observer=new MutationObserver(()=>{if(!panel.isConnected){window.removeEventListener('sp-central-mirror',onMirror);observer.disconnect();}});observer.observe(document.body,{childList:true,subtree:true});
