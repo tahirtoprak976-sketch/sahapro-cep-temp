@@ -31,11 +31,11 @@ export async function mountPhoneRecovery(host){
  const controller=Object.fromEntries(['start','checkPending','cancelPending'].map(k=>[k,async(...args)=>{const result=await baseController[k](...args);window.dispatchEvent(new Event('sp-central-mirror'));return result;}]));
  const view=await withLock(async()=>{
   const local=await journal.read();
-  if(local.pending)return {pending:true,review:null};
+  if(local.pending)return {pending:local.pending,review:null};
   const plan=await capturePlan(),review=await requestServerReview({call,plan,cursor:local.cursor});return {pending:false,review};
  });
  if(!host.isConnected||!await current())throw Error('RECOVERY_HELD');
- const ui=mountRecoveryReview(host,{binding,review:view.review,controller,pending:view.pending});
+ const ui=mountRecoveryReview(host,{binding,review:view.review,controller,pending:!!view.pending?.recovery});
  if(view.pending){const message=host.ownerDocument.createElement('p');message.textContent='Önceki aktarımın makbuzunu kontrol edin. Yeni aktarım başlatılmadı.';ui.prepend(message);}
  return ui;
 }

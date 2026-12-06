@@ -9,15 +9,16 @@ const str=s=>typeof s==='string'&&s.length>0&&s.length<=200;
 const eq=(a,b)=>a?.channel===b?.channel&&a?.revision===b?.revision&&a?.source_sha256===b?.source_sha256;
 const stable=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
 function guardPending(p){
- const allowed=['channel','device_id','base_revision','base_hash','source_hash','record_count','file_count','run_id','captured_at','recovery'];
+ const allowed=['channel','device_id','base_revision','base_hash','source_hash','record_count','file_count','run_id','captured_at','recovery','base_cursor_missing'];
  if(!p||Object.keys(p).some(k=>!allowed.includes(k))||![p.channel,p.device_id,p.run_id].every(str)||!rev(p.base_revision)||!hex(p.base_hash)||!hex(p.source_hash)||!rev(p.record_count)||p.record_count>10000||!rev(p.file_count)||p.file_count>500||typeof p.captured_at!=='string'||!Number.isFinite(Date.parse(p.captured_at)))throw Error('JOURNAL_INVALID');
+ if(Object.hasOwn(p,'base_cursor_missing')&&(p.base_cursor_missing!==true||p.base_revision!==0||p.recovery))throw Error('JOURNAL_INVALID');
  if(p.recovery){const g=p.recovery;if(Object.keys(g).sort().join(',')!=='cursor_hash,cursor_revision,grant_id,reviewed_diff_hash'||!str(g.grant_id)||!rev(g.cursor_revision)||g.cursor_revision>=p.base_revision||!hex(g.cursor_hash)||!hex(g.reviewed_diff_hash))throw Error('JOURNAL_INVALID');}
  return structuredClone(p);
 }
 export function createRecoveryJournal({metaTxn,isReady}){
  if(typeof metaTxn!=='function'||typeof isReady!=='function')throw Error('JOURNAL_CONFIG');
  const guard=(v,p)=>{if(isReady()!==true||v[KEYS.device]!==p.device_id||v[KEYS.consent]?.enabled!==true||v[KEYS.consent]?.channel!==p.channel)throw Error('JOURNAL_HELD');};
- const expected=p=>({channel:p.channel,revision:p.recovery?.cursor_revision??p.base_revision,source_sha256:p.recovery?.cursor_hash??p.base_hash});
+ const expected=p=>p.base_cursor_missing===true?null:({channel:p.channel,revision:p.recovery?.cursor_revision??p.base_revision,source_sha256:p.recovery?.cursor_hash??p.base_hash});
  return {
   async read(){return metaTxn(keys,v=>({result:{cursor:v[KEYS.cursor],pending:v[KEYS.pending],status:v[KEYS.status]}}));},
   async stage(value){
@@ -42,7 +43,7 @@ export function createRecoveryJournal({metaTxn,isReady}){
     const cursor=p.recovery?verifyRecoveryReceipt(args):verifyPendingReceipt({...args,head:receipt?.head});
     // The cursor, pending marker and status commit in ONE IndexedDB transaction.
     // No status claiming success is written before the authenticated receipt verifies.
-    const status={state:'verified',at:new Date().toISOString(),revision:cursor.revision,records:receipt.record_count,files:receipt.file_count};
+    const status={state:'verified',at:new Date().toISOString(),revision:cursor.revision,captured_at:p.captured_at,records:receipt.record_count,files:receipt.file_count};
     return {set:{[KEYS.cursor]:cursor,[KEYS.pending]:null,[KEYS.status]:status},result:{cursor,status}};
    });
   }

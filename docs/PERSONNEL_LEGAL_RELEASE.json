@@ -1,7 +1,7 @@
 {
   "version": "3.10.60",
   "schema": 8,
-  "purpose": "Candidate 3.10.60: reviewed mirror recovery, pending guard, receipt/cancel flow, atomic worker assets; retains v3.10.59 manual units and schema8.",
+  "purpose": "Candidate 3.10.60: reviewed mirror recovery, pending guard, receipt/cancel flow, atomic worker assets; retains v3.10.59 manual units and schema8. Ordinary finish intent persisted before commit, exact receipt replay.",
   "files": {
     "js/app.js": "9ca3a13a7b44311837d1396f0356ae0ea4a9c3f11cccf819a0ff7ae5f9a657ca",
     "js/backup.js": "bb8b90d7d8254712ccbe8f7154e67bb0d4a286ccdc0330a7f368ca8029e26129",
@@ -133,10 +133,10 @@
     "js/assistant-actions.js": "ea0333899070e5083b77b55ae13b746bf9b19a03a82f939a3f51e28d05cf2f89",
     "js/assistant-rules.js": "8ba1de17210160215ca70264fc230ce032745c270ac3147d721b4f4a451e7499",
     "js/fuel-barter-core.js": "1144db5ed01f45a149f38d613902d60c816c8951275561914ddb8c294b111ebe",
-    "js/central-mirror-runner.js": "2599a65c4ed6cd325beff5c6d111b86ad54ebc61d668a2c374d3ffa55479bd13",
-    "infrastructure/solo-mcp/phone-recovery-adapter.mjs": "4e37e089201c0f71b4a5bafcf98b7637ceba346cb76b4af94fa23a30993fc464",
-    "infrastructure/solo-mcp/recovery-client.mjs": "346e21a8cd17bbee0322a15e5073469be3eb03c418742b053a2b96db2f5375f8",
-    "infrastructure/solo-mcp/recovery-journal.mjs": "79a81571b278274ce330c9eeb2fb2d3ef98195fba584c67a29fb31041ad0b600",
+    "js/central-mirror-runner.js": "6fb5b23d92dda076204bd17ff19c12d71bcb7e9a54dc39dd5ebbb2df08e0d6be",
+    "infrastructure/solo-mcp/phone-recovery-adapter.mjs": "d56402a7a22ec2e0817abd822c850a8cc7711dd6a8cfe624e871c3402aae2576",
+    "infrastructure/solo-mcp/recovery-client.mjs": "3f64fd45bb5153fa91d9639ef881bbdf3adc02e3d80675a5f7d2561cc56c4072",
+    "infrastructure/solo-mcp/recovery-journal.mjs": "f9e6d0afd546efaf1e435c3ed1e76c2e5725936ccf33007a7eb44f1a80ff3768",
     "infrastructure/solo-mcp/recovery-controller.mjs": "0f4105a256ea2621bd7db48c0cd2496285fbcd509955eb2ee79955403286de92",
     "infrastructure/solo-mcp/recovery-owner-link.mjs": "2c0ff01fba78ed797f5a4a3b352a6aad6a42bab98aa2707942e2c140c0c01917",
     "infrastructure/solo-mcp/recovery-review-ui.mjs": "602b56e7a2aaa961c6d4000162dab9ba4ab56feb89180dcafcc4efa1420033f8"

@@ -159,3 +159,15 @@ test('cancel pending requires exact server proof, does not advance original curs
  await assert.rejects(x.journal.cancel({pending:x.pending,proof:{...proof,run_id:'wrong'}}),/JOURNAL_CANCEL_UNVERIFIED/);
  assert(x.state()[KEYS.pending]);await x.journal.cancel({pending:x.pending,proof});assert.equal(x.state()[KEYS.pending],null);assert.equal(x.state()[KEYS.cursor].revision,18);
 });
+
+test('first ordinary finish accepts no cursor only at verified genesis',async()=>{
+ const x=journalFixture();x.change(KEYS.cursor,null);
+ const h={...x.f.head,revision:0};
+ const p={...makePending({...x.binding,head:h,plan:x.plan,run_id:'TEST_genesis'}),captured_at:x.plan.captured_at,base_cursor_missing:true};
+ const next={enabled:true,revision:1,source_sha256:p.source_hash,record_count:p.record_count,file_count:p.file_count};
+ const receipt={...next,head:next,run_id:p.run_id,recovery:null};
+ await assert.rejects(x.journal.stage({...p,base_revision:1}),/JOURNAL_INVALID/);
+ await x.journal.stage(p);assert.equal(x.state()[KEYS.cursor],null);
+ await assert.rejects(x.journal.finalize({pending:p,receipt:{...receipt,run_id:'wrong'}}),/UNVERIFIED/);
+ await x.journal.finalize({pending:p,receipt});assert.equal(x.state()[KEYS.cursor].revision,1);assert.equal(x.state()[KEYS.pending],null);
+});
