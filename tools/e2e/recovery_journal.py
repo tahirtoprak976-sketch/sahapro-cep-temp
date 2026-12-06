@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  c.route('**/*',lambda r:r.continue_() if urlsplit(r.request.url).netloc==urlsplit(base).netloc else r.abort())
  p=c.new_page()
  # Static document establishes the origin and DB query without running the production app.
- url=base+'infrastructure/solo-mcp/README.md?db=TEST_recovery_'+uuid.uuid4().hex[:10]
+ url=base+'tests/recovery-journal-host.html?db=TEST_recovery_'+uuid.uuid4().hex[:10]
  p.goto(url)
  fixture=p.evaluate("""async()=>{
   const db=await import('/js/db.js'),{KEYS,createRecoveryJournal}=await import('/infrastructure/solo-mcp/recovery-journal.mjs');
@@ -43,5 +43,25 @@ with sync_playwright() as pw:
  assert result==20
  p.reload()
  assert p.evaluate("""async()=>{const d=await import('/js/db.js');return (await d.metaGet('central_mirror_cursor_v1')).revision===20&&(await d.metaGet('central_mirror_pending_v2'))===null;}""")
+ # Exercise the isolated UI, including refusal for a missing record and text-only rendering.
+ p.evaluate("""async()=>{
+  const {mountRecoveryReview}=await import('/infrastructure/solo-mcp/recovery-review-ui.mjs');
+  const host=document.querySelector('#test-host'),binding={channel:'TEST',device_id:'TEST'};
+  window.testStarts=0;window.testChecks=0;
+  const controller={start:async()=>{window.testStarts++;return {cursor:{revision:20},status:{state:'verified'}};},checkPending:async()=>{window.testChecks++;return {state:'none'};}};
+  const review={status:'OWNER_REVIEW_REQUIRED',can_write:false,from_revision:18,base_revision:19,records:{added:['<img src=x onerror=alert(1)>'],changed:[],missing:[]},files:{added:[],changed:[],missing:[]}};
+  mountRecoveryReview(host,{binding,review,controller});mountRecoveryReview(host,{binding,review:{...review,records:{...review.records,missing:['TEST missing']}},controller});
+ }""")
+ first=p.locator('[data-recovery-review]').nth(0);blocked=p.locator('[data-recovery-review]').nth(1)
+ assert first.get_by_role('button',name='Kurtarmayı başlat').is_disabled()
+ assert blocked.get_by_role('checkbox').is_disabled()
+ assert blocked.get_by_role('button',name='Kurtarmayı başlat').is_disabled()
+ assert p.locator('#test-host img').count()==0
+ first.get_by_role('checkbox').check();first.get_by_role('button',name='Kurtarmayı başlat').click()
+ assert 'Merkezi revizyon: 20' in first.get_by_role('status').inner_text()
+ assert first.get_by_role('button',name='Kurtarmayı başlat').is_disabled()
+ first.get_by_role('button',name='Bekleyen makbuzu kontrol et').click()
+ assert 'Bekleyen işlem yok' in first.get_by_role('status').inner_text()
+ assert p.evaluate('window.testStarts===1&&window.testChecks===1')
  print('TEST recovery journal PASS: native IndexedDB reload, abort, consent, exact receipt, atomic cursor and pending, unchanged business stores')
  b.close()
