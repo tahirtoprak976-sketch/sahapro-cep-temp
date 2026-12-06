@@ -101,3 +101,45 @@ test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown
  const unknown=makeRecoveryHandler({rpc:async()=>({ok:false,message:'TEST private data'})});
  assert.deepEqual(await (await unknown(request('receipt',{}))).json(),{error:'Request unavailable'});
 });
+
+import {createRecoveryJournal,KEYS} from '../infrastructure/solo-mcp/recovery-journal.mjs';
+import {createRecoveryController} from '../infrastructure/solo-mcp/recovery-controller.mjs';
+function journalFixture(){
+ const f=recoveryFixture(),review=analyzeRecovery(f),plan={hash:hash(f.phone),manifest:f.phone,text:canon(f.phone),captured_at:'2026-01-01T00:00:00Z'};
+ const binding={channel:f.cursor.channel,device_id:f.phone.device_id},grant={id:'TEST_grant',...binding,cursor_revision:18,cursor_hash:f.cursor.source_sha256,head_revision:19,head_hash:f.head.source_sha256,phone_hash:plan.hash,reviewed_diff_hash:review.diff_hash,expires_at:'2026-01-01T00:15:00Z'};
+ const {pending}=makeRecoveryPending({grant,review,plan,head:f.head,cursor:f.cursor,...binding,run_id:'TEST_run',now:Date.parse('2026-01-01T00:01:00Z')});pending.captured_at=plan.captured_at;
+ const nextHead={enabled:true,revision:20,source_sha256:plan.hash,record_count:2,file_count:0};
+ const receipt={...nextHead,head:nextHead,run_id:'TEST_run',recovery:{grant_id:grant.id,cursor_revision:18,cursor_hash:f.cursor.source_sha256,head_revision:19,head_hash:f.head.source_sha256,phone_hash:plan.hash,reviewed_diff_hash:review.diff_hash}};
+ let state={[KEYS.cursor]:f.cursor,[KEYS.pending]:null,[KEYS.device]:binding.device_id,[KEYS.consent]:{enabled:true,channel:binding.channel}};
+ let ready=true,failCommit=false;
+ const metaTxn=async(keys,fn)=>{const read=Object.fromEntries(keys.map(k=>[k,structuredClone(state[k]??null)])),out=fn(read);if(failCommit)throw Error('TEST interrupted transaction');state={...state,...structuredClone(out.set??{})};return structuredClone(out.result);};
+ const journal=createRecoveryJournal({metaTxn,isReady:()=>ready});
+ return {f,review,plan,binding,grant,pending,receipt,journal,metaTxn,state:()=>state,change:(k,v)=>{state[k]=v;},ready:v=>ready=v,fail:v=>failCommit=v};
+}
+test('journal writes pending before transfer and atomically commits only verified receipt',async()=>{
+ const x=journalFixture();await x.journal.stage(x.pending);assert.equal(x.state()[KEYS.cursor].revision,18);assert.equal(x.state()[KEYS.pending].run_id,'TEST_run');
+ await assert.rejects(x.journal.stage({...x.pending,run_id:'other'}),/JOURNAL_PENDING_CONFLICT/);
+ await assert.rejects(x.journal.finalize({pending:x.pending,receipt:{...x.receipt,run_id:'wrong'}}),/UNVERIFIED/);
+ x.fail(true);await assert.rejects(x.journal.finalize({pending:x.pending,receipt:x.receipt}),/interrupted/);x.fail(false);
+ assert.equal(x.state()[KEYS.cursor].revision,18);assert.equal(x.state()[KEYS.pending].run_id,'TEST_run');
+ const reopened=createRecoveryJournal({metaTxn:x.metaTxn,isReady:()=>true});await reopened.finalize({pending:x.pending,receipt:x.receipt});assert.equal(x.state()[KEYS.cursor].revision,20);assert.equal(x.state()[KEYS.pending],null);assert.equal(x.state()[KEYS.status].state,'verified');
+});
+test('journal rechecks consent, local cursor and session without persisting raw data',async()=>{
+ const x=journalFixture();await assert.rejects(x.journal.stage({...x.pending,token:'TEST secret'}),/JOURNAL_INVALID/);
+ await x.journal.stage(x.pending);x.change(KEYS.consent,{enabled:false,channel:x.binding.channel});await assert.rejects(x.journal.finalize({pending:x.pending,receipt:x.receipt}),/JOURNAL_HELD/);
+ x.change(KEYS.consent,{enabled:true,channel:x.binding.channel});x.ready(false);await assert.rejects(x.journal.finalize({pending:x.pending,receipt:x.receipt}),/JOURNAL_HELD/);
+ x.ready(true);x.change(KEYS.cursor,{...x.f.cursor,revision:17});await assert.rejects(x.journal.finalize({pending:x.pending,receipt:x.receipt}),/JOURNAL_CURSOR_CONFLICT/);
+ assert.equal(x.state()[KEYS.pending].run_id,'TEST_run');
+});
+test('controller lost finish leaves journal, restart queries only exact receipt',async()=>{
+ const x=journalFixture(),calls=[];let finished=false;
+ const config={journal:x.journal,withLock:fn=>fn(),current:async()=>x.binding,call:async(a,d)=>{calls.push(a);if(a==='status')return x.f.head;if(a==='recovery_begin'){assert.equal(x.state()[KEYS.pending].run_id,'TEST_run');return {};}if(a==='finish'){finished=true;throw Error('TEST lost response');}if(a==='receipt'&&finished)return x.receipt;throw Error('unexpected');},capture:async()=>x.plan,publish:async(p,h,send,o)=>{await send('begin',{id:o.id,base_revision:h.revision,sha256:p.hash,manifest:p.text,captured_at:p.captured_at});await send('finish',{id:o.id});},reviewOwner:async()=>x.grant,reauth:async()=>true,now:()=>Date.parse('2026-01-01T00:01:00Z'),newId:()=> 'TEST_run'};
+ const c=createRecoveryController(config);await assert.rejects(c.start(x.binding,x.review),/lost response/);assert.equal(x.state()[KEYS.cursor].revision,18);assert(x.state()[KEYS.pending]);
+ const before=calls.length;const reopened=createRecoveryController(config);await reopened.checkPending(x.binding);assert.deepEqual(calls.slice(before),['receipt']);assert.equal(x.state()[KEYS.cursor].revision,20);assert.equal(x.state()[KEYS.pending],null);
+});
+test('owner cancellation and changed fresh source stop before staging or begin',async()=>{
+ const x=journalFixture();let reads=0,calls=[];
+ const config={journal:x.journal,withLock:fn=>fn(),current:async()=>x.binding,call:async(a)=>{calls.push(a);return x.f.head;},capture:async()=>++reads===1?x.plan:{...x.plan,hash:'f'.repeat(64)},publish:async()=>{throw Error('must not publish');},reviewOwner:async()=>x.grant,reauth:async()=>false,now:()=>Date.parse('2026-01-01T00:01:00Z'),newId:()=> 'TEST_run'};
+ await assert.rejects(createRecoveryController(config).start(x.binding,x.review),/RECOVERY_HELD/);reads=0;await assert.rejects(createRecoveryController({...config,reauth:async()=>true}).start(x.binding,x.review),/RECOVERY_REVIEW_CHANGED/);
+ assert(calls.every(a=>a==='status'));assert.equal(x.state()[KEYS.pending],null);assert.equal(x.state()[KEYS.cursor].revision,18);
+});
