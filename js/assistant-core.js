@@ -420,7 +420,8 @@ export function parenthesizedSubcontractor(d, text) {
   }
   return hits.size === 1 ? customers.find(c => c.id === [...hits][0]) : null;
 }
-export function validatePlan(plan, { message = "", d, today = todayStr(), photoCount = 0, negatives = [], rules = "" } = {}) {
+export function validatePlan(plan, { message: wholeMessage = "", d, today = todayStr(), photoCount = 0, negatives = [], rules = "" } = {}) {
+  const message=wholeMessage;
   assertAssistantPlan(plan ?? {});
   const out = { works: [], expenses: [], fuel: [], fuelOut: [], questions: [], newCustomers: [] };
   plan=prepareSourcePlan(plan||{},{message,d,today,rules});assertAssistantPlan(plan);
@@ -429,7 +430,7 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
   plan = plan && typeof plan === "object" ? plan : {};
   const customers = live(d, "customers"), sites = live(d, "sites"), vehicles = live(d, "vehicles"),
     personnel = live(d, "personnel"), suppliers = live(d, "suppliers");
-  const byId = (arr, id) => (id ? arr.find((x) => x.id === id) || null : null);
+  const byId = (arr, id) => (id ? arr.find((x) => x.id === id && x.active!==false) || null : null);
   const msgNums = writtenNumbers(message), msgAll = moneyInText(message);
   // Mesajda adı geçen aracın adındaki sayı ("14 tonluk") miktar sayılmaz
   for (const v of vehicles)
@@ -440,6 +441,9 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
   const hints = customerHints(d);
 
   for (const [workIndex,original] of (Array.isArray(plan.works) ? plan.works : []).entries()) {
+    const message=sourceProof(original)?.blockText||wholeMessage;
+    const msgNums=writtenNumbers(message);
+    for(const v of vehicles)if(inMessage(v.name,message))for(const n of String(v.name).match(/\d+/g)||[])msgNums.delete(Number(n));
     const issues = [];
     const w=!original.from_driver&&batchPolicy.date?{...original,date:batchPolicy.date,date_source:'mesaj'}:original;
     // Şoför ekranından (SP1 kodu): müşteri/araç listeden kesin seçildi; metin tahmini kontrolleri uygulanmaz
@@ -662,6 +666,8 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
     if(!w.quote||quoteFound(w.quote,message))fillWorkEvidence(r,{d,text:evidenceText,hasUnknownName:nameInMessage(d,evidenceText),negative:negatives.some(n=>n.alias&&quoteFound(n.alias,evidenceText))});
     const operational=sourceProof(w);carrySourceProof(r,operational);
     if(operational&&!fromDriver){
+      r._fieldEvidence??={};
+      if(operational.ambiguousSource){r.sourceNeedsReview=true;issues.push('Öneri tek bir WhatsApp kaynak bloğuna bağlanamadı; kaynağı doğrulayın.');}
       if(operational.includedWork)r.contractIncluded=true;
       if(operational.dateIssue){r.calendarConflict=true;r.dateUnsure=true;r._fieldEvidence.date={value:null,level:'BILINMIYOR',reason:'Mesajdaki tarih geçersiz veya birden fazla tarih çelişiyor',source:'source_row'};issues.push('Mesajdaki tarih geçersiz veya çelişkili; doğru tarihi seçin?');}
       const provenSite=(d.sites||[]).find(s=>s.id===operational.fields.site_id?.value&&s.customer_id===r.customer_id);
@@ -669,7 +675,8 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
       for(const [field,info]of Object.entries(operational.fields))if(r[field]===info.value)r._fieldEvidence[field]=info;
       if(operational.fields.quantity?.value===r.quantity&&r.quantity!=null){r.guessed=false;for(let i=issues.length-1;i>=0;i--)if(/^Miktar .*mesajda yazmıyor/.test(issues[i]))issues.splice(i,1);}
       if(operational.fields.customer_id?.value===r.customer_id&&r.customer_id&&!r.ambiguous&&!r.parentMismatch)r.customerGuess=false;
-      if(operational.unknownVehicle){r.vehicleGuess=true;r._fieldEvidence.vehicle_id={value:null,level:'BILINMIYOR',reason:operational.unknownVehicle+' kartlarda yok; araç seçin',source:'source_row',rejected:true};r.unknownVehicleLabel=operational.unknownVehicle;}
+      if(r.customer_id&&negatives.some(n=>n.target_type==='customer'&&n.target_id===r.customer_id&&n.alias&&quoteFound(n.alias,evidenceText))){r.customer_id=null;r.new_customer=null;r.customerGuess=true;r._fieldEvidence.customer_id={value:null,level:'BILINMIYOR',reason:'Bu eşleşme daha önce reddedildi; doğru müşteriyi seçin',source:'source_row',rejected:true};issues.push('Reddedilmiş müşteri eşleşmesini doğrulayın.');}
+      if(operational.unknownVehicle){r.vehicle_id=null;r.vehicleGuess=true;r._fieldEvidence.vehicle_id={value:null,level:'BILINMIYOR',reason:operational.unknownVehicle+' kartlarda yok; araç seçin',source:'source_row',rejected:true};r.unknownVehicleLabel=operational.unknownVehicle;}
       if(operational.unknownCustomer){r.unknownCustomerLabel=operational.unknownCustomer;if(r.customer_id||r.new_customer){r.customerGuess=true;r._fieldEvidence.customer_id={value:null,level:'BILINMIYOR',reason:'Bu yerin müşterisi kayıtlardan doğrulanamadı',source:'source_row',rejected:true};}}
       if(operational.place){r.site_id=null;r.new_site=null;r._fieldEvidence.site_id={value:null,level:'BILINMIYOR',reason:'Yerin müşterisi henüz doğrulanmadı',source:'source_row',rejected:true};r.place=operational.place;r.description+=(r.description?' · ':'')+'Yer: '+operational.place;}
       if(operational.dateMismatch){r.calendarConflict=true;r.dateUnsure=true;issues.push('Model tarihi mesaj tarihiyle çelişti; '+r.date+' tarihini doğrulayın?');}
@@ -849,6 +856,7 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
   }
   const STATION = /istasyon|petrol|opet|shell|\bbp\b|total|aytemiz|lukoil|alpet|akaryak|pompac/i;
   for (const f of (Array.isArray(plan.fuel) ? plan.fuel : []).slice(0, 10)) {
+    const message=sourceProof(f)?.blockText||wholeMessage;
     // Aynı dış teslimat şirket aracına tüketim ya da müşteriden alınan mazot diye ikinci kez yazılmaz.
     if (out.fuelOut.some(r => r.quote === message || f.quote && f.quote === r.quote)) continue;
     const issues = [];
@@ -879,7 +887,7 @@ export function validatePlan(plan, { message = "", d, today = todayStr(), photoC
       else stock -= r.liters;
     }
     const operational=sourceProof(f);carrySourceProof(r,operational);
-    if(operational){if(operational.dateMismatch||operational.weekdayConflict){r.calendarConflict=true;r.dateUnsure=true;issues.push('Model tarihi veya gün adı mesaj tarihiyle çelişti; '+r.date+' tarihini doğrulayın?');}if(operational.dateIssue){r.calendarConflict=true;r.dateUnsure=true;issues.push('Mesajdaki tarih geçersiz veya çelişkili; doğru tarihi seçin?');}r._fieldEvidence=Object.fromEntries(Object.entries(operational.fields).filter(([key,v])=>r[key]===v.value));if(operational.dateIssue)r._fieldEvidence.date={value:null,level:'BILINMIYOR',reason:'Mesajdaki tarih geçersiz veya çelişkili',source:'source_row'};if(operational.unknownVehicle){r._fieldEvidence.vehicle_id={value:null,level:'BILINMIYOR',reason:operational.unknownVehicle+' kartlarda yok; araç seçin',source:'source_row',rejected:true};r.unknownVehicleLabel=operational.unknownVehicle;}}
+    if(operational){if(operational.ambiguousSource){r.sourceNeedsReview=true;issues.push('Yakıt önerisinin WhatsApp kaynak bloğu belirsiz; kaynağı doğrulayın.');}if(operational.dateMismatch||operational.weekdayConflict){r.calendarConflict=true;r.dateUnsure=true;issues.push('Model tarihi veya gün adı mesaj tarihiyle çelişti; '+r.date+' tarihini doğrulayın?');}if(operational.dateIssue){r.calendarConflict=true;r.dateUnsure=true;issues.push('Mesajdaki tarih geçersiz veya çelişkili; doğru tarihi seçin?');}r._fieldEvidence=Object.fromEntries(Object.entries(operational.fields).filter(([key,v])=>r[key]===v.value));if(operational.dateIssue)r._fieldEvidence.date={value:null,level:'BILINMIYOR',reason:'Mesajdaki tarih geçersiz veya çelişkili',source:'source_row'};if(operational.unknownVehicle){r.vehicle_id=null;r._fieldEvidence.vehicle_id={value:null,level:'BILINMIYOR',reason:operational.unknownVehicle+' kartlarda yok; araç seçin',source:'source_row',rejected:true};r.unknownVehicleLabel=operational.unknownVehicle;}}
     r.issues = issues;
     r.ok = !!(r.date && r.vehicle_id && r.liters && !issues.length && !r.stockShort && (r.source !== "Müşteri Verdi" || r.customer_id));
     out.fuel.push(r);

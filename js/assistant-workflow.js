@@ -1,3 +1,4 @@
+import {fieldPresent} from './assistant-field-validation.js';
 // Shared draft completion. Model output is a proposal; every edit remains unposted until Save.
 import {esc,qs,fmtNum,todayStr} from './ui.js';
 import {foldTr} from './parser.js';
@@ -32,7 +33,7 @@ export function draftMissing(row){
  if(row.kind==='collection'&&row.fields.method==='Havale')required.push('bank');
  if(row.kind==='fuel'&&row.fields.source==='Müşteri Verdi')required.push('fuel_customer');
  if(row.kind==='maintenance'&&row.fields.supplier)required.push('cost');
- return required.filter(f=>f==='date'?!validDate(row.fields[f]):positive.has(f)?!(Number(row.fields[f])>0&&Number.isFinite(Number(row.fields[f]))):!String(row.fields[f]||'').trim());
+ return required.filter(f=>!fieldPresent(f,row.fields[f]));
 }
 export function draftPreflight(rows,d){
  for(const row of rows){

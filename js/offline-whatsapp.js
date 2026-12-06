@@ -1,3 +1,5 @@
+import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
+import {sourceProof,carrySourceProof} from './assistant-source-context.js';
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
 import {validatePlan,validateExtras} from './assistant-core.js';
 import {analyzeMessage} from './message-engine.js';
@@ -71,7 +73,8 @@ export function offlinePlan(raw,{d,today,rules=''}){
  result.newCustomers=[];result._localOnly=true;result._businessRulesSnapshot=rules;result.rawCount=null;result._offlineNotices=[];
  const policy=readBatchPolicy(raw,today);
  const directive=[policy.date?`Tüm işler ${policy.date} olsun.`:'',policy.deferPrices?'Fiyatlar beklesin.':''].filter(Boolean).join('\n');
- for(const block of offlineBlocks(raw,today)){
+ const sourceBlocks=whatsappSourceBlocks(raw,today);
+ for(const [blockIndex,block]of offlineBlocks(raw,today).entries()){
   const contexts=lineContexts(block,today);
   const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules};
   const primary=validatePlan(empty(),opts),rows=allRows(primary);
@@ -90,6 +93,8 @@ export function offlinePlan(raw,{d,today,rules=''}){
   }
   const knownSender=block.sender&&senderPersonnel(d,block.sender,block.raw);
   for(const {kind,r} of rows){
+   const proof=sourceProof(r),sourceBlock=sourceBlocks[blockIndex];
+   if(proof?.scope&&sourceBlock)carrySourceProof(r,{...proof,candidateId:sourceBlock.id+':'+proof.candidateId,scope:{...proof.scope,sourceId:sourceBlock.id,block:sourceBlock.index}});
    r.issues??=[];r.raw_message=block.raw;
    if(knownSender&&!r.personnel_id){r.personnel_id=knownSender.id;r.fieldConfidence.personnel_id={value:knownSender.id,level:'KESIN',reason:'Kayıtlı gönderen veya onaylı kişi diğer adı',source:'offline_sender'};r.issues=r.issues.filter(x=>!/^Personel .*mesajda yazmıyor/.test(x));}
    const scope=r.source_quote||block.body,n=norm(scope);

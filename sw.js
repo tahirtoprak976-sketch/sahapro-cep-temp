@@ -1,7 +1,8 @@
 // Versioned atomic app shell. Existing cached assets are never mixed with a new release.
-const CACHE = "sahapro-solo-v3-20261206-manual-units-161";
+const CACHE = "sahapro-solo-v3-20261206-manual-units-161-batch-intelligence162";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
+  "./js/whatsapp-source-blocks.js", "./js/assistant-field-validation.js",
   "./js/assistant-private-context.js", "./js/assistant-request-metrics.js",
   "./js/finance-quality.js", "./js/finance-quality-ui.js", "./js/finance-scope.js", "./js/home-overview.js",
   "./js/rental-core.js", "./js/rental-vehicle-ui.js",
