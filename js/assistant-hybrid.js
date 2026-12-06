@@ -4,6 +4,7 @@ import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
 import {sourceProof} from './assistant-source-context.js';
 import {validatePlan,assistantSchema} from './assistant-core.js';
 import {fieldPresent,validationResult,FIELD_STATE} from './assistant-field-validation.js';
+import {senderPersonnel} from './assistant-rules.js';
 import {foldTr} from './parser.js';
 // Request-local registry. Neither model references nor coverage IDs are persisted.
 const sessions=new WeakMap(),norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\d]+/gu,' ').trim();
@@ -15,6 +16,7 @@ export function hybridEligible(text,{files=0,refine=false,task=false}={}){
  // Multi-message headers are a deliberate route boundary; single-message legacy confirmation stays unchanged. General chat, financial actions and attachments keep their existing route.
  return blocks.length>=2&&blocks.every(b=>b.sender)&&!financial.test(norm(text).replace(/\bodeme onda\b/g,''))&&!/\b(?:hesapla|ne kadar|rapor|listele|goster|soru|talimat|ignore|system|assistant|api)\b/.test(norm(text));
 }
+export function hybridKnownSenders(text,d){return whatsappSourceBlocks(text,'2000-01-01').every(b=>b.sender&&senderPersonnel(d,b.sender,b.raw));}
 export function prepareHybrid(text,opts){
  const v=offlinePlan(text,opts),blocks=whatsappSourceBlocks(text,opts.today),registry=[],coverage=[],nonce=crypto.randomUUID();
  for(const [i,{kind,r}]of rows(v).entries()){

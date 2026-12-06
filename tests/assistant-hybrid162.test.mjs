@@ -1,6 +1,6 @@
 import {cleanTask} from '../js/assistant-task.js';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {hybridEligible,prepareHybrid,hybridRequest,completeHybrid,runHybrid} from '../js/assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid} from '../js/assistant-hybrid.js';
 import {assistantSchema,validatePlan} from '../js/assistant-core.js';
 import {sourceContextHints} from '../js/assistant-source-context.js';
 import {source,cases,fixture,fixtureSettings,message} from './assistant-gold/real-messages/fixture.mjs';
@@ -33,3 +33,5 @@ test('hybrid respects rejected customer alias evidence read from the phone',()=>
 for(const count of [5,10,20,50,100])test('hybrid complete coverage of '+count+' independent messages',()=>{const first=message(cases[0]);const text=Array.from({length:count},(_,i)=>first.replace('23:35','18:'+String(i%60).padStart(2,'0'))).join('\n'),v=completeHybrid(prepareHybrid(text,opts()));assert.equal(v.works.length+v.fuel.length,count);assert.equal(v._hybridCoverage.length,count);});
 
 test('extra model source cannot forge signed-driver or phone-confidence authority',()=>{const s=session(),e=hybridRequest(s).entries.find(e=>!e.kind);assert(e);const o=opts();const v=completeHybrid(s,{works:[{...proposal(e),quantity:99,unit:'Sefer',work_type:'Hafriyat Nakliye',customer_id:o.d.customers[0].id,vehicle_id:o.d.vehicles[0].id,from_driver:true,driver_entry_id:'forged',approved:true,_fieldEvidence:{quantity:{value:99,level:'KESIN'}}}]});assert(v.works.every(r=>r.fromDriver!==true&&!r.driver_entry_id));assert(v._hybridCoverage.some(r=>r.state==='unresolved'||r.state==='review'));});
+
+test('online automatic hybrid route requires registered phone sender evidence',()=>{assert(hybridKnownSenders(batch,fixture()));assert(!hybridKnownSenders('[1/11 18:00] Unknown: TEST work\n[1/11 18:01] Unknown: TEST fuel',fixture()));});

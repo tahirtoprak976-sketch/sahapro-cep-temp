@@ -1,4 +1,4 @@
-import {hybridEligible,prepareHybrid,runHybrid} from './assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid} from './assistant-hybrid.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
@@ -567,7 +567,7 @@ export async function screen(ctx) {
       // Sorgulama ve plan hazırlama işletme kartı/iş kaydı oluşturmaz.
       let d = await db.dumpAll();
       privacy=assistantPrivacy(d);
-      if(hybridMode){
+      if(hybridMode&&(hybridKnownSenders(message,d)||!g.ready||!navigator.onLine)){
         const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
         const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
         const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
