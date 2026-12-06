@@ -47,3 +47,22 @@ test('recovery preflight rejects wrong device, modified head, duplicate rows',()
  const g=recoveryFixture();g.central.records[0].sha256='f'.repeat(64);assert.throws(()=>analyzeRecovery(g),/UNVERIFIED_LINEAGE/);
  const h=recoveryFixture();h.phone.records.push(h.phone.records[0]);assert.throws(()=>analyzeRecovery(h),/INVALID_INDEX/);
 });
+
+import {makePending,verifyPendingReceipt,recoveryBeginRequest} from '../infrastructure/solo-mcp/recovery-client.mjs';
+test('pending run recovery requires authenticated exact historical receipt and unchanged head',()=>{
+ const f=recoveryFixture(),plan={hash:hash(f.phone),manifest:f.phone};
+ const pending=makePending({channel:f.cursor.channel,device_id:f.phone.device_id,head:f.head,plan,run_id:'TEST_run'});
+ const cursor={channel:f.cursor.channel,revision:19,source_sha256:f.head.source_sha256};
+ const head={enabled:true,revision:20,source_sha256:plan.hash,record_count:2,file_count:0};
+ const receipt={...head,run_id:'TEST_run'};
+ const args={pending,receipt,head,channel:cursor.channel,device_id:f.phone.device_id,cursor};
+ assert.equal(verifyPendingReceipt(args).revision,20);
+ for(const bad of [{receipt:{...receipt,run_id:'wrong'}},{head:{...head,revision:21}},{cursor:f.cursor},{device_id:'wrong'},{receipt:null}])assert.throws(()=>verifyPendingReceipt({...args,...bad}),/PENDING_RECEIPT_UNVERIFIED/);
+});
+test('approved recovery begin binds exact reviewed source, cursor and head',()=>{
+ const f=recoveryFixture(),review=analyzeRecovery(f),plan={hash:hash(f.phone),manifest:f.phone,text:canon(f.phone),captured_at:'2026-01-01T00:00:00Z'};
+ const grant={id:'TEST_grant',channel:f.cursor.channel,device_id:f.phone.device_id,cursor_revision:18,cursor_hash:f.cursor.source_sha256,head_revision:19,head_hash:f.head.source_sha256,phone_hash:plan.hash,reviewed_diff_hash:review.diff_hash,expires_at:'2026-01-01T00:15:00Z'};
+ const args={grant,review,plan,head:f.head,cursor:f.cursor,channel:grant.channel,device_id:grant.device_id,run_id:'TEST_run',now:Date.parse('2026-01-01T00:01:00Z')};
+ assert.equal(recoveryBeginRequest(args).begin.base_revision,19);
+ for(const bad of [{plan:{...plan,hash:'f'.repeat(64)}},{head:{...f.head,revision:20}},{now:Date.parse(grant.expires_at)},{review:{...review,records:{missing:['TEST_missing']}}},{grant:{...grant,reviewed_diff_hash:'f'.repeat(64)}}])assert.throws(()=>recoveryBeginRequest({...args,...bad}),/RECOVERY_REVIEW_REQUIRED/);
+});

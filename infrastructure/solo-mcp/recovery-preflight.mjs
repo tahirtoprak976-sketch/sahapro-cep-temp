@@ -20,5 +20,6 @@ export function analyzeRecovery({phone,central,head,cursor,historicalReceipt}){
  function compare(before,after,kind){const missing=[],changed=[],added=[];for(const [k,v]of before){const n=after.get(k);if(!n)missing.push(k);else if(stable(v)!==stable(n))changed.push({key:k,before:v.sha256,after:n.sha256,...(kind==='file'?{before_metadata:sha(v.metadata),after_metadata:sha(n.metadata)}:{})});}for(const k of after.keys())if(!before.has(k))added.push(k);return{missing,changed,added};}
  const records=compare(c.r,p.r,'record'),files=compare(c.f,p.f,'file');
  const blocked=records.missing.length>0||files.missing.length>0;
- return {status:blocked?'BLOCKED_SOURCE_REMOVAL':'OWNER_REVIEW_REQUIRED',primary_ready:false,can_write:false,from_revision:cursor.revision,base_revision:head.revision,base_sha256:c.hash,phone_sha256:p.hash,records,files};
+ const diff_hash=sha(stable({records,files}));
+ return {diff_hash,status:blocked?'BLOCKED_SOURCE_REMOVAL':'OWNER_REVIEW_REQUIRED',primary_ready:false,can_write:false,from_revision:cursor.revision,base_revision:head.revision,base_sha256:c.hash,phone_sha256:p.hash,records,files};
 }
