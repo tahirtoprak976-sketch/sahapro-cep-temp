@@ -15,6 +15,7 @@ const plans=[p0];for(let i=1;i<=3;i++){const s=structuredClone(snapshot);s.captu
 const c=sql(channel)+'::uuid',hash=sql(tokenHash), j=v=>sql(JSON.stringify(v))+'::jsonb';
 const call=(a,v,h=hash)=>'public.solo_live_mirror('+c+','+h+','+sql(a)+','+j(v)+')';
 const rec=(v,h=hash)=>'public.solo_mirror_recovery_begin('+c+','+h+",'recovery_begin',"+j(v)+')';
+const receipt=(id,h=hash)=>'public.solo_mirror_receipt('+c+','+h+",'receipt',"+j({run_id:id})+')';
 const reject=(q,msg)=>"do $t$ begin begin "+q+"; exception when others then if sqlerrm like "+sql('%'+msg+'%')+" then return; end if; raise; end; raise exception 'TEST expected rejection'; end;$t$;\n";
 const begin=(p,i,id=randomUUID())=>({id,base_revision:i,captured_at:p.captured_at,manifest:p.text,sha256:p.hash});
 let q='begin;\ninsert into solo_access.devices(channel,token_hash,expires_at)values('+c+','+hash+",now()+interval '1 hour');\n";
@@ -34,14 +35,19 @@ q+=reject('perform '+rec({...request,grant_id:wrong}),'RECOVERY_CONFLICT');
 q+=reject('perform '+rec({...request,reviewed_diff_hash:sha('TEST other diff')}),'RECOVERY_CONFLICT');
 q+=reject('perform '+rec({...request,begin:{...b,sha256:plans[2].hash}}),'RECOVERY_CONFLICT');
 q+=reject(insertGrant(randomUUID()).trim().replace(/;$/,''),'permission denied');
+q+=reject('perform '+receipt(b.id),'Receipt unavailable');
 q+='select '+rec(request)+';\nselect '+rec(request)+';\n';
 q+=reject('perform '+rec({...request,begin:{...b,id:randomUUID()}}),'RECOVERY_CONFLICT');
 q+=reject('perform '+call('finish',{id:b.id}),'Incomplete records');
 q+='select '+call('records',{id:b.id,rows:[...p.content.values()]})+';\nselect '+call('finish',{id:b.id})+';\nselect '+call('finish',{id:b.id})+';\n';
 q+=reject('perform '+rec(request),'RECOVERY_CONFLICT');
+q+="do $t$ declare r jsonb; begin r:="+receipt(b.id)+"; if (r->>'revision')::int<>3 or r->>'run_id'<>"+sql(b.id)+" or r->'head'->>'source_sha256'<>"+sql(p.hash)+" or r->'recovery'->>'grant_id'<>"+sql(gid)+" or (r->'recovery'->>'cursor_revision')::int<>1 then raise exception 'TEST wrong receipt proof';end if;end;$t$;\n";
+q+=reject('perform '+receipt(randomUUID()),'Receipt unavailable');
+q+=reject('perform '+receipt(b.id,sql(sha('TEST invalid token'))),'Receipt unavailable');
+
 q+='reset role;\n';
 q+="do $t$ begin if (select revision from solo_central.mirror_heads where channel="+c+")<>3 or (select count(*) from solo_central.mirror_rows where channel="+c+")<>4 or (select count(*) from solo_central.mirror_events where channel="+c+")<>3 or (select run_id from solo_central.mirror_recovery_grants where id="+sql(gid)+"::uuid) is distinct from "+sql(b.id)+"::uuid then raise exception 'TEST incorrect final state';end if;end;$t$;\n";
-for(const role of ['anon','authenticated']){q+='set local role '+role+';\n'+reject('perform '+rec(request),'permission denied')+'reset role;\n';}
-q+='update solo_access.devices set enabled=false where channel='+c+';\nset local role service_role;\n'+reject('perform '+rec(request),'Access denied')+'reset role;\nrollback;\n';
+for(const role of ['anon','authenticated']){q+='set local role '+role+';\n'+reject('perform '+rec(request),'permission denied')+reject('perform '+receipt(b.id),'permission denied')+'reset role;\n';}
+q+='update solo_access.devices set enabled=false where channel='+c+';\nset local role service_role;\n'+reject('perform '+rec(request),'Access denied')+reject('perform '+receipt(b.id),'Receipt unavailable')+'reset role;\nrollback;\n';
 q+="select 'PASS recovery grant: historical lineage, exact head/source, role denial, replay, atomic finish, revocation and rollback' as result;\n";
 await writeFile(out,q,{mode:0o600});

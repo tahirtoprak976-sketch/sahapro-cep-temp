@@ -66,3 +66,16 @@ test('approved recovery begin binds exact reviewed source, cursor and head',()=>
  assert.equal(recoveryBeginRequest(args).begin.base_revision,19);
  for(const bad of [{plan:{...plan,hash:'f'.repeat(64)}},{head:{...f.head,revision:20}},{now:Date.parse(grant.expires_at)},{review:{...review,records:{missing:['TEST_missing']}}},{grant:{...grant,reviewed_diff_hash:'f'.repeat(64)}}])assert.throws(()=>recoveryBeginRequest({...args,...bad}),/RECOVERY_REVIEW_REQUIRED/);
 });
+
+import {makeRecoveryPending,verifyRecoveryReceipt} from '../infrastructure/solo-mcp/recovery-client.mjs';
+test('recovery receipt advances only the original cursor with a matching consumed grant',()=>{
+ const f=recoveryFixture(),review=analyzeRecovery(f),plan={hash:hash(f.phone),manifest:f.phone,text:canon(f.phone),captured_at:'2026-01-01T00:00:00Z'};
+ const grant={id:'TEST_grant',channel:f.cursor.channel,device_id:f.phone.device_id,cursor_revision:18,cursor_hash:f.cursor.source_sha256,head_revision:19,head_hash:f.head.source_sha256,phone_hash:plan.hash,reviewed_diff_hash:review.diff_hash,expires_at:'2026-01-01T00:15:00Z'};
+ const {request,pending}=makeRecoveryPending({grant,review,plan,head:f.head,cursor:f.cursor,channel:grant.channel,device_id:grant.device_id,run_id:'TEST_run',now:Date.parse('2026-01-01T00:01:00Z')});
+ assert.equal(request.grant_id,grant.id);assert.equal(pending.recovery.cursor_revision,18);
+ const head={enabled:true,revision:20,source_sha256:plan.hash,record_count:2,file_count:0};
+ const receipt={...head,head,run_id:'TEST_run',recovery:{grant_id:grant.id,cursor_revision:18,cursor_hash:f.cursor.source_sha256,head_revision:19,head_hash:f.head.source_sha256,phone_hash:plan.hash,reviewed_diff_hash:review.diff_hash}};
+ const args={pending,receipt,channel:grant.channel,device_id:grant.device_id,cursor:f.cursor};
+ assert.equal(verifyRecoveryReceipt(args).revision,20);
+ for(const bad of [{receipt:{...receipt,recovery:null}},{receipt:{...receipt,recovery:{...receipt.recovery,grant_id:'wrong'}}},{receipt:{...receipt,head:{...head,revision:21}}},{cursor:{...f.cursor,revision:19}},{receipt:{...receipt,run_id:'wrong'}}])assert.throws(()=>verifyRecoveryReceipt({...args,...bad}),/UNVERIFIED/);
+});

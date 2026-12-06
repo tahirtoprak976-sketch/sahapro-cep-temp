@@ -49,3 +49,23 @@ begin
 end;$$;
 revoke all on function public.solo_mirror_recovery_begin(uuid,text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.solo_mirror_recovery_begin(uuid,text,text,jsonb) to service_role;
+
+-- Read-only proof for a particular committed run. One statement binds the
+-- authorized device, head, event and optional consumed grant in the same MVCC snapshot.
+create function public.solo_mirror_receipt(p_channel uuid,p_token_hash text,p_action text,p_data jsonb)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare v_run uuid; v_result jsonb;
+begin
+ if p_action is distinct from 'receipt' or jsonb_typeof(p_data) is distinct from 'object' or (select count(*) from jsonb_object_keys(p_data))<>1 or jsonb_typeof(p_data->'run_id') is distinct from 'string' then raise exception 'RECOVERY_INVALID';end if;
+ v_run:=(p_data->>'run_id')::uuid;
+ if v_run is null then raise exception 'RECOVERY_INVALID';end if;
+ select jsonb_build_object('run_id',e.run_id,'revision',e.revision,'source_sha256',e.receipt->>'source_sha256','record_count',e.receipt->'record_count','file_count',e.receipt->'file_count','head',jsonb_build_object('enabled',h.enabled,'revision',h.revision,'source_sha256',h.source_sha256,'record_count',h.record_count,'file_count',h.file_count),'recovery',case when g.id is null then null else jsonb_build_object('grant_id',g.id,'cursor_revision',g.cursor_revision,'cursor_hash',g.cursor_hash,'head_revision',g.head_revision,'head_hash',g.head_hash,'phone_hash',g.phone_hash,'reviewed_diff_hash',g.reviewed_diff_hash) end)
+ into v_result from solo_access.devices d join solo_central.mirror_heads h using(channel)
+ join solo_central.mirror_events e on e.channel=h.channel and e.run_id=v_run
+ left join solo_central.mirror_recovery_grants g on g.channel=h.channel and g.run_id=e.run_id and g.used_at is not null
+ where d.channel=p_channel and d.token_hash=p_token_hash and d.enabled and d.expires_at>statement_timestamp() and h.enabled;
+ if v_result is null then raise exception using errcode='28000',message='Receipt unavailable or access denied';end if;
+ return v_result;
+end;$$;
+revoke all on function public.solo_mirror_receipt(uuid,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.solo_mirror_receipt(uuid,text,text,jsonb) to service_role;

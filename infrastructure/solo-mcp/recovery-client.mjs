@@ -16,3 +16,18 @@ export function recoveryBeginRequest({grant,review,plan,head,cursor,channel,devi
  if(!grant||grant.channel!==channel||grant.device_id!==device_id||cursor?.channel!==channel||grant.cursor_revision!==cursor.revision||grant.cursor_hash!==cursor.source_sha256||grant.head_revision!==head?.revision||grant.head_hash!==head.source_sha256||grant.phone_hash!==plan?.hash||plan.manifest?.device_id!==device_id||review?.status!=='OWNER_REVIEW_REQUIRED'||review.can_write!==false||review.from_revision!==cursor.revision||review.base_revision!==head.revision||review.base_sha256!==head.source_sha256||review.phone_sha256!==plan.hash||review.records?.missing?.length!==0||review.files?.missing?.length!==0||!hex(review.diff_hash)||review.diff_hash!==grant.reviewed_diff_hash||typeof grant.id!=='string'||typeof run_id!=='string'||!Number.isFinite(Date.parse(grant.expires_at))||Date.parse(grant.expires_at)<=now)throw Error('RECOVERY_REVIEW_REQUIRED');
  return {grant_id:grant.id,reviewed_diff_hash:review.diff_hash,begin:{id:run_id,base_revision:head.revision,captured_at:plan.captured_at,manifest:plan.text,sha256:plan.hash}};
 }
+
+// A recovery run starts from a reviewed head while the persisted cursor is older.
+// Store the original cursor and grant binding, not a fabricated advanced cursor.
+export function makeRecoveryPending({grant,review,plan,head,cursor,channel,device_id,run_id,now=Date.now()}){
+ const request=recoveryBeginRequest({grant,review,plan,head,cursor,channel,device_id,run_id,now});
+ const pending=makePending({channel,device_id,head,plan,run_id});
+ return {request,pending:{...pending,recovery:{grant_id:grant.id,cursor_revision:cursor.revision,cursor_hash:cursor.source_sha256,reviewed_diff_hash:review.diff_hash}}};
+}
+export function verifyRecoveryReceipt({pending,receipt,channel,device_id,cursor}){
+ const g=pending?.recovery,r=receipt?.recovery;
+ if(!g||!r||cursor?.channel!==channel||cursor.revision!==g.cursor_revision||cursor.source_sha256!==g.cursor_hash||!hex(g.cursor_hash)||!rev(g.cursor_revision)||g.cursor_revision>=pending.base_revision||!hex(g.reviewed_diff_hash)||typeof g.grant_id!=='string'||!g.grant_id||r.grant_id!==g.grant_id||r.cursor_revision!==g.cursor_revision||r.cursor_hash!==g.cursor_hash||r.head_revision!==pending.base_revision||r.head_hash!==pending.base_hash||r.phone_hash!==pending.source_hash||r.reviewed_diff_hash!==g.reviewed_diff_hash)throw Error('RECOVERY_RECEIPT_UNVERIFIED');
+ // Reuse all normal receipt/head checks; synthetic cursor is only an internal comparison
+ // value, never persisted. Caller must atomically compare-and-swap the original cursor.
+ return verifyPendingReceipt({pending,receipt,head:receipt.head,channel,device_id,cursor:{channel,revision:pending.base_revision,source_sha256:pending.base_hash}});
+}
