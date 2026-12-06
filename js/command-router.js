@@ -149,7 +149,7 @@ export function routeCommand(text, d, today, ctx = {}) {
     const c = c0 && !c0.ambiguous ? c0 : null;
     if (c) {
       const L = customerFuelLedger(d, c.id);
-      const n1 = (x) => Number(x || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+      const n1 = (x) => x==null?'Doğrulanamadı':Number(x).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
       return { kind: "answer", customer_id: c.id, label: `${c.name} — mazot hesabı`, text: `Hak edilen ${n1(L.earned)} L · alınan ${n1(L.received)} L · ${L.balance >= 0 ? "kalan mazot alacağı " + n1(L.balance) : "fazla alınan " + n1(-L.balance)} L. Dönem: tüm zamanlar, bugün itibarıyla. Kaynak: işlerdeki litre hakkı ve "müşteri verdi" yakıt / depo girişleri. TL bakiyeye dahil değildir.`, items: [{ hash: "#/musteriler/" + c.id, label: "Müşteri kartı ve mazot ekstresi" }, { hash: "#/mazot-hesaplari/" + c.id, label: "Mazot hesabı incelemesi" }] };
     }
   }

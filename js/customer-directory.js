@@ -51,6 +51,6 @@ export function filterCustomerDirectory(rows,{q='',view='all',sort='name'}={}) {
 
 export function customerDirectoryTotals(rows) {
   const tl=pick=>fromKurus(rows.reduce((sum,r)=>sum+toKurus(pick(r)),0));
-  const litres=pick=>Math.round(rows.reduce((sum,r)=>sum+Math.round(pick(r)*10),0))/10;
+  const litres=pick=>Math.round(rows.reduce((sum,r)=>sum+Math.round(pick(r)*1000),0))/1000;
   return {receivable:tl(r=>Math.max(0,r.balance)),credit:tl(r=>Math.max(0,-r.balance)),fuel:litres(r=>Math.max(0,r.fuel?.balance||0)),fuelExcess:litres(r=>Math.max(0,-(r.fuel?.balance||0)))};
 }

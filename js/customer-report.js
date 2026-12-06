@@ -18,7 +18,7 @@ const monthKey = (s) => String(s || "").slice(0, 7);
 
 export const PERIODS = {
   month: ["Bu ay", (t) => t.slice(0, 8) + "01"],
-  last: ["Geçen ay", (t) => { const d = new Date(t.slice(0, 8) + "01T12:00:00"); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 8) + "01"; }],
+  last: ["Geçen ay", (t) => { const d = new Date(t.slice(0, 8) + "01T12:00:00"); d.setMonth(d.getMonth() - 1); return todayStr(d).slice(0, 8) + "01"; }],
   m3: ["Son 3 ay", (t) => addDays(t, -90)],
   year: ["Bu yıl", (t) => t.slice(0, 4) + "-01-01"],
   all: ["Tümü", () => ""],
@@ -26,7 +26,7 @@ export const PERIODS = {
 export function periodRange(key, today = todayStr()) {
   const from = PERIODS[key] ? PERIODS[key][1](today) : "";
   let to = today;
-  if (key === "last") { const d = new Date(from + "T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); to = d.toISOString().slice(0, 10); }
+  if (key === "last") { const d = new Date(from + "T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); to = todayStr(d); }
   return { from, to, label: PERIODS[key]?.[0] || "Tümü" };
 }
 

@@ -135,16 +135,14 @@ export function applyFuelPay(d, fields, text = "") {
 
 // Müşterinin mazot hesabı (litre): hak edilen (sefer × L) − alınan (araca verilen + depoya alınan)
 export function customerFuelLedger(d, customerId, sources = {}) {
-  const works = (sources.works ?? d.work_records ?? []).filter(isActive).filter((w) => w.customer_id === customerId && Number(w.customer_fuel_allowance_l) > 0);
-  const fuel = (sources.fuel ?? d.fuel_records ?? []).filter(isActive).filter((f) => f.fuel_source === "Müşteri Verdi" && f.customer_id === customerId);
-  const tank = (sources.tank ?? d.fuel_tank_movements ?? []).filter(isActive).filter((m) => m.move_type === "GİRİŞ" && m.customer_id === customerId);
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const earned = r1(works.reduce((n, w) => n + Number(w.customer_fuel_allowance_l), 0));
-  const received = r1(fuel.reduce((n, f) => n + (Number(f.liters) || 0), 0) + tank.reduce((n, m) => n + (Number(m.liters) || 0), 0));
-  const trips = works.reduce((n, w) => n + (w.unit === "Sefer" ? Number(w.quantity) || 0 : 0), 0);
-  const units = {};
-  for (const w of works) units[w.unit] = Math.round(((units[w.unit] || 0) + (Number(w.quantity) || 0)) * 100) / 100;
-  return { earned, received, balance: r1(earned - received), trips, units, works: works.length, receipts: fuel.length + tank.length };
+  const statement=customerFuelStatement(d,customerId,{sources,today:sources.today,allowUndated:true});
+  const current=statement.all_rows.filter(r=>r.valid&&r.date<=statement.as_of_date),works=current.filter(r=>r.target==='work'),units={};
+  for(const w of works)units[w.unit]=((Math.round((units[w.unit]||0)*1000))+Math.round((Number(w.quantity)||0)*1000))/1000;
+  const result={earned:statement.current_earned_l,received:statement.current_received_l,balance:statement.current_balance_l,trips:statement.current_trips,units,works:works.length,receipts:current.length-works.length};
+  // Preserve the enumerable legacy API. Undated historical callers are explicitly
+  // provisional; bounded statements never invent a date for those records.
+  Object.defineProperty(result,'quality_issues',{value:statement.quality_issues,enumerable:false});
+  return result;
 }
 // Müşteriye gönderilecek mazot ekstresi (düz metin): tarih sırasıyla hak edilen seferler ve alınan mazot
 export function fuelStatementText(d, customerId, options = {}) {
@@ -159,9 +157,9 @@ export function fuelStatementText(d, customerId, options = {}) {
   });
   return [`${c.name} — mazot hesabı (${statement.from?tr(statement.from):'başlangıç'} – ${tr(statement.to)})`,...fuelStatementSummary(statement).map(([k,v])=>k+': '+v),...lines,`Seçili dönem — Hak edilen: ${fuelLitersText(statement.period_earned_l)} · Alınan: ${fuelLitersText(statement.period_received_l)} · Kalan: ${fuelLitersText(statement.closing_balance_l)} (dönem sonu)`,...(statement.quality_issues.length?['UYARI: Litre verisi/kaynak tutarlılığı doğrulanamadı; kaynakları inceleyin.']:[])].join('\n');
 }
-export function fuelLedgers(d) {
+export function fuelLedgers(d, {today} = {}) {
   return live(d, "customers").filter((c) => hasFuelRules(c) || live(d, "work_records").some((w) => w.customer_id === c.id && Number(w.customer_fuel_allowance_l) > 0))
-    .map((c) => ({ id: c.id, name: c.name, ...customerFuelLedger(d, c.id) }));
+    .map((c) => ({ id: c.id, name: c.name, ...customerFuelLedger(d, c.id, {today}) }));
 }
 
 // Aynı yapıştırmada iki kez bildirilmiş iş: aynı tarih + araç + birim + miktar + malzeme/güzergâh

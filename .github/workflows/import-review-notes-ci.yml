@@ -154,6 +154,17 @@ jobs:
           node tests/fuel-statement-regression162.test.mjs
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --baseline-ref ff9b588c9b3aa3d6c88cacaf407a69e174e617c0 --baseline-version 'SAHAPRO SOLO v3.10.59' --artifacts /tmp/fuel162-upgrade
 
+      - name: Prove Istanbul midnight receipt rejection on unchanged a95da89
+        run: |
+          baseline=$(mktemp -d)
+          git archive a95da8952153dd7cc09ccb529395f1aa5bcf926c -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          cp tests/fuel-final-acceptance163.test.mjs "$baseline/tests/"
+          if (cd "$baseline" && FUEL_BOUNDARY_ONLY=1 node tests/fuel-final-acceptance163.test.mjs) > /tmp/fuel163-baseline.log 2>&1; then
+            echo 'Expected local midnight rejection was not reproduced'; exit 1
+          fi
+          grep -q 'LOCAL_RECEIPT_DATE' /tmp/fuel163-baseline.log
+          node tests/fuel-final-acceptance163.test.mjs
+
       - name: Prove manual unit restriction on unchanged v3.10.58 and verify installed upgrade
         run: |
           baseline=$(mktemp -d)
