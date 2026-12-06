@@ -1,3 +1,4 @@
+import {confirmCustomerFuelReceipt} from './fuel-receipt-review.js';
 import {rentalAccount,rentalOwnerPatch,rentalCostURL} from './rental-core.js';
 import {linkedPaidFuel} from './customer-paid-fuel.js';
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
@@ -200,6 +201,7 @@ async function fuelForm(ctx) {
     if (!val.fuel_source) return toast("Yakıtın kaynağını seçin", "err");
     const byCust = val.fuel_source === "Müşteri Verdi";
     if (byCust && !val.customer_id) return toast("Mazotu veren müşteriyi seçin", "err");
+    if(byCust&&!await confirmCustomerFuelReceipt(db,val.customer_id,Number(val.liters)))return;
     await save.saveNew(
       "fuel_records",
       {
@@ -379,6 +381,7 @@ async function tank(ctx) {
     if (total && !unit_price) unit_price = Math.round((total / liters) * 100) / 100;
     if (isIn && val.supplier_id && !total) return toast("Veresiye için toplam tutar girin", "err");
     if (isIn && val.supplier_id && val.customer_id) return toast("Petrolcü veya müşteri: yalnız birini seçin", "err");
+    if(isIn&&val.customer_id&&!await confirmCustomerFuelReceipt(db,val.customer_id,liters))return;
     try {
       const rec = await db.saveNew(
         "fuel_tank_movements",

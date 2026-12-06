@@ -1446,13 +1446,14 @@ export async function augment(ctx) {
       const R = await import("./assistant-rules.js");
       const d0 = customerData;
       const rules = R.fuelRulesOf(me);
-      const L = R.customerFuelLedger(d0, id);
+      const FS=R.customerFuelStatement(d0,id);
+      const L = {...R.customerFuelLedger(d0, id),earned:FS.current_earned_l,received:FS.current_received_l,balance:FS.current_balance_l};
       if (me && (rules.length || L.works)) {
         const unitTxt = Object.entries(L.units || {}).map(([u, q]) => `${q} ${String(u).toLocaleLowerCase("tr-TR")}`).join(", ") || "0 iş";
         const html = `<section class="card" data-customer-fuel-account><h2>⛽ Mazot hesabı</h2>
           ${rules.map((r) => `<p class="small">• ${esc(String(r.per))} L / ${esc(String(r.unit || "Sefer").toLocaleLowerCase("tr-TR"))}${r.match ? " · " + esc(r.match) : " · tüm işleri"} · ${r.only_pay !== false ? "ücret yalnız mazot" : "para + mazot"}${r.from || r.to ? " · " + esc(r.from || "…") + " → " + esc(r.to || "…") : ""}</p>`).join("") || '<p class="small muted">Kural yok (Kartı Düzenle → Mazotla ödeme kuralları)</p>'}
-          <p><b>${esc(unitTxt)}</b> → <b>${L.earned} L</b> hak edildi · <b>${L.received} L</b> alındı</p>
-          <p style="font-size:17px">${L.balance > 0 ? `Kalan mazot alacağı: <b>${L.balance} L</b>` : L.balance < 0 ? `Fazla alınan: <b>${-L.balance} L</b>` : "Hesap kapalı ✓"}</p>
+          ${R.fuelStatementSummary(FS).map(([k,v])=>`<p>${esc(k)}: <b>${esc(v)}</b></p>`).join('')}
+          ${FS.quality_issues.length?'<p class="notice warn">Litre/kaynak tutarlılığı doğrulanamadı. Belirsiz bakiye sıfır değildir.</p>':''}
           <p class="muted small">Mazot alınca: Yakıt → kaynak "Müşteri Verdi" (araca) ya da Depo Tankı → GİRİŞ "Müşteriden" (depoya). Asistana "${esc(me.name)}'tan 300 litre mazot aldık" yazabilirsiniz.</p>
           <button class="btn block" data-fuelshare>📤 Mazot ekstresini paylaş (WhatsApp)</button>
           ${rules.length ? `<button class="btn block" style="margin-top:6px" data-go="#/mazot-hesaplari/${esc(id)}">🔎 Eski işleri incele (toplu uygulama yok; tek tek önizleme ve onay)</button>` : ""}</section>`;
@@ -1769,7 +1770,7 @@ async function customerWorks(ctx, id, d) {
   const { customerLedgerMovements } = await import("./collect-core.js");
   const bal = Math.round(customerLedgerMovements(d, id).reduce((n, m) => n + (Number(m.amount) || 0), 0) * 100) / 100;
   // Mazot alacağı TL bakiyeye dahil değildir; rozet ikisini ayrı gösterir (0 ₺ "hesap kapandı" sanılmasın)
-  const fuelBal = await (async () => { const R0 = await import("./assistant-rules.js"); return R0.fuelRulesOf(me).length || (d.work_records || []).some((w) => !w.deleted_at && w.customer_id === id && Number(w.customer_fuel_allowance_l) > 0) ? R0.customerFuelLedger(d, id).balance : 0; })();
+  const fuelBal = await (async () => { const R0 = await import("./assistant-rules.js"); return R0.fuelRulesOf(me).length || (d.work_records || []).some((w) => !w.deleted_at && w.customer_id === id && Number(w.customer_fuel_allowance_l) > 0) ? R0.customerFuelStatement(d, id).current_balance_l : 0; })();
   const today = new Date().toISOString().slice(0, 10);
   const PER = { month: ["Bu ay", today.slice(0, 8) + "01"], m3: ["Son 3 ay", core.addDays(today, -90)], all: ["Tümü", ""] };
   const fmt = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
@@ -1845,16 +1846,13 @@ async function customerDashboard(ctx, id, d) {
       ${R.scopeNote ? ui.notice("info", R.scopeNote) : ""}
       ${R.financialIssues.length ? ui.notice("warn", `${R.financialIssues.length} işte hakediş kaynağı doğrulanamadı. Kayıtlı tutarlar korunarak gösterildi; fatura öncesi Veri Sağlığı ve kaynak işi kontrol edin.`) : ""}
       ${PM.fuel ? `<div class="card" data-fuelpanel style="margin:0 0 10px;border-left:4px solid #c98a00;padding:12px">
-        <div class="small strong">⛽ Mazot hesabı <span class="muted tiny">(tüm zamanlar · bugün itibarıyla)</span></div>
-        <div class="row between" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span>Hak edilen mazot</span><b>${fmt1(PM.fuel.earned)} L</b></div>
-        ${PM.fuel.basis ? `<div class="muted tiny" style="text-align:right">${esc(PM.fuel.basis)}</div>` : ""}
-        <div class="row between" style="gap:8px;flex-wrap:wrap"><span>Alınan mazot</span><b>− ${fmt1(PM.fuel.received)} L</b></div>
-        <div class="row between" style="gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
-          <span class="strong">${PM.fuel.balance >= 0 ? "Kalan mazot alacağı" : "Fazla alınan mazot (müşteriye borç)"}</span>
-          <b style="font-size:24px;overflow-wrap:anywhere">${fmt1(Math.abs(PM.fuel.balance))} L</b></div>
-        ${PM.fuel.onlyPay ? `<div class="small" style="margin-top:6px">ℹ️ <b>Bu işler mazotla ödenir. TL bakiye, mazot alacağını içermez.</b>${R.balanceNow <= 0 && PM.fuel.balance > 0 ? " TL bakiyenin 0 olması hesabın kapandığı anlamına gelmez: kalan mazot alacağı yukarıda." : ""}</div>`
-          : PM.fuel.mixedPay ? `<div class="small" style="margin-top:6px">ℹ️ Bu müşteride işin bir kısmı TL, bir kısmı mazotla ödenir: <b>TL bakiye mazot alacağını içermez</b>, iki hesap ayrı izlenir.</div>` : ""}
-        ${per !== "all" ? `<div class="muted tiny" style="margin-top:4px">Seçili dönemde (${esc(rg.label)}) hak edilen: ${fmt1(PM.fuel.periodEarned)} L · alınan: ${fmt1(PM.fuel.periodReceived)} L — yukarıdaki hesap dönemden bağımsızdır.</div>` : ""}
+        <div class="small strong">⛽ Mazot hesabı · dönem ve güncel bakiye ayrı</div>
+        ${PM.fuel.summary.map(([k,v])=>`<div class="row between" style="gap:8px;flex-wrap:wrap"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+        ${PM.fuel.basis?`<div class="small">${esc(PM.fuel.basis)}</div>`:''}
+        <p class="small">${PM.fuel.balance==null?'Bakiye doğrulanamadı':PM.fuel.balance<0?'Fazla alınan mazot (müşteriye borç)':'Kalan mazot alacağı'} · TL bakiye mazot alacağını içermez.</p>
+        ${R.fuelStatement.quality_issues.length?ui.notice('warn','Litre/kaynak tutarlılığı doğrulanamadı; belirsiz miktar sıfır değildir. Kaynakları inceleyin.'):''}
+        <button class="btn block" data-fuel-period-share>Seçili dönemin mazot ekstresini paylaş</button>
+        <details><summary>Seçili dönemin litre hareketleri</summary>${R.fuelStatement.dated_rows.map(r=>`<p>${esc(core.trDate(r.date))} · ${r.target==='work'?'Hak edilen':r.target==='tank'?'Depo teslimatı':'Araç teslimatı'} · ${esc(CR.fuelLitersText(r.valid?(r.target==='work'?r.earned_l:r.received_l):null))} · Bakiye ${esc(CR.fuelLitersText(r.balance_l))}</p>`).join('')}</details>
       </div>` : ""}
       <div class="small strong">Seçili dönem: ${esc(rg.label)} <span class="muted tiny">(${esc(rg.from ? core.trDate(rg.from) : "başlangıç")} – ${esc(core.trDate(rg.to))})</span></div>
       <div class="statgrid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px">
@@ -1878,6 +1876,7 @@ async function customerDashboard(ctx, id, d) {
       <label class="history-check small"><input type="checkbox" data-dphotos> Fiş fotoğraflarını ekle</label>
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary grow" data-dpdf="customer">📤 Müşteriye PDF</button><button class="btn grow" data-dpdf="internal">📄 İç rapor (yaşlandırmalı)</button></div>
       <div class="muted tiny" style="margin-top:4px">PDF: müşteri ve dönem, özet, 12 aylık grafik, iş dökümü (tarih, araç, operatör, iş, miktar, nereden→nereye, malzeme, ton, fiş no, birim fiyat, tutar), iş türü ve araç toplamları, tahsilatlar, cari ekstre, açık kalemler${R.fuel ? ", mazot hesabı" : ""}${R.cheques.length ? ", çek/senet" : ""}.</div>`;
+    sec.querySelector('[data-fuel-period-share]')?.addEventListener('click',async()=>{try{const A=await import('./assistant-rules.js');const text=A.fuelStatementText(d,id,{from:rg.from,to:rg.to,subs,today:core.todayStr()});await (await import('./ui.js')).shareText(text,'Mazot ekstresi');}catch(e){toast(e.message,'err');}});
     for (const b of sec.querySelectorAll("[data-dper]")) b.onclick = () => { per = b.dataset.dper; draw(); };
     sec.querySelector("[data-dsubs]")?.addEventListener("click", () => { subs = !subs; draw(); });
     for (const b of sec.querySelectorAll("[data-dpdf]"))
