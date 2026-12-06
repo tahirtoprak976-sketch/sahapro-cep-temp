@@ -54,3 +54,6 @@ phone-recovery-adapter.mjs connects the candidate UI/controller to the actual ro
 
 ## Explicit cancellation candidate
 The draft recovery_cancel RPC locks the verified head and the exact grant, refuses a committed event or changed head, marks the grant cancelled, and removes only that exact uncommitted staging run (not verified records/files). Retrying the same cancellation is idempotent. The journal clears its pending marker only with exact authenticated cancellation proof and never advances the original cursor. The controller requires explicit local reauthentication. A new recovery still needs a new review and owner-issued grant. No production cancellation was performed. A phone UI entry point for cancellation and the normal runner pending guard are release requirements.
+
+## Integrated isolated release candidate
+stage-recovery-release.mjs assembles v3.10.60 only in a clean disposable /tmp/TEST-solo-recovery-* git worktree. It mounts the actual menu, prevents the normal runner starting while a recovery intent exists, adds explicit cancellation, and atomically caches the full phone recovery module graph. It regenerates hashes of intentional candidate changes and retains unrelated pins and existing integrity checks. Production checkout and worker remain unchanged. The release candidate must pass installed upgrade and mocked recovery before deployment.

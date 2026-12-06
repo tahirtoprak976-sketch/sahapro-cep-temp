@@ -27,14 +27,15 @@ export async function mountPhoneRecovery(host){
   if(!lock||!await current()||updateRisk(screen()).busy)throw Error('RECOVERY_HELD');
   const release=startActivity('central-mirror-recovery');try{return await fn();}finally{release();}
  });
- const controller=createRecoveryController({journal,withLock,current,call,capture:capturePlan,publish:publishMirror,reviewOwner:args=>requestReviewedGrant({...args,call}),reauth:()=>reauth('Merkezi kopyanın güvenli kurtarılması')});
+ const baseController=createRecoveryController({journal,withLock,current,call,capture:capturePlan,publish:publishMirror,reviewOwner:args=>requestReviewedGrant({...args,call}),reauth:()=>reauth('Merkezi kopyanın güvenli kurtarılması')});
+ const controller=Object.fromEntries(['start','checkPending','cancelPending'].map(k=>[k,async(...args)=>{const result=await baseController[k](...args);window.dispatchEvent(new Event('sp-central-mirror'));return result;}]));
  const view=await withLock(async()=>{
   const local=await journal.read();
   if(local.pending)return {pending:true,review:null};
   const plan=await capturePlan(),review=await requestServerReview({call,plan,cursor:local.cursor});return {pending:false,review};
  });
  if(!host.isConnected||!await current())throw Error('RECOVERY_HELD');
- const ui=mountRecoveryReview(host,{binding,review:view.review,controller});
+ const ui=mountRecoveryReview(host,{binding,review:view.review,controller,pending:view.pending});
  if(view.pending){const message=host.ownerDocument.createElement('p');message.textContent='Önceki aktarımın makbuzunu kontrol edin. Yeni aktarım başlatılmadı.';ui.prepend(message);}
  return ui;
 }
