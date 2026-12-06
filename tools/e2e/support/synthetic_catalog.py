@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 
 def install_catalog(page, base):
     assert urlparse(base).hostname in ('127.0.0.1','localhost','::1'), 'Local TEST catalog only'
+    base=base.split('index.html')[0]
     page.goto(base.rstrip('/')+'/README.md')
     page.evaluate('''async()=>{const db=await import('./js/db.js');
       if((await db.listActive('vehicles')).length||(await db.listActive('personnel')).length)throw Error('TEST catalog requires an empty isolated browser database');

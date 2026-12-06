@@ -20,6 +20,10 @@ const INFERRED=(value,reason)=>({value,level:'CIKARIM',reason,source:'source_con
 export const sourceProof=row=>row?.[PROOF]||null;
 // Ephemeral phone provenance: never serialized into a business record or trusted from a model.
 export function carrySourceProof(row,proof){if(proof)row[PROOF]=proof;return row;}
+// Strip transport-only references at the durable task/review boundary, after phone validation.
+export function withoutSourceReferences(plan){
+ const clean={...plan};for(const group of ['works','fuel'])if(Array.isArray(clean[group]))clean[group]=clean[group].map(row=>Object.fromEntries(Object.entries(row).filter(([key])=>!['source_id','source_range'].includes(key))));return clean;
+}
 export function registeredMatches(d,store,text){
  const t=compact(text),singular={customers:'customer',sites:'site',vehicles:'vehicle',quarries:'quarry',dump_sites:'dump_site'}[store];
  const plateMatch=r=>{const p=/^(\d{2})([a-z]{1,3})(\d{2,5})$/.exec(compact(r.plate));return !!p&&new RegExp('(?:^|[^a-z0-9])'+p.slice(1).join('\\s*')+'(?![a-z0-9])','i').test(foldTr(String(text)));};
@@ -156,7 +160,7 @@ export function sourceCandidates(message,d,today,rulesText=''){
 }
 export function prepareSourcePlan(plan,{message,d,today,rules=''}){
  if(/SP1:|\[DÜZELTME\]/.test(message)||plan.answer&&!plan.works?.length&&!plan.fuel?.length||!['works','fuel'].some(k=>Array.isArray(plan[k])))return plan;
- const candidates=sourceCandidates(message,d,today,rules);if(!candidates.works.length&&!candidates.fuel.length)return plan;
+ const candidates=sourceCandidates(message,d,today,rules);if(!candidates.works.length&&!candidates.fuel.length){const value={...plan};for(const group of ['works','fuel'])if(Array.isArray(value[group]))value[group]=value[group].map(r=>{if(r.source_id==null&&r.source_range==null)return r;const clean={...r};delete clean.source_id;delete clean.source_range;return carrySourceProof(clean,{fields:{},ambiguousSource:true});});return value;}
  const result={...plan},blocks=whatsappSourceBlocks(message,today);
  const scopeCandidatesFor=r=>{
   if(!r.quote){
@@ -209,7 +213,7 @@ export function prepareSourcePlan(plan,{message,d,today,rules=''}){
    // preserve each source's card. Unpriced duplicate proposals add no business evidence.
    const covered=scopes.length>1&&scopes.every(id=>candidates[group].some(c=>sourceProof(c).scope.sourceId===id&&Number(c.quantity??c.liters)===Number(r.quantity??r.liters)&&(!r.unit||r.unit===c.unit)));
    if(covered&&!['unit_price','amount','total','cost'].some(k=>r[k]!=null))continue;
-   if(scopes.length!==1&&blocks.filter(b=>b.sender).length>1){
+   if(r.source_id!=null||r.source_range!=null||scopes.length!==1&&blocks.filter(b=>b.sender).length>1){
     const value={...r};delete value.source_id;delete value.source_range;
     carrySourceProof(value,{fields:{},ambiguousSource:true});output.push(value);
    }else output.push(r);

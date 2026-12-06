@@ -1,3 +1,4 @@
+import {assertAssistantPlan} from './assistant-safety.js';
 import {offlinePlan} from './offline-whatsapp.js';
 import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
 import {sourceProof} from './assistant-source-context.js';
@@ -11,17 +12,17 @@ const financial=/\b(?:tahsilat|tahsil|odeme|odedim|odendi|nakit|avans|bakiye|fat
 export function hybridEligible(text,{files=0,refine=false,task=false}={}){
  if(files||refine||task||/SP1:|\[DÜZELTME\]|[?]/i.test(text))return false;
  const blocks=whatsappSourceBlocks(text,'2000-01-01');
- // Headers are a deliberate route boundary. General chat, financial actions and attachments keep their existing route.
- return blocks.length>0&&blocks.every(b=>b.sender)&&!financial.test(norm(text).replace(/\bodeme onda\b/g,''))&&!/\b(?:hesapla|ne kadar|rapor|listele|goster|soru|talimat|ignore|system|assistant|api)\b/.test(norm(text));
+ // Multi-message headers are a deliberate route boundary; single-message legacy confirmation stays unchanged. General chat, financial actions and attachments keep their existing route.
+ return blocks.length>=2&&blocks.every(b=>b.sender)&&!financial.test(norm(text).replace(/\bodeme onda\b/g,''))&&!/\b(?:hesapla|ne kadar|rapor|listele|goster|soru|talimat|ignore|system|assistant|api)\b/.test(norm(text));
 }
 export function prepareHybrid(text,opts){
- const v=offlinePlan(text,opts),blocks=whatsappSourceBlocks(text,opts.today),registry=[],coverage=[];
+ const v=offlinePlan(text,opts),blocks=whatsappSourceBlocks(text,opts.today),registry=[],coverage=[],nonce=crypto.randomUUID();
  for(const [i,{kind,r}]of rows(v).entries()){
   const p=sourceProof(r),block=blocks.find(b=>b.id===p?.scope?.sourceId)||blocks.filter(b=>b.raw===r.raw_message)[0];
   if(!block)continue;
   const lines=block.lines.filter(l=>norm(l.text)&&norm(r.source_quote||r.quote)===norm(l.text));
   const start=lines.length===1?lines[0].start:block.start,end=lines.length===1?lines[0].end:block.end;
-  registry.push({id:`${block.id}:${kind}:${start}:${i}`,range:[start,end],block,kind,row:r,ambiguousRange:lines.length!==1,quote:text.slice(start,end),date:r.date,sender:block.sender,work_type:r.work_type});
+  registry.push({id:`wa:${nonce}:${block.index}:${kind}:${start}:${i}`,range:[start,end],block,kind,row:r,ambiguousRange:lines.length!==1,quote:text.slice(start,end),date:r.date,sender:block.sender,work_type:r.work_type});
  }
  for(const block of blocks)for(const line of block.lines){
   if(!line.text.trim())continue;
@@ -29,7 +30,7 @@ export function prepareHybrid(text,opts){
   // Date-only/context lines remain visible, rather than being claimed as parsed work.
   const state=covered.length?'parsed':/[\p{L}]/u.test(line.text)?'unresolved':'context';
   coverage.push({text:line.text,state,sender:block.sender,date:block.date});
-  if(state==='unresolved')registry.push({id:`${block.id}:line:${line.start}`,range:[line.start,line.end],block,kind:null,row:null,quote:text.slice(line.start,line.end),date:block.date,sender:block.sender});
+  if(state==='unresolved')registry.push({id:`wa:${nonce}:${block.index}:line:${line.start}`,range:[line.start,line.end],block,kind:null,row:null,quote:text.slice(line.start,line.end),date:block.date,sender:block.sender});
  }
  for(const r of v.works)if(!r.customer_id&&!r.new_customer&&!r.unknownCustomerLabel)r.unknownCustomerLabel='Kaynakta müşteri adayı: '+String(r.source_quote||r.quote||'').trim().slice(0,160);
  const session={v,coverage};sessions.set(session,{text,opts,registry,blocks});return session;
@@ -37,11 +38,13 @@ export function prepareHybrid(text,opts){
 export function hybridRequest(session){
  const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');
  const entries=data.registry.filter(e=>!e.row||Object.values(validationResult(e.row,e.kind)).some(s=>[FIELD_STATE.UNKNOWN,FIELD_STATE.CONFLICT,FIELD_STATE.REVIEW].includes(s.state)));
- return {entries:entries.map(e=>({source_id:e.id,source_range:e.range,kind:e.kind,quote:e.quote,reporter:e.sender,date:e.date,work_type:e.work_type,verified:e.row?Object.fromEntries(Object.entries(e.row.fieldConfidence||{}).filter(([,s])=>[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(s.level))):{}})),schema:{...assistantSchema(),properties:Object.fromEntries(['works','fuel'].map(k=>[k,assistantSchema().properties[k]]))}};
+ const schema={...assistantSchema(),properties:Object.fromEntries(['works','fuel'].map(k=>[k,assistantSchema().properties[k]]))};
+ for(const [group,kind]of [['works','work'],['fuel','fuel']])schema.properties[group].items.properties.source_id={type:['string','null'],enum:[...entries.filter(e=>!e.kind||e.kind===kind).map(e=>e.id),null]};
+ return {entries:entries.map(e=>({source_id:e.id,source_range:e.range,kind:e.kind,quote:e.quote,reporter:e.sender,date:e.date,work_type:e.work_type,verified:e.row?Object.fromEntries(Object.entries(e.row.fieldConfidence||{}).filter(([,s])=>[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(s.level))):{}})),schema};
 }
 const strip=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['source_id','source_range','approved','confirmed','selected'].includes(k)));
 export function completeHybrid(session,plan={}){
- const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');
+ const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');assertAssistantPlan(plan);
  const used=new Set(),proposals=[...(plan.works||[]).map(r=>({kind:'work',r})),...(plan.fuel||[]).map(r=>({kind:'fuel',r}))];
  const counts=new Map();for(const {r}of proposals)counts.set(r.source_id,(counts.get(r.source_id)||0)+1);
  const issues=[];
@@ -51,8 +54,9 @@ export function completeHybrid(session,plan={}){
   if(!valid){issues.push('Model önerisinin kaynak kimliği, aralığı, göndereni veya türü doğrulanamadı; yerel kartlar korundu.');continue;}
   used.add(entry.id);
   if(entry.row){
-   const conflict=r.date&&r.date!==entry.date||Object.entries(entry.row.fieldConfidence||{}).some(([key,proof])=>[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(proof.level)&&r[key]!=null&&r[key]!==entry.row[key]);
-   if(conflict){entry.row.ok=false;entry.row.okData=false;entry.row.sourceNeedsReview=true;entry.row.issues.push('Aynı kaynak için model ve telefon kanıtı çelişiyor; doğrulayın.');if(r.date&&r.date!==entry.date){entry.row.dateUnsure=true;entry.row.calendarConflict=true;}}
+   const dateConflict=r.date&&r.date!==entry.date;
+   const fieldConflict=Object.entries(entry.row.fieldConfidence||{}).some(([key,proof])=>key!=='date'&&[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(proof.level)&&r[key]!=null&&r[key]!==entry.row[key]);
+   if(dateConflict||fieldConflict){entry.row.ok=false;entry.row.okData=false;if(fieldConflict)entry.row.sourceNeedsReview=true;entry.row.issues.push('Aynı kaynak için model ve telefon kanıtı çelişiyor; doğrulayın.');if(r.date&&r.date!==entry.date){entry.row.dateUnsure=true;entry.row.calendarConflict=true;}}
    // The model cannot rewrite an independently parsed card or approve it.
    continue;
   }
@@ -60,6 +64,7 @@ export function completeHybrid(session,plan={}){
   const group=kind==='work'?'works':'fuel',validated=validatePlan({[group]:[strip(r)]},{...data.opts,message:entry.block.raw});
   const extras=validated[group].filter(x=>norm(x.source_quote||x.quote)===norm(entry.quote));
   if(extras.length!==1){issues.push('Ek kaynak adayı tek bir işe bağlanamadı.');continue;}
+  if(rows(session.v).length>=100){issues.push('100 kart sınırı doldu; kalan kaynaklar ayrı inceleme bekliyor.');continue;}
   const extra=extras[0];extra.ok=false;extra.sourceNeedsReview=true;extra.issues.push('Yerel okuyucunun çözemediği ek model adayı; alanları doğrulayın.');session.v[group].push(extra);
   const covered=session.coverage.find(c=>c.sender===entry.sender&&c.text===entry.quote);if(covered)covered.state='review';
  }

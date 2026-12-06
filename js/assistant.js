@@ -7,7 +7,7 @@ import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './ass
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
 import {saveMaintenanceReview} from './maintenance-review-db.js';
 import {strongReviewOnce,preserveFirstReviewHolds,localFallbackAllowed} from './assistant-resilience.js';
-import {sourceContextHints} from './assistant-source-context.js';
+import {sourceContextHints,withoutSourceReferences} from './assistant-source-context.js';
 import {mountAssistantHub,updateHubConversation} from './assistant-hub-ui.js';
 import {mountConfidenceInputs,clearRuleConfidence,paintRuleConfidence} from './assistant-confidence-ui.js';
 import {priceVehicleContext} from "./core.js";
@@ -223,7 +223,7 @@ export async function screen(ctx) {
     const next = [...(append?files:files.filter(f=>f._rec)), ...picker.files];
     if (next.length > attachmentLimit) { picker.value = ""; attachmentError = "En fazla 20 dosya seçin. Önceki ekler korunuyor; yeni seçim alınmadı. Yeniden seçin veya ekleri temizleyin."; showThumbs(); return toast(attachmentError, "err"); }
     filesPending=true;fileControls(true);
-    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;picker.value="";attachmentError=""; }
+    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; if(prepared.filter(isTransfer).length>1)throw Error('Aynı anda yalnız bir şoför aktarım paketi seçin; kopya paketler dahil ayrı ayrı inceleyin. Önceki ekler korunuyor.'); const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;picker.value="";attachmentError=""; }
     catch (e) { if(generation===filesGeneration){attachmentError=e.message;picker.value="";showThumbs();toast(attachmentError,"err");}return; }
     finally { if(generation===filesGeneration){filesPending=false;fileControls(false);} }
     showThumbs();
@@ -334,7 +334,7 @@ export async function screen(ctx) {
     let turn;
     try{
       const d=await db.dumpAll(),{offlinePlan}=await import('./offline-whatsapp.js'),{effectiveRules}=await import('./assistant-rules.js');
-      const v=offlinePlan(source,{d,today:todayStr(),rules:effectiveRules(await db.metaGet('assistant_rules'))});
+      const v=offlinePlan(source,{d,today:todayStr(),rules:effectiveRules(await db.metaGet('assistant_rules')),negatives:(await db.metaGet('ai_negative_aliases'))||[]});
       if(!root.isConnected)return;
       if(!v||!(v.works.length+v.fuel.length)){showAssistantRequestError(qs('[data-out]',root),'Yerel okuyucu bu metinde iş / araç yakıtı taslağı bulamadı. Para hareketi veya belge okunmuş sayılmadı; mesaj ve mevcut kartlar korunuyor.');return;}
       const previous=await readTask(db);if(resume&&(previous?.id!==resume.id||previous?.rev!==resume.rev||!taskOpen(previous)))throw Error('Görev değişti; güncel isteği açın.');turn=await conversation.begin('Yerel okuma: '+source);
@@ -570,7 +570,7 @@ export async function screen(ctx) {
       if(hybridMode){
         const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
         const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
-        const session=prepareHybrid(message,{d,today,rules});
+        const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
         const {withAssistantModelFallback}=await import('./ai-gemini.js');
         const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
         requestScope.check();if(!msgEl.isConnected)return;
@@ -679,6 +679,7 @@ export async function screen(ctx) {
       if(agentResult)agentResult={...agentResult,plan};
       const savedRules=effectiveRules(await db.metaGet("assistant_rules"));
       const v = validatePlan(plan, { message: vmsg, d, today, photoCount: images.length, negatives, rules:savedRules });
+      plan=withoutSourceReferences(plan);if(agentResult)agentResult={...agentResult,plan};
       v._businessRulesSnapshot=savedRules;preserveFirstReviewHolds(v,secondReview.holds);v._strongReviewNote=secondReview.note;
       v._draftOperation=refine?.v._draftOperation||(localStarter?'draft:'+chatTurn.id:null);
       v.rawCount = useGemini ? Object.values(plan || {}).filter(Array.isArray).reduce((n, a) => n + a.length, 0) : null;

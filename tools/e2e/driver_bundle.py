@@ -23,7 +23,7 @@ with sync_playwright() as p:
  incoming=[{'name':f['name'],'mimeType':f['mimeType'],'buffer':base64.b64decode(f['base64'])} for f in packet['files']];assert incoming[0]['name'].endswith('.sahapro.zip');assert b'SP1:' in incoming[0]['buffer']
  print('PASS clean native share has readable caption without SP1, original signed code in attachment, two ordered photos; cancel preserves pending row',flush=True)
  def page():
-  pg.goto(U+'index.html#/akilli-asistan');pg.reload();pg.wait_for_selector('[data-photos]')
+  pg.goto(U+'index.html#/akilli-asistan');pg.reload();pg.wait_for_selector('[data-photos]');pg.click('[data-new-chat]');pg.locator('.sheet [data-x="1"]').click();pg.wait_for_function("()=>document.querySelectorAll('[data-kind]').length===0")
  def preview(fs):
   page();pg.set_input_files('[data-photos]',fs);pg.fill('[data-msg]',packet['text']);pg.click('[data-ask]');pg.wait_for_selector('[data-kind=work]')
  preview(incoming);assert pg.locator('[data-kind=work]').count()==1;assert pg.locator('[data-kind=collection]').count()==1;assert not pg.locator('[data-kind=collection] [data-pick]').is_checked();assert 'SAHAPRO tek paket' in pg.inner_text('[data-thumbs]');pg.locator('[data-kind=work] [data-pick]').check();pg.locator('[data-kind=collection] [data-pick]').check();pg.click('[data-save]');pg.wait_for_function("() => !document.querySelector('[data-kind=work]')")

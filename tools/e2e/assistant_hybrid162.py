@@ -10,9 +10,9 @@ with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  for scenario in ['correct','wrong_date_and_forged','empty','reused','api_error','cancel']:
   c=b.new_context(viewport={'width':390,'height':844});c.add_init_script("localStorage.setItem('sp_role','boss');localStorage.setItem('sp_assistant_details_v1','expanded')")
-  p=c.new_page();p.clock.set_fixed_time(datetime(2026,11,4,12,tzinfo=timezone.utc));calls=[];pending=[];errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  p=c.new_page();p.clock.set_fixed_time(datetime(2026,11,4,12,tzinfo=timezone.utc));calls=[];wire=[];pending=[];errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   def mock(route):
-   body=json.loads(route.request.post_data);calls.append(body)
+   body=json.loads(route.request.post_data);calls.append(body);wire.append(len(route.request.post_data.encode()))
    if scenario=='cancel':pending.append(route);return
    if scenario=='api_error':route.fulfill(status=403,content_type='application/json',body=json.dumps({'error':{'message':'TEST denied'}}));return
    text=body['contents'][0]['parts'][0]['text'];entries=json.loads(text[text.index('[{'):]);plan={'works':[],'fuel':[]}
@@ -44,5 +44,5 @@ with sync_playwright() as w:
    assert 'source_id' not in json.dumps(task) and 'source_range' not in json.dumps(task)
   assert len(calls)==1,(scenario,len(calls));assert p.evaluate(snap)==before;assert not errors,errors
   assert 'Lena' not in json.dumps(calls,ensure_ascii=False)
-  print('PASS',scenario,'20 messages, complete coverage, no business writes, one mocked request',flush=True);c.close()
+  print(json.dumps({'scenario':scenario,'messages':20,'coverageComplete':True,'businessWrites':0,'mockRequests':len(calls),'wireBytes':wire,'agentRounds':0,'realGemini':False}),flush=True);c.close()
  b.close()

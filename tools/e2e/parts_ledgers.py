@@ -15,11 +15,11 @@ with sync_playwright() as p:
  pg.wait_for_function("()=>document.querySelector('[data-part-form]')?.dataset.partFilesReady==='1'")
  pg.reload();pg.wait_for_selector('[name=description]');assert pg.input_value('[name=description]')=='TEST Akü';assert 'TEST-garanti.png' in pg.locator('[data-file-preview]').inner_text()
  pg.locator('[data-part-form] [type=submit]').click();pg.wait_for_function("()=>document.querySelector('[data-add-files]')||document.querySelector('[data-part-error]')?.textContent");assert pg.locator('[data-add-files]').count(),pg.locator('#screen').inner_text()
- assert '6.000' in pg.locator('#screen').inner_text();assert pg.locator('[data-attachments] img').count()==1;pg.screenshot(path='/tmp/solo-v3958-parts.png',full_page=True)
+ pg.locator('[data-attachments] img').wait_for(state='attached');assert '6.000' in pg.locator('#screen').inner_text();assert pg.locator('[data-attachments] img').count()==1;pg.screenshot(path='/tmp/solo-v3958-parts.png',full_page=True)
  result=pg.evaluate("""async()=>{const db=await import('./js/db.js'),C=await import('./js/costs-core.js'),E=await import('./js/enterprise-core.js');const d=await db.dumpAll(),parts=d.maintenance_parts.filter(r=>r.tracking);return {parts,expenses:d.expense_records,atts:await db.getAll('attachments'),cost:C.costTotals(C.costRows(d)).total,ledger:E.costLedger(d).reduce((n,r)=>n+r.gross,0)}}""")
  assert len(result['parts'])==1 and len(result['expenses'])==1 and len(result['atts'])==1 and result['cost']==6000 and result['ledger']==6000;assert result['atts'][0]['size']==len(image)
  pid=result['parts'][0]['id'];eid=result['expenses'][0]['id']
- pg.click('[data-go="#/gider/'+eid+'"]');pg.wait_for_selector('[data-go="#/yedek-parca/'+pid+'"]');pg.click('[data-go="#/yedek-parca/'+pid+'"]');pg.wait_for_selector('[data-add-files]')
+ pg.click('[data-go="#/gider/'+eid+'"]');pg.wait_for_selector('[data-go="#/yedek-parca/'+pid+'"]',state='attached');pg.locator('[data-go="#/yedek-parca/'+pid+'"]').evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}');pg.click('[data-go="#/yedek-parca/'+pid+'"]');pg.wait_for_selector('[data-add-files]')
 
  pg.evaluate("async x=>{const db=await import('./js/db.js');await db.draftSave('spare-part-new:'+x.vehicle,{key:x.key,fields:{description:'TEST response lost'},files:[]})}",{'vehicle':ids['vehicle'],'key':result['parts'][0]['request_id']})
  pg.goto(U+'index.html#/yedek-parca/new?vehicle_id='+ids['vehicle']);pg.wait_for_selector('[data-add-files]');assert pg.url.endswith('/'+pid)
@@ -27,7 +27,7 @@ with sync_playwright() as p:
  pg.set_input_files('[data-add-files] [name=documents]',{'name':'TEST-garanti.png','mimeType':'image/png','buffer':image});pg.locator('[data-add-files] [type=submit]').click();pg.wait_for_function("()=>{const b=document.querySelector('[data-add-files] button[type=submit]');return b&&!b.disabled}")
  assert pg.evaluate("async()=> (await (await import('./js/db.js')).getAll('attachments')).length")==1
  for width in [320,360,768]:pg.set_viewport_size({'width':width,'height':850});assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
- pg.goto(U+'index.html#/filo/'+ids['vehicle']);pg.wait_for_selector('[data-go^="#/yedek-parca"]');pg.click('[data-tab=cost]');pg.wait_for_function("()=>document.querySelector('[data-card-content]')?.textContent.includes('Kayıtlı toplam maliyet (brüt)')");assert '6.000' in pg.locator('[data-card-content]').inner_text(),pg.locator('[data-card-content]').inner_text();pg.click('[data-go^="#/yedek-parca"]');pg.wait_for_selector('[data-parts-list]');assert 'TEST Akü' in pg.locator('[data-parts-list]').inner_text()
+ pg.goto(U+'index.html#/filo/'+ids['vehicle']);pg.wait_for_selector('[data-go^="#/yedek-parca"]',state='attached');pg.click('[data-tab=cost]');pg.wait_for_function("()=>document.querySelector('[data-card-content]')?.textContent.includes('Kayıtlı toplam maliyet (brüt)')");assert '6.000' in pg.locator('[data-card-content]').inner_text(),pg.locator('[data-card-content]').inner_text();pg.click('[data-go^="#/yedek-parca"]');pg.wait_for_selector('[data-parts-list]');assert 'TEST Akü' in pg.locator('[data-parts-list]').inner_text()
  print('PASS 2 batteries + warranty photo; draft survives reload with file; exactly one 6000 TL expense; repeated attachment deduplicates; vehicle link and 320/360/768px fit',flush=True)
  # Atomic retry, concurrency, conflict, invalid file and source edits, all on real database.
  report=pg.evaluate("""async ids=>{

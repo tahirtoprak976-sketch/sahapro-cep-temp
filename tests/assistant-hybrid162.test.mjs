@@ -1,3 +1,4 @@
+import {cleanTask} from '../js/assistant-task.js';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {hybridEligible,prepareHybrid,hybridRequest,completeHybrid,runHybrid} from '../js/assistant-hybrid.js';
 import {assistantSchema,validatePlan} from '../js/assistant-core.js';
@@ -18,3 +19,15 @@ test('empty answer and API failure preserve all cards and unresolved source line
 test('cancellation cannot publish a completed draft or produce business writes',async()=>{const s=session(),c=new AbortController();await assert.rejects(()=>runHybrid(s,{signal:c.signal,assist:async()=>{c.abort();return {};}}),{name:'AbortError'});});
 
 test('legacy prepare_plan validates supplied source refs; forged refs cannot borrow phone readiness',()=>{const c=cases[0],text=message(c),o=opts(),h=sourceContextHints(text,o.d,o.today,o.rules)[0];const row={...Object.fromEntries(Object.entries(h.fields).map(([k,v])=>[k,v.value])),date:h.date,quote:h.quote,reporter:h.reporter,source_id:h.source_id,source_range:h.source_range};const good=validatePlan({works:[row]},{...o,message:text});assert(!good.works[0].sourceNeedsReview);for(const altered of [{...row,source_id:'forged'},{...row,source_range:[0,1]}]){const bad=validatePlan({works:[altered]},{...o,message:text});assert(bad.works[0].sourceNeedsReview);assert(!bad.works[0].ok);}});
+
+test('unbound model ID with unknown sender never gets phone approval',()=>{const o=opts(),text='[1/11/2026 18:00] Unregistered: Lena Manitou 1 saat çalıştı',out=validatePlan({works:[{date:'2026-11-01',customer_id:o.d.customers[0].id,vehicle_id:o.d.vehicles[0].id,quantity:1,unit:'Saat',work_type:'Makine Çalışması',quote:text,source_id:'forged',source_range:[0,text.length]}]},{...o,message:text});assert(out.works[0].sourceNeedsReview);assert(!out.works[0].ok);});
+
+test('single-message legacy date confirmation route is retained unchanged',()=>assert(!hybridEligible(message(cases[0]))));
+
+test('durable task cleaning strips model source references after validation and retains source quote',()=>{const quote='TEST original work quote',raw={version:1,id:'TEST_TASK',chat_id:'TEST_CHAT',rev:1,status:'draft',source:quote,plan:{works:[{quote,source_id:'ephemeral',source_range:[0,10]}],fuel:[{quote,source_id:'fuel-ephemeral',source_range:[11,20]}]}};const cleaned=cleanTask(raw);assert(cleaned);assert(!JSON.stringify(cleaned).includes('source_id'));assert(!JSON.stringify(cleaned).includes('source_range'));assert.equal(cleaned.plan.works[0].quote,quote);assert.equal(raw.plan.works[0].source_id,'ephemeral');});
+
+test('source reference from an earlier identical request is not reusable',()=>{const old=hybridRequest(session()).entries.find(e=>e.kind==='work'),s=session(),v=completeHybrid(s,{works:[proposal(old)]});assert(v._offlineNotices.some(x=>x.includes('doğrulanamadı')));assert.equal(v.works.length+v.fuel.length,38);});
+
+test('hybrid respects rejected customer alias evidence read from the phone',()=>{const o=opts(),text=message(cases[0]),customer=o.d.customers.find(c=>text.toLocaleLowerCase('tr-TR').includes(c.name.toLocaleLowerCase('tr-TR')));assert(customer);o.negatives=[{alias:customer.name,target_type:'customer',target_id:customer.id}];const s=prepareHybrid(text,o),v=completeHybrid(s);assert(v.works.some(r=>!r.customer_id&&!r.ok));});
+
+for(const count of [5,10,20,50,100])test('hybrid complete coverage of '+count+' independent messages',()=>{const first=message(cases[0]);const text=Array.from({length:count},(_,i)=>first.replace('23:35','18:'+String(i%60).padStart(2,'0'))).join('\n'),v=completeHybrid(prepareHybrid(text,opts()));assert.equal(v.works.length+v.fuel.length,count);assert.equal(v._hybridCoverage.length,count);});

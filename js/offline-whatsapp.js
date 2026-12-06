@@ -65,10 +65,10 @@ function contextFor(row,block,contexts){
  const q=quoted(row);const candidates=contexts.filter(x=>{const t=norm(x.text);return t&&q&&(t.includes(q)||q.includes(t));});
  return candidates.find(x=>x.date===row.date)||candidates[0]||contexts[0];
 }
-export function offlinePlan(raw,{d,today,rules=''}){
+export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
  if(typeof raw!=='string'||!raw.trim())return null;
  if(raw.length>500000)throw Error('Mesaj çok uzun; daha küçük parçalar halinde ayrıştırın.');
- const result=validatePlan(empty(),{d,message:'',today,rules});Object.assign(result,validateExtras({},{d,message:'',today,rules}));
+ const result=validatePlan(empty(),{d,message:'',today,rules,negatives});Object.assign(result,validateExtras({},{d,message:'',today,rules,negatives}));
  for(const group of groups)result[group]=[];
  result.newCustomers=[];result._localOnly=true;result._businessRulesSnapshot=rules;result.rawCount=null;result._offlineNotices=[];
  const policy=readBatchPolicy(raw,today);
@@ -76,9 +76,12 @@ export function offlinePlan(raw,{d,today,rules=''}){
  const sourceBlocks=whatsappSourceBlocks(raw,today);
  for(const [blockIndex,block]of offlineBlocks(raw,today).entries()){
   const contexts=lineContexts(block,today);
-  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules};
+  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules,negatives};
   const primary=validatePlan(empty(),opts),rows=allRows(primary);
-  const local=analyzeMessage({id:'offline',text:block.canonical,date:today},d);
+  // The primary reader already owns complete known-sender lines. Only run the
+  // independent fallback when a nonempty line has no primary source coverage.
+  const needsFallback=contexts.some(x=>{const text=norm(x.text);return text&&!rows.some(({r})=>{const q=quoted(r);return q&&(q.includes(text)||text.includes(q));});});
+  const local=needsFallback?analyzeMessage({id:'offline',text:block.canonical,date:today},d):{rows:[],notices:[]};
   for(const n of local.notices||[])if(n.type==='payment_notice')result._offlineNotices.push('Ödeme notu iş veya tahsilat kaydı yapılmadı. Para hareketini ilgili ekrandan girin.');
   for(const row of local.rows||[]){
    if(!['work','fuel'].includes(row.kind))continue;
