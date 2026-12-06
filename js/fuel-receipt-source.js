@@ -20,7 +20,7 @@ export function fuelReceiptQuality(data,ids){
  for(const [group,rows]of groups){
   const evidence=rows[0].barter_evidence,source=evidence?.external_receipts||[],date=rows[0].date;
   if(!evidence||!Number.isFinite(evidence.external_total_liters)||source.some(r=>!Number.isFinite(r.liters)||r.liters<=0)||rows.some(r=>stableStringify(r.barter_evidence)!==stableStringify(evidence))||Math.abs(rows.reduce((n,r)=>n+Number(r.liters),0)-Number(evidence.external_total_liters))>0.000001||Math.abs(source.reduce((n,r)=>n+Number(r.liters),0)-Number(evidence.external_total_liters))>0.000001)issues.push({code:'FUEL_SOURCE_INCONSISTENT',id:group,date});
-  for(const r of source){if(!r.source_key||owners.has(r.source_key)&&owners.get(r.source_key)!==group)issues.push({code:'FUEL_SOURCE_REUSED',id:group,date});owners.set(r.source_key,group);}
+  const local=new Set();for(const r of source){if(!r.source_key||local.has(r.source_key)||owners.has(r.source_key)&&owners.get(r.source_key)!==group)issues.push({code:'FUEL_SOURCE_REUSED',id:group,date});local.add(r.source_key);owners.set(r.source_key,group);}
  }
  return issues;
 }

@@ -1,5 +1,5 @@
 // Read-only litre accounting. Historical allowances are snapshots, never rules.
-import {isActive,todayStr} from './core.js';
+import {isActive,todayStr,stableStringify} from './core.js';
 import {validDate} from './driver-delivery.js';
 import {fuelReceiptQuality} from './fuel-receipt-source.js';
 const scale=1000;
@@ -8,7 +8,7 @@ export function customerFuelStatement(d,customerId,{from='',to='',today=todayStr
  if(!validDate(today)||from&&!validDate(from)||to&&!validDate(to)||from&&from>(to||today))throw Error('Geçerli mazot ekstresi başlangıç/bitiş tarihi seçin; başlangıç bitişten sonra olamaz.');
  const ids=new Set(customerIds||[customerId]),rows=[],quality_issues=[],seen=new Map();
  const add=(store,r,value,earned)=>{
-  const identity=r.id?store+':'+r.id:null,serialized=JSON.stringify(r);
+  const identity=r.id?store+':'+r.id:null,serialized=stableStringify(r);
   if(identity&&seen.has(identity)){if(seen.get(identity)!==serialized)quality_issues.push({code:'CONFLICTING_SOURCE',store,id:r.id,date:r.date});return;}
   if(identity)seen.set(identity,serialized);
   const amount=quantity(value),dateOK=validDate(r.date);
@@ -30,7 +30,7 @@ export function customerFuelStatement(d,customerId,{from='',to='',today=todayStr
  let running=from&&invalid(date=>date<from)?null:opening;
  const dated_rows=period.map(r=>{running=running===null||!r.valid||invalid(date=>date<=r.date)?null:running+Math.round((r.earned_l-r.received_l)*scale);return {...r,balance_l:running===null?null:running/scale};});
  const periodBad=invalid(date=>(!from||date>=from)&&date<=end),openingBad=!!from&&invalid(date=>date<from),currentBad=invalid(date=>date<=today);
- return {opening_balance_l:openingBad?null:opening/scale,period_earned_l:periodBad?null:earned/scale,period_received_l:periodBad?null:received/scale,period_difference_l:periodBad?null:(earned-received)/scale,closing_balance_l:openingBad||periodBad?null:(opening+earned-received)/scale,current_earned_l:currentBad?null:sum(current,'earned_l')/scale,current_received_l:currentBad?null:sum(current,'received_l')/scale,current_balance_l:currentBad?null:(sum(current,'earned_l')-sum(current,'received_l'))/scale,period_trips:period.some(r=>r.trips===null)?null:period.reduce((n,r)=>n+Math.round((r.trips||0)*scale),0)/scale,dated_rows,as_of_date:today,from,to:end,quality_issues,all_rows:rows};
+ return {opening_balance_l:openingBad?null:opening/scale,period_earned_l:periodBad?null:earned/scale,period_received_l:periodBad?null:received/scale,period_difference_l:periodBad?null:(earned-received)/scale,closing_balance_l:openingBad||periodBad?null:(opening+earned-received)/scale,current_earned_l:currentBad?null:sum(current,'earned_l')/scale,current_received_l:currentBad?null:sum(current,'received_l')/scale,current_trips:currentBad?null:current.reduce((n,r)=>n+Math.round((r.trips||0)*scale),0)/scale,current_balance_l:currentBad?null:(sum(current,'earned_l')-sum(current,'received_l'))/scale,period_trips:period.some(r=>r.trips===null)?null:period.reduce((n,r)=>n+Math.round((r.trips||0)*scale),0)/scale,dated_rows,as_of_date:today,from,to:end,quality_issues,all_rows:rows};
 }
 export const fuelLitersText=n=>n==null?'Doğrulanamadı':Number(n).toLocaleString('tr-TR',{maximumFractionDigits:3})+' L';
-export function fuelStatementSummary(s){return [['Dönem başı devir',s.opening_balance_l],['Dönem hak edilen',s.period_earned_l],['Dönem teslimatı',s.period_received_l],['Dönem sonu alacağı',s.closing_balance_l],['Güncel hak edilen',s.current_earned_l],['Güncel teslimat',s.current_received_l],['Güncel alacağı',s.current_balance_l]].map(([label,n])=>[label,fuelLitersText(n)]);}
+export function fuelStatementSummary(s){return [['Dönem başı devir',s.opening_balance_l],['Dönem hak edilen',s.period_earned_l],['Dönem teslimatı',s.period_received_l],['Dönem sonu alacağı',s.closing_balance_l],['Güncel hak edilen',s.current_earned_l],['Güncel teslimat',s.current_received_l],['Güncel alacağı',s.current_balance_l]].map(([label,n])=>[label,fuelLitersText(n)]).concat([['Dönem sefer sayısı',s.period_trips==null?'Doğrulanamadı':String(s.period_trips)],['Toplam sefer (güncel)',s.current_trips==null?'Doğrulanamadı':String(s.current_trips)],['Güncel hesap tarihi',s.as_of_date.split('-').reverse().join('.')]]);}

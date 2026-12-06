@@ -30,7 +30,7 @@ export function assertBarterEdit(store,current,next){if(!['work_records','fuel_r
 export function assertBarterLink(data,link){
  if(!link||!uuid(link.packet_id)||!Array.isArray(link.records)||!link.records.length)fail('Mazot karşılığı kayıt bağlantısı eksik');
  const identities=new Set();for(const ref of link.records){if(!['work_records','fuel_records','fuel_tank_movements'].includes(ref.store)||identities.has(ref.store+':'+ref.id))fail('Bağlantılı kaynak tekrarlı/geçersiz');identities.add(ref.store+':'+ref.id);const r=(data[ref.store]||[]).find(r=>r.id===ref.id);if(!r||!isActive(r)||r.barter_group_id!==link.packet_id||stableStringify(barterProjection(ref.store,r))!==stableStringify(ref.fields))fail('Mazot karşılığı kayıt eksik veya değişmiş; yeniden yazılmaz');}
- if(link.evidence&&(!Array.isArray(link.evidence.external_receipts)||Math.round(link.evidence.external_receipts.reduce((n,r)=>n+r.liters,0)*1000)!==Math.round(link.received_liters*1000)))fail('Dış teslimat kaynağı toplamı uyuşmuyor');
+ if(link.evidence&&(!Array.isArray(link.evidence.external_receipts)||new Set(link.evidence.external_receipts.map(r=>r.source_key)).size!==link.evidence.external_receipts.length||link.evidence.external_receipts.some(r=>!r.source_key||!Number.isFinite(r.liters)||r.liters<=0)||Math.round(link.evidence.external_receipts.reduce((n,r)=>n+r.liters,0)*1000)!==Math.round(link.received_liters*1000)))fail('Dış teslimat kaynağı toplamı uyuşmuyor');
  const fuels=link.records.filter(r=>['fuel_records','fuel_tank_movements'].includes(r.store));if(Math.round(fuels.reduce((n,r)=>n+r.fields.liters,0)*1000)!==Math.round(link.received_liters*1000))fail('Yakıt/devrin toplamı uyuşmuyor');
 }
 export function barterPlan(value,data,{now=Date.now()}={}){

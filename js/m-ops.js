@@ -201,7 +201,7 @@ async function fuelForm(ctx) {
     if (!val.fuel_source) return toast("Yakıtın kaynağını seçin", "err");
     const byCust = val.fuel_source === "Müşteri Verdi";
     if (byCust && !val.customer_id) return toast("Mazotu veren müşteriyi seçin", "err");
-    if(byCust&&!await confirmCustomerFuelReceipt(db,val.customer_id,Number(val.liters)))return;
+    if(byCust&&!await confirmCustomerFuelReceipt(db,val.customer_id,Number(val.liters),val.date))return;
     await save.saveNew(
       "fuel_records",
       {
@@ -381,8 +381,8 @@ async function tank(ctx) {
     if (total && !unit_price) unit_price = Math.round((total / liters) * 100) / 100;
     if (isIn && val.supplier_id && !total) return toast("Veresiye için toplam tutar girin", "err");
     if (isIn && val.supplier_id && val.customer_id) return toast("Petrolcü veya müşteri: yalnız birini seçin", "err");
-    if(isIn&&val.customer_id&&!await confirmCustomerFuelReceipt(db,val.customer_id,liters))return;
     try {
+      if(isIn&&val.customer_id&&!await confirmCustomerFuelReceipt(db,val.customer_id,liters,val.date))return;
       const rec = await db.saveNew(
         "fuel_tank_movements",
         {

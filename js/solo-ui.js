@@ -1856,7 +1856,7 @@ async function customerDashboard(ctx, id, d) {
       </div>` : ""}
       <div class="small strong">Seçili dönem: ${esc(rg.label)} <span class="muted tiny">(${esc(rg.from ? core.trDate(rg.from) : "başlangıç")} – ${esc(core.trDate(rg.to))})</span></div>
       <div class="statgrid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px">
-        ${PM.fuel ? tile(fmt1(R.totals.fuelL) + " L", "Hak edilen mazot · " + rg.label, "accent") + tile(fmt1(R.totals.fuelReceivedL) + " L", "Mazot tahsilatı · " + rg.label, "ok") : ""}
+        ${PM.fuel ? tile(CR.fuelLitersText(R.totals.fuelL), "Hak edilen mazot · " + rg.label, "accent") + tile(CR.fuelLitersText(R.totals.fuelReceivedL), "Mazot tahsilatı · " + rg.label, "ok") : ""}
         ${tile(fmt(R.totals.workTotal) + " ₺", "İş tutarı" + (PM.basis === "net" ? " (KDV hariç)" : PM.basis === "brut" ? " (KDV dahil)" : PM.basis === "mixed" ? " (karışık KDV)" : "") + " · " + rg.label, "accent")}${tile(fmt(R.totals.collected) + " ₺", "Tahsilat · " + rg.label, "ok")}
         ${tile(String(R.totals.works), "İş sayısı · " + (Object.entries(R.units).map(([u, q]) => fmt(q) + " " + u.toLocaleLowerCase("tr-TR")).join(", ") || "—"))}${R.totals.tonnage ? tile(fmt(R.totals.tonnage) + " ton", CR.tonnageSummaryLabel(R) + " · " + rg.label) : ""}
       </div>
