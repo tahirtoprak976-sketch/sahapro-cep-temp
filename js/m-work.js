@@ -454,7 +454,7 @@ async function workForm(ctx, editId) {
       qs("[data-wton]", wOut)?.addEventListener("click", () => {
         qs("[name=unit]", form).value = "Ton";
         qs("[name=quantity]", form).value = res.total_ton;
-        form.dispatchEvent(new Event("change"));
+        qs("[name=unit]", form).dispatchEvent(new Event("change", { bubbles: true }));
         form.dispatchEvent(new Event("input"));
         toast("Birim Ton yapıldı", "ok");
       });
@@ -549,6 +549,10 @@ async function workForm(ctx, editId) {
     form.addEventListener("input", updateBatch);
     form.addEventListener("change", updateBatch);
   }
+  // Work type suggests a starting unit; it does not restrict billing units.
+  // Draft/repeat/edit units and an explicit user choice must never be reset.
+  let workUnitChosen = !!v.unit;
+  qs("[name=unit]", form).addEventListener("change", () => { workUnitChosen = true; });
   const dynamicWork = () => {
     const type = qs("[name=work_type]", form).value;
     const dump = ["Hafriyat Nakliye", "Moloz Nakliye", "Çöp Nakliye"].includes(
@@ -573,16 +577,10 @@ async function workForm(ctx, editId) {
       input.disabled = !visible;
       if (!visible) input.value = "";
     }
-    const unit = qs("[name=unit]", form),
-      allowed =
-        type === "Vinç Çalışması"
-          ? ["Saat"]
-          : type.includes("Nakliye")
-            ? ["Sefer", "Ton", "m³"]
-            : ["Saat", "Yevmiye"];
-    for (const option of unit.options)
-      option.hidden = !allowed.includes(option.value);
-    if (!allowed.includes(unit.value)) unit.value = allowed[0];
+    const unit = qs("[name=unit]", form);
+    if (!workUnitChosen) unit.value = type.includes("Nakliye") ? "Sefer" : "Saat";
+    syncTime();
+    jobDraw();
     updateBatch();
   };
   qs("[name=work_type]", form).addEventListener("change", dynamicWork);
