@@ -23,6 +23,8 @@ on:
       - 'infrastructure/solo-mcp/**'
       - 'tests/central-mirror-mcp.test.mjs'
       - 'tools/e2e/recovery_journal.py'
+      - 'tools/e2e/recovery_integrated162.py'
+      - 'tools/stage-recovery-release.mjs'
       - 'js/live-access-ui.js'
   workflow_dispatch:
 permissions:
@@ -30,7 +32,7 @@ permissions:
 jobs:
   synthetic-shadow:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     services:
       pg:
@@ -105,5 +107,18 @@ jobs:
           /tmp/intake152-venv/bin/python tools/e2e/fuel_barter154.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python -m pip install Pillow==13.0.0
           /tmp/intake152-venv/bin/python tools/e2e/upgrade_mirror153.py --source-root .
+      - name: Assemble and test isolated v3.10.60 recovery candidate
+        run: |
+          set -euo pipefail
+          candidate=/tmp/TEST-solo-recovery-${GITHUB_RUN_ID}
+          git worktree add --detach "$candidate" HEAD
+          trap 'git worktree remove --force "$candidate"' EXIT
+          node tools/stage-recovery-release.mjs "$candidate"
+          (cd "$candidate" && node tests/phone-preview-publish.test.mjs && node tests/historical-fuel-reporting.test.mjs)
+          python3 -m http.server 8898 --bind 127.0.0.1 --directory "$candidate" >/tmp/TEST-recovery-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true; git worktree remove --force "$candidate"' EXIT
+          /tmp/intake152-venv/bin/python tools/e2e/recovery_integrated162.py http://127.0.0.1:8898/
+          /tmp/intake152-venv/bin/python "$candidate/tools/e2e/upgrade_assistant159.py" --source-root "$candidate" --baseline-ref ff9b588c9b3aa3d6c88cacaf407a69e174e617c0 --baseline-version 'SAHAPRO SOLO v3.10.59' --artifacts /tmp/TEST-recovery-upgrade
       - name: Prove the application and source files were not rewritten during tests
         run: git diff --exit-code

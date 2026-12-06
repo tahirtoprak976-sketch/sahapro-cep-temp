@@ -57,3 +57,5 @@ The draft recovery_cancel RPC locks the verified head and the exact grant, refus
 
 ## Integrated isolated release candidate
 stage-recovery-release.mjs assembles v3.10.60 only in a clean disposable /tmp/TEST-solo-recovery-* git worktree. It mounts the actual menu, prevents the normal runner starting while a recovery intent exists, adds explicit cancellation, and atomically caches the full phone recovery module graph. It regenerates hashes of intentional candidate changes and retains unrelated pins and existing integrity checks. Production checkout and worker remain unchanged. The release candidate must pass installed upgrade and mocked recovery before deployment.
+
+CI now assembles the candidate in an isolated worktree, checks its exact release pins, exercises the actual live-access menu with a synthetic authenticated server (absent grant, lost finish, blocked normal runner and reload/receipt), and tests the installed v3.10.59 worker upgrade. The mock server is not a hosted proof; no production records or network calls are permitted.
