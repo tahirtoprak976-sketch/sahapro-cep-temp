@@ -79,3 +79,25 @@ test('recovery receipt advances only the original cursor with a matching consume
  assert.equal(verifyRecoveryReceipt(args).revision,20);
  for(const bad of [{receipt:{...receipt,recovery:null}},{receipt:{...receipt,recovery:{...receipt.recovery,grant_id:'wrong'}}},{receipt:{...receipt,head:{...head,revision:21}}},{cursor:{...f.cursor,revision:19}},{receipt:{...receipt,run_id:'wrong'}}])assert.throws(()=>verifyRecoveryReceipt({...args,...bad}),/UNVERIFIED/);
 });
+
+import {makeHandler as makeRecoveryHandler} from '../infrastructure/solo-mcp/recovery-handler.draft.mjs';
+import {rpcName} from '../infrastructure/solo-mcp/recovery-route.mjs';
+test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown errors',async()=>{
+ const seen=[], token='A'.repeat(43), request=(action,data,extra={},origin='https://tahirtoprak976-sketch.github.io',bearer=token)=>new Request('https://example.invalid',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},body:JSON.stringify({channel,action,data,...extra})});
+ const handler=makeRecoveryHandler({rpc:async a=>{seen.push(a);return {ok:true,value:{route:rpcName(a.p_action)}};}});
+ for(const [action,name] of [['status','solo_live_mirror'],['confirm','solo_mirror_confirm'],['recovery_begin','solo_mirror_recovery_begin'],['receipt','solo_mirror_receipt']]){
+  const response=await handler(request(action,{}));assert.equal(response.status,200);assert.equal((await response.json()).result.route,name);
+ }
+ assert(seen.every(a=>a.p_token_hash!==token&&/^[a-f0-9]{64}$/.test(a.p_token_hash)));
+ assert.equal((await handler(request('sql',{}))).status,400);
+ assert.equal((await handler(request('receipt',{}, {rpc:'other'}))).status,400);
+ assert.equal((await handler(request('receipt',{}, {},'https://evil.invalid'))).status,403);
+ assert.equal((await handler(request('receipt',{}, {},undefined,'bad'))).status,401);
+ assert.equal(seen.length,4);
+ const denied=makeRecoveryHandler({rpc:async()=>({ok:false,code:'28000',message:'TEST secret'})});
+ const response=await denied(request('receipt',{}));assert.equal(response.status,401);assert.deepEqual(await response.json(),{error:'Access denied'});
+ const conflict=makeRecoveryHandler({rpc:async()=>({ok:false,message:'RECOVERY_CONFLICT'})});
+ assert.equal((await (await conflict(request('recovery_begin',{}))).json()).error,'RECOVERY_CONFLICT');
+ const unknown=makeRecoveryHandler({rpc:async()=>({ok:false,message:'TEST private data'})});
+ assert.deepEqual(await (await unknown(request('receipt',{}))).json(),{error:'Request unavailable'});
+});

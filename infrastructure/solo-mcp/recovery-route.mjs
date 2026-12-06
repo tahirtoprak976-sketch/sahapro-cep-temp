@@ -1,0 +1,10 @@
+// Fixed, allowlisted routing. No client-provided RPC name, SQL or URL.
+export function rpcName(action){
+ switch(action){
+  case 'status':case 'begin':case 'records':case 'file':case 'finish':return 'solo_live_mirror';
+  case 'confirm':return 'solo_mirror_confirm';
+  case 'recovery_begin':return 'solo_mirror_recovery_begin';
+  case 'receipt':return 'solo_mirror_receipt';
+  default:throw Error('INVALID_ACTION');
+ }
+}
