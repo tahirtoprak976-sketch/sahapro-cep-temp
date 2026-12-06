@@ -8,7 +8,7 @@ let running=false,started=false;
 const ready=()=>localStorage.getItem('sp_driver')!=='1'&&document.visibilityState==='visible'&&navigator.onLine&&isSessionUnlocked()&&!document.querySelector('#lock-root')&&document.querySelector('#screen')?.dataset.viewReady==='1';
 export async function mirrorTransport(config,action,data={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
- try{const r=await fetch(MIRROR_URL,{method:'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},body:JSON.stringify({channel:config.channel,action,data}),signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});const x=await r.json();if(!r.ok||!x.ok)throw Error(r.status===401?'Merkezi bağlantı kapalı veya süresi dolmuş':x.error==='OP_CONFLICT'?'Eşitleme sürümü değişti; kayıtlar korunuyor.':'Merkezi kopya güncellenemedi; kayıtlar telefonda korunuyor.');return x.result;}finally{clearTimeout(timer);}
+ try{const r=await fetch(MIRROR_URL,{method:'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},body:JSON.stringify({channel:config.channel,action,data}),signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});const x=await r.json();if(!r.ok||!x.ok)throw Error(r.status===401?'Merkezi bağlantı kapalı veya süresi dolmuş':x.error==='OP_CONFLICT'?'Eşitleme sürümü değişti; kayıtlar korunuyor.':x.error==='RECOVERY_ALREADY_COMMITTED'?'Aktarım tamamlanmış; makbuzu kontrol edin.':x.error==='RECOVERY_CONFLICT'?'Kurtarma karşılaştırması değişti; kayıtlar korunuyor.':'Merkezi kopya güncellenemedi; kayıtlar telefonda korunuyor.');return x.result;}finally{clearTimeout(timer);}
 }
 export async function checkCentralMirror(){
  if(running||!ready()||!navigator.locks||updateRisk(document.querySelector('#screen')).busy)return;
@@ -19,6 +19,7 @@ export async function checkCentralMirror(){
   const call=async(action,data)=>{if(!await still())throw Error('Eşitleme duraklatıldı');return mirrorTransport(config,action,data);};
   const release=startActivity('central-mirror');
   try{
+   if(await db.metaGet('central_mirror_pending_v2'))return; // recovery journal owns the shared lock and pending intent
    const head=await call('status',{});if(!head.enabled)return;
    const plan=await prepareMirror(await db.readSnapshot({attachments:true,meta:true,drafts:false}));if(!await still())return;
    const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);

@@ -113,7 +113,8 @@ jobs:
           candidate=/tmp/TEST-solo-recovery-${GITHUB_RUN_ID}
           git worktree add --detach "$candidate" HEAD
           trap 'git worktree remove --force "$candidate"' EXIT
-          node tools/stage-recovery-release.mjs "$candidate"
+          # The tested candidate is now committed in this PR; never rewrite it.
+          git -C "$candidate" diff --exit-code
           (cd "$candidate" && node tests/phone-preview-publish.test.mjs && node tests/historical-fuel-reporting.test.mjs)
           python3 -m http.server 8898 --bind 127.0.0.1 --directory "$candidate" >/tmp/TEST-recovery-http.log 2>&1 &
           server_pid=$!
