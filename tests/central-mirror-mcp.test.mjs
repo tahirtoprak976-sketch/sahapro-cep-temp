@@ -85,7 +85,7 @@ import {rpcName} from '../infrastructure/solo-mcp/recovery-route.mjs';
 test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown errors',async()=>{
  const seen=[], token='A'.repeat(43), request=(action,data,extra={},origin='https://tahirtoprak976-sketch.github.io',bearer=token)=>new Request('https://example.invalid',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},body:JSON.stringify({channel,action,data,...extra})});
  const handler=makeRecoveryHandler({rpc:async a=>{seen.push(a);return {ok:true,value:{route:rpcName(a.p_action)}};}});
- for(const [action,name] of [['status','solo_live_mirror'],['confirm','solo_mirror_confirm'],['recovery_begin','solo_mirror_recovery_begin'],['receipt','solo_mirror_receipt'],['recovery_review','solo_mirror_recovery_review'],['recovery_grant','solo_mirror_recovery_grant']]){
+ for(const [action,name] of [['status','solo_live_mirror'],['confirm','solo_mirror_confirm'],['recovery_begin','solo_mirror_recovery_begin'],['receipt','solo_mirror_receipt'],['recovery_review','solo_mirror_recovery_review'],['recovery_grant','solo_mirror_recovery_grant'],['recovery_cancel','solo_mirror_recovery_cancel']]){
   const response=await handler(request(action,{}));assert.equal(response.status,200);assert.equal((await response.json()).result.route,name);
  }
  assert(seen.every(a=>a.p_token_hash!==token&&/^[a-f0-9]{64}$/.test(a.p_token_hash)));
@@ -93,7 +93,7 @@ test('candidate HTTP routes are fixed, authenticated, bounded and redact unknown
  assert.equal((await handler(request('receipt',{}, {rpc:'other'}))).status,400);
  assert.equal((await handler(request('receipt',{}, {},'https://evil.invalid'))).status,403);
  assert.equal((await handler(request('receipt',{}, {},undefined,'bad'))).status,401);
- assert.equal(seen.length,6);
+ assert.equal(seen.length,7);
  const denied=makeRecoveryHandler({rpc:async()=>({ok:false,code:'28000',message:'TEST secret'})});
  const response=await denied(request('receipt',{}));assert.equal(response.status,401);assert.deepEqual(await response.json(),{error:'Access denied'});
  const conflict=makeRecoveryHandler({rpc:async()=>({ok:false,message:'RECOVERY_CONFLICT'})});
@@ -151,4 +151,11 @@ test('phone only reads exact review and owner-issued grant; waiting cannot autho
  assert.deepEqual(await requestServerReview({call,plan,cursor:f.cursor}),review);
  await assert.rejects(requestReviewedGrant({call,plan,cursor:f.cursor,review,head:f.head}),/GRANT_PENDING/);
  assert.deepEqual(calls,['recovery_review','recovery_grant']);
+});
+
+test('cancel pending requires exact server proof, does not advance original cursor',async()=>{
+ const x=journalFixture();await x.journal.stage(x.pending);
+ const proof={state:'cancelled',run_id:x.pending.run_id,grant_id:x.pending.recovery.grant_id,source_hash:x.pending.source_hash,head_revision:x.pending.base_revision,head_hash:x.pending.base_hash};
+ await assert.rejects(x.journal.cancel({pending:x.pending,proof:{...proof,run_id:'wrong'}}),/JOURNAL_CANCEL_UNVERIFIED/);
+ assert(x.state()[KEYS.pending]);await x.journal.cancel({pending:x.pending,proof});assert.equal(x.state()[KEYS.pending],null);assert.equal(x.state()[KEYS.cursor].revision,18);
 });

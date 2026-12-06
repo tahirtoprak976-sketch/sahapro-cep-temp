@@ -14,13 +14,16 @@ create table solo_central.mirror_recovery_grants (
  expires_at timestamptz not null,
  run_id uuid unique,
  used_at timestamptz,
+ cancelled_at timestamptz,
+ cancelled_run uuid,
  check(expires_at>approved_at and expires_at<=approved_at+interval '15 minutes'),
- check((run_id is null)=(used_at is null))
+ check((run_id is null)=(used_at is null)),
+ check((cancelled_run is null)=(cancelled_at is null))
 );
 alter table solo_central.mirror_recovery_grants enable row level security;
 revoke all on solo_central.mirror_recovery_grants from public,anon,authenticated,service_role;
 grant select on solo_central.mirror_recovery_grants to service_role;
-grant update(run_id,used_at) on solo_central.mirror_recovery_grants to service_role;
+grant update(run_id,used_at,cancelled_at,cancelled_run) on solo_central.mirror_recovery_grants to service_role;
 
 -- Only this wrapper is a new callable operation; old RPC remains unchanged.
 -- Grant creation must be performed by a trusted owner-authorized workflow after
@@ -37,7 +40,7 @@ begin
  select * into h from solo_central.mirror_heads where channel=p_channel for update;
  if not found or not h.enabled then raise exception 'Mirror unavailable';end if;
  select * into g from solo_central.mirror_recovery_grants where id=v_grant and channel=p_channel for update;
- if not found or g.expires_at<=clock_timestamp() or g.approved_at>clock_timestamp() or g.device_id is distinct from h.device_id or g.head_revision is distinct from h.revision or g.head_hash is distinct from h.source_sha256 or g.phone_hash is distinct from (v_begin->>'sha256') or g.phone_hash is distinct from encode(sha256(convert_to(v_begin->>'manifest','UTF8')),'hex') or g.reviewed_diff_hash is distinct from (p_data->>'reviewed_diff_hash') or g.device_id is distinct from (v_manifest->>'device_id') or g.head_revision is distinct from (v_begin->>'base_revision')::bigint or (g.run_id is not null and g.run_id<>v_run) then raise exception 'RECOVERY_CONFLICT';end if;
+ if not found or g.cancelled_at is not null or g.expires_at<=clock_timestamp() or g.approved_at>clock_timestamp() or g.device_id is distinct from h.device_id or g.head_revision is distinct from h.revision or g.head_hash is distinct from h.source_sha256 or g.phone_hash is distinct from (v_begin->>'sha256') or g.phone_hash is distinct from encode(sha256(convert_to(v_begin->>'manifest','UTF8')),'hex') or g.reviewed_diff_hash is distinct from (p_data->>'reviewed_diff_hash') or g.device_id is distinct from (v_manifest->>'device_id') or g.head_revision is distinct from (v_begin->>'base_revision')::bigint or (g.run_id is not null and g.run_id<>v_run) then raise exception 'RECOVERY_CONFLICT';end if;
  if not exists(select 1 from solo_central.mirror_events e where e.channel=p_channel and e.revision=g.cursor_revision and e.receipt->>'source_sha256'=g.cursor_hash) then raise exception 'RECOVERY_LINEAGE';end if;
  -- Never resurrect a superseded in-flight run, even when a grant was used.
  if g.run_id is not null and not exists(select 1 from solo_central.mirror_runs m where m.channel=p_channel and m.id=v_run and m.source_sha256=g.phone_hash) then raise exception 'RECOVERY_CONFLICT';end if;
@@ -123,7 +126,7 @@ begin
  if v->>'status' is distinct from 'OWNER_REVIEW_REQUIRED' or v->>'diff_hash' is distinct from p_review_hash or p_id is null then raise exception 'RECOVERY_CONFLICT';end if;
  insert into solo_central.mirror_recovery_grants(id,channel,device_id,cursor_revision,cursor_hash,head_revision,head_hash,phone_hash,reviewed_diff_hash,expires_at)
  values(p_id,p_channel,h.device_id,(p_data->>'cursor_revision')::bigint,p_data->>'cursor_hash',h.revision,h.source_sha256,p_data->>'sha256',p_review_hash,now()+interval '15 minutes') returning * into g;
- return to_jsonb(g)-'used_at'-'run_id';
+ return to_jsonb(g)-'used_at'-'run_id'-'cancelled_at'-'cancelled_run';
 end;$$;
 revoke all on function solo_central.issue_recovery_grant(uuid,jsonb,text,uuid) from public,anon,authenticated,service_role;
 
@@ -137,9 +140,33 @@ begin
  if not exists(select 1 from solo_access.devices where channel=p_channel and token_hash=p_token_hash and enabled and expires_at>statement_timestamp()) then raise exception using errcode='28000',message='Access denied';end if;
  select * into h from solo_central.mirror_heads where channel=p_channel and enabled;
  if not found then raise exception 'Mirror unavailable';end if;
- select * into g from solo_central.mirror_recovery_grants a where a.channel=p_channel and a.device_id=h.device_id and a.head_revision=h.revision and a.head_hash=h.source_sha256 and a.head_revision=(p_data->>'head_revision')::bigint and a.cursor_revision=(p_data->>'cursor_revision')::bigint and a.cursor_hash=p_data->>'cursor_hash' and a.phone_hash=p_data->>'phone_hash' and a.reviewed_diff_hash=p_data->>'reviewed_diff_hash' and a.run_id is null and a.approved_at<=statement_timestamp() and a.expires_at>statement_timestamp() order by a.approved_at desc,a.id limit 1;
+ select * into g from solo_central.mirror_recovery_grants a where a.channel=p_channel and a.device_id=h.device_id and a.head_revision=h.revision and a.head_hash=h.source_sha256 and a.head_revision=(p_data->>'head_revision')::bigint and a.cursor_revision=(p_data->>'cursor_revision')::bigint and a.cursor_hash=p_data->>'cursor_hash' and a.phone_hash=p_data->>'phone_hash' and a.reviewed_diff_hash=p_data->>'reviewed_diff_hash' and a.run_id is null and a.cancelled_at is null and a.approved_at<=statement_timestamp() and a.expires_at>statement_timestamp() order by a.approved_at desc,a.id limit 1;
  if not found then return jsonb_build_object('state','waiting_owner_grant');end if;
- return jsonb_build_object('state','approved','grant',to_jsonb(g)-'used_at'-'run_id');
+ return jsonb_build_object('state','approved','grant',to_jsonb(g)-'used_at'-'run_id'-'cancelled_at'-'cancelled_run');
 end;$$;
 revoke all on function public.solo_mirror_recovery_grant(uuid,text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.solo_mirror_recovery_grant(uuid,text,text,jsonb) to service_role;
+
+-- Cancel only a not-committed recovery intent. A head lock serializes against
+-- finish. The immutable historical record/file blobs are never deleted.
+create function public.solo_mirror_recovery_cancel(p_channel uuid,p_token_hash text,p_action text,p_data jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare h solo_central.mirror_heads%rowtype;g solo_central.mirror_recovery_grants%rowtype;v_run uuid;v_grant uuid;
+begin
+ if p_action is distinct from 'recovery_cancel' or jsonb_typeof(p_data) is distinct from 'object' or (select count(*) from jsonb_object_keys(p_data))<>3 or jsonb_typeof(p_data->'run_id') is distinct from 'string' or jsonb_typeof(p_data->'grant_id') is distinct from 'string' or (p_data->>'source_hash'~'^[a-f0-9]{64}$') is not true then raise exception 'RECOVERY_INVALID';end if;
+ if not exists(select 1 from solo_access.devices where channel=p_channel and token_hash=p_token_hash and enabled and expires_at>clock_timestamp()) then raise exception using errcode='28000',message='Access denied';end if;
+ v_run:=(p_data->>'run_id')::uuid;v_grant:=(p_data->>'grant_id')::uuid;
+ select * into h from solo_central.mirror_heads where channel=p_channel and enabled for update;
+ if not found then raise exception 'Mirror unavailable';end if;
+ select * into g from solo_central.mirror_recovery_grants where id=v_grant and channel=p_channel for update;
+ if not found or g.device_id is distinct from h.device_id or g.phone_hash is distinct from p_data->>'source_hash' or (g.run_id is not null and g.run_id<>v_run) or (g.cancelled_run is not null and g.cancelled_run<>v_run) then raise exception 'RECOVERY_CONFLICT';end if;
+ if exists(select 1 from solo_central.mirror_events where channel=p_channel and run_id=v_run) then raise exception 'RECOVERY_ALREADY_COMMITTED';end if;
+ if h.revision is distinct from g.head_revision or h.source_sha256 is distinct from g.head_hash then raise exception 'RECOVERY_CONFLICT';end if;
+ if exists(select 1 from solo_central.mirror_runs where channel=p_channel and id=v_run and (source_sha256 is distinct from g.phone_hash or base_revision is distinct from g.head_revision)) then raise exception 'RECOVERY_CONFLICT';end if;
+ -- Refuse to touch any other staged run; delete only our exact uncommitted run.
+ if g.run_id=v_run then delete from solo_central.mirror_runs where channel=p_channel and id=v_run and source_sha256=g.phone_hash and base_revision=g.head_revision;end if;
+ update solo_central.mirror_recovery_grants set cancelled_run=v_run,cancelled_at=coalesce(cancelled_at,clock_timestamp()) where id=g.id;
+ return jsonb_build_object('state','cancelled','run_id',v_run,'grant_id',g.id,'source_hash',g.phone_hash,'head_revision',h.revision,'head_hash',h.source_sha256);
+end;$$;
+revoke all on function public.solo_mirror_recovery_cancel(uuid,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.solo_mirror_recovery_cancel(uuid,text,text,jsonb) to service_role;

@@ -15,6 +15,7 @@ const plans=[p0];for(let i=1;i<=3;i++){const s=structuredClone(snapshot);s.captu
 const c=sql(channel)+'::uuid',hash=sql(tokenHash), j=v=>sql(JSON.stringify(v))+'::jsonb';
 const call=(a,v,h=hash)=>'public.solo_live_mirror('+c+','+h+','+sql(a)+','+j(v)+')';
 const rec=(v,h=hash)=>'public.solo_mirror_recovery_begin('+c+','+h+",'recovery_begin',"+j(v)+')';
+const cancel=(v,h=hash)=>'public.solo_mirror_recovery_cancel('+c+','+h+",'recovery_cancel',"+j(v)+')';
 const receipt=(id,h=hash)=>'public.solo_mirror_receipt('+c+','+h+",'receipt',"+j({run_id:id})+')';
 const reject=(q,msg)=>"do $t$ begin begin "+q+"; exception when others then if sqlerrm like "+sql('%'+msg+'%')+" then return; end if; raise; end; raise exception 'TEST expected rejection'; end;$t$;\n";
 const begin=(p,i,id=randomUUID())=>({id,base_revision:i,captured_at:p.captured_at,manifest:p.text,sha256:p.hash});
@@ -53,11 +54,16 @@ q+=reject('perform '+rec({...request,reviewed_diff_hash:sha('TEST other diff')})
 q+=reject('perform '+rec({...request,begin:{...b,sha256:plans[2].hash}}),'RECOVERY_CONFLICT');
 q+=reject(insertGrant(randomUUID()).trim().replace(/;$/,''),'permission denied');
 q+=reject('perform '+receipt(b.id),'Receipt unavailable');
+
+const cancelRun=randomUUID(),cancelReq={run_id:cancelRun,grant_id:ownerGrant,source_hash:p.hash};
+q+='select '+cancel(cancelReq)+';\nselect '+cancel(cancelReq)+';\n';
+q+=reject('perform '+rec({...request,grant_id:ownerGrant,begin:{...b,id:cancelRun}}),'RECOVERY_CONFLICT');
 q+='select '+rec(request)+';\nselect '+rec(request)+';\n';
 q+=reject('perform '+rec({...request,begin:{...b,id:randomUUID()}}),'RECOVERY_CONFLICT');
 q+=reject('perform '+call('finish',{id:b.id}),'Incomplete records');
 q+='select '+call('records',{id:b.id,rows:[...p.content.values()]})+';\nselect '+call('finish',{id:b.id})+';\nselect '+call('finish',{id:b.id})+';\n';
 q+=reject('perform '+rec(request),'RECOVERY_CONFLICT');
+q+=reject('perform '+cancel({run_id:b.id,grant_id:gid,source_hash:p.hash}),'RECOVERY_ALREADY_COMMITTED');
 q+="do $t$ declare r jsonb; begin r:="+receipt(b.id)+"; if (r->>'revision')::int<>3 or r->>'run_id'<>"+sql(b.id)+" or r->'head'->>'source_sha256'<>"+sql(p.hash)+" or r->'recovery'->>'grant_id'<>"+sql(gid)+" or (r->'recovery'->>'cursor_revision')::int<>1 then raise exception 'TEST wrong receipt proof';end if;end;$t$;\n";
 q+=reject('perform '+receipt(randomUUID()),'Receipt unavailable');
 q+=reject('perform '+receipt(b.id,sql(sha('TEST invalid token'))),'Receipt unavailable');

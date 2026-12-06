@@ -27,6 +27,14 @@ export function createRecoveryJournal({metaTxn,isReady}){
     return {set:{[KEYS.pending]:p,[KEYS.status]:{state:'waiting',phase:'receipt',at:new Date().toISOString(),message:'Aktarım makbuzu bekleniyor. Telefon kayıtları korunuyor.'}},result:p};
    });
   },
+  async cancel({pending,proof}){
+   const p=guardPending(pending);
+   return metaTxn(keys,v=>{guard(v,p);if(stable(v[KEYS.pending])!==stable(p)||!eq(v[KEYS.cursor],expected(p)))throw Error('JOURNAL_CURSOR_CONFLICT');
+    if(!p.recovery||proof?.state!=='cancelled'||proof.run_id!==p.run_id||proof.grant_id!==p.recovery.grant_id||proof.source_hash!==p.source_hash||proof.head_revision!==p.base_revision||proof.head_hash!==p.base_hash)throw Error('JOURNAL_CANCEL_UNVERIFIED');
+    const status={state:'waiting',phase:'review',at:new Date().toISOString(),message:'Tamamlanmamış aktarım iptal edildi. Yeni karşılaştırma gerekli.'};
+    return {set:{[KEYS.pending]:null,[KEYS.status]:status},result:{state:'cancelled',status}};
+   });
+  },
   async finalize({pending,receipt}){
    const p=guardPending(pending);
    return metaTxn(keys,v=>{guard(v,p);if(stable(v[KEYS.pending])!==stable(p)||!eq(v[KEYS.cursor],expected(p)))throw Error('JOURNAL_CURSOR_CONFLICT');

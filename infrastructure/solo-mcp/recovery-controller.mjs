@@ -4,7 +4,7 @@ import {makeRecoveryPending} from './recovery-client.mjs';
 const same=(a,b)=>a?.revision===b?.revision&&a?.source_sha256===b?.source_sha256;
 export function createRecoveryController({journal,withLock,current,call,capture,publish,reviewOwner,reauth,now=()=>Date.now(),newId=()=>crypto.randomUUID()}){
  for(const f of [withLock,current,call,capture,publish,reviewOwner,reauth,now,newId])if(typeof f!=='function')throw Error('RECOVERY_CONFIG');
- if(!journal?.read||!journal.stage||!journal.finalize)throw Error('RECOVERY_CONFIG');
+ if(!journal?.read||!journal.stage||!journal.finalize||!journal.cancel)throw Error('RECOVERY_CONFIG');
  async function session(binding){const s=await current();if(!s||s.channel!==binding.channel||s.device_id!==binding.device_id)throw Error('RECOVERY_HELD');return s;}
  const send=async(binding,a,d)=>{await session(binding);return call(a,d);};
  async function recoverReceipt(binding,pending){
@@ -37,6 +37,15 @@ export function createRecoveryController({journal,withLock,current,call,capture,
     },{id:run_id});
     // The ordinary finish response is not enough: prove the exact committed run.
     return recoverReceipt(binding,pending);
+   });
+  },
+  // Explicit owner action only. No local pending marker is cleared without
+  // an authenticated cancellation proof; a committed run cannot be cancelled.
+  async cancelPending(binding){
+   return withLock(async()=>{await session(binding);const {pending}=await journal.read();if(!pending?.recovery||pending.channel!==binding.channel||pending.device_id!==binding.device_id)throw Error('RECOVERY_HELD');
+    if(await reauth()!==true)throw Error('RECOVERY_HELD');
+    const proof=await send(binding,'recovery_cancel',{run_id:pending.run_id,grant_id:pending.recovery.grant_id,source_hash:pending.source_hash});
+    await session(binding);return journal.cancel({pending,proof});
    });
   },
   // Safe after app restart or lost finish response; NEVER starts a new run.
