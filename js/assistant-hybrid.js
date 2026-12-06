@@ -42,7 +42,7 @@ export function hybridRequest(session){
  for(const [group,kind]of [['works','work'],['fuel','fuel']])schema.properties[group].items.properties.source_id={type:['string','null'],enum:[...entries.filter(e=>!e.kind||e.kind===kind).map(e=>e.id),null]};
  return {entries:entries.map(e=>({source_id:e.id,source_range:e.range,kind:e.kind,quote:e.quote,reporter:e.sender,date:e.date,work_type:e.work_type,verified:e.row?Object.fromEntries(Object.entries(e.row.fieldConfidence||{}).filter(([,s])=>[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(s.level))):{}})),schema};
 }
-const strip=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['source_id','source_range','approved','confirmed','selected'].includes(k)));
+const strip=(r,group)=>{const allowed=assistantSchema().properties[group].items.properties;return Object.fromEntries(Object.entries(r).filter(([key])=>Object.hasOwn(allowed,key)&&!['source_id','source_range'].includes(key)));};
 export function completeHybrid(session,plan={}){
  const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');assertAssistantPlan(plan);
  const used=new Set(),proposals=[...(plan.works||[]).map(r=>({kind:'work',r})),...(plan.fuel||[]).map(r=>({kind:'fuel',r}))];
@@ -61,7 +61,7 @@ export function completeHybrid(session,plan={}){
    continue;
   }
   if(r.date!==entry.date||!fieldPresent(kind==='work'?'quantity':'liters',r[kind==='work'?'quantity':'liters'])){issues.push('Ek adayın tarihi veya miktarı doğrulanamadı.');continue;}
-  const group=kind==='work'?'works':'fuel',validated=validatePlan({[group]:[strip(r)]},{...data.opts,message:entry.block.raw});
+  const group=kind==='work'?'works':'fuel',validated=validatePlan({[group]:[strip(r,group)]},{...data.opts,message:entry.block.raw});
   const extras=validated[group].filter(x=>norm(x.source_quote||x.quote)===norm(entry.quote));
   if(extras.length!==1){issues.push('Ek kaynak adayı tek bir işe bağlanamadı.');continue;}
   if(rows(session.v).length>=100){issues.push('100 kart sınırı doldu; kalan kaynaklar ayrı inceleme bekliyor.');continue;}
