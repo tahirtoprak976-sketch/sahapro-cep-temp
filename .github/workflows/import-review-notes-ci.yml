@@ -141,17 +141,17 @@ jobs:
       - name: Fetch the pinned read-only QA source for exact byte comparisons
         run: git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags origin e1c5f2b6bd6328cda4ea21b3b0c20ee52d784386
 
-      - name: Prove manual unit restriction on unchanged v3.10.57 and verify installed upgrade
+      - name: Prove manual unit restriction on unchanged v3.10.58 and verify installed upgrade
         run: |
           baseline=$(mktemp -d)
-          git archive 416c64918b13f9e8405d6385bfce126c351c92d1 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 083d06c5fd2d6118e3bb3ed7ad5a459b016ea3f8 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
           cp tests/manual-work-units160.test.mjs "$baseline/tests/manual-work-units160.test.mjs"
           if (cd "$baseline" && node tests/manual-work-units160.test.mjs) > /tmp/manual160-baseline.log 2>&1; then
             echo 'Expected hidden manual units were not reproduced'; exit 1
           fi
           grep -q 'MANUAL_WORK_UNITS_RESTRICTED' /tmp/manual160-baseline.log
           node tests/manual-work-units160.test.mjs
-          /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --baseline-ref 416c64918b13f9e8405d6385bfce126c351c92d1 --baseline-version 'SAHAPRO SOLO v3.10.57' --artifacts /tmp/manual160-installed-upgrade
+          /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --baseline-ref 083d06c5fd2d6118e3bb3ed7ad5a459b016ea3f8 --baseline-version 'SAHAPRO SOLO v3.10.58' --artifacts /tmp/manual160-installed-upgrade
 
       - name: Assistant privacy failure on unchanged v3.10.56 and installed upgrade
         run: |
