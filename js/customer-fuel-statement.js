@@ -11,7 +11,7 @@ export function customerFuelStatement(d,customerId,{from='',to='',today=todayStr
   const identity=r.id?store+':'+r.id:null,serialized=stableStringify(r);
   if(identity&&seen.has(identity)){if(seen.get(identity)!==serialized)quality_issues.push({code:'CONFLICTING_SOURCE',store,id:r.id,date:r.date});return;}
   if(identity)seen.set(identity,serialized);
-  const amount=allowUndated&&value!==null&&value!==''&&typeof value!=='boolean'&&Number(value)===0?0:quantity(value),dateOK=validDate(r.date),undated=allowUndated&&(r.date==null||r.date==='');
+  const amount=allowUndated&&(r.date==null||r.date==='')&&value!==null&&value!==''&&typeof value!=='boolean'&&Number(value)===0?0:quantity(value),dateOK=validDate(r.date),undated=allowUndated&&(r.date==null||r.date==='');
   if(amount===null||!dateOK)quality_issues.push({code:undated&&amount!==null?'UNDATED_LEGACY':!dateOK&&!undated?'INVALID_DATE':'INVALID_LITERS',store,id:r.id||'',date:dateOK?r.date:null});
   const trip=earned&&r.unit==='Sefer'?quantity(r.quantity):0;
   if(earned&&r.unit==='Sefer'&&trip===null)quality_issues.push({code:'INVALID_QUANTITY',store,id:r.id||'',date:dateOK?r.date:null});

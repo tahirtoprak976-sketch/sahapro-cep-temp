@@ -133,7 +133,7 @@
     "js/assistant-actions.js": "ea0333899070e5083b77b55ae13b746bf9b19a03a82f939a3f51e28d05cf2f89",
     "js/assistant-rules.js": "3fa990771664e74ca9bd521031169ec12f44293df276b075efa36a362c805b0a",
     "js/fuel-barter-core.js": "92187ef5169dbedfe1da9521b584960af3199ecf3dd13b5593de5a57d48b4f25",
-    "js/customer-fuel-statement.js": "908596a78807626f25d54e5412c326c71370acdbadbf646f0aa172e138ae2036",
+    "js/customer-fuel-statement.js": "ccd5f0156cd904893166437e1c6590a9b19a2e05f58d2beda5f6ec6a5690afa0",
     "js/fuel-receipt-source.js": "4c82710178ce3d525f575394de3adcf215d3dbf7ba7de42d129c4e7b61f3db87",
     "js/fuel-receipt-review.js": "91ff656f86f70a74f8d4d075d15ba7a8395e14a56ea1ce0eabc0cf344fb49e3e",
     "js/fuel-delivery-core.js": "2c78e8bb47b58988597ba54980c83a72397c9171bc4a638fe8246b9a11c60378",

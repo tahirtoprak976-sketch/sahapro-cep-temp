@@ -40,6 +40,8 @@ if(time){
   const legacy=customerFuelLedger({work_records:[{id:'TEST-UNDATED',customer_id:'TEST-C',unit:'Sefer',quantity:1,customer_fuel_allowance_l:75}],fuel_records:[],fuel_tank_movements:[]},'TEST-C');assert.equal(legacy.balance,75);assert(legacy.quality_issues.some(q=>q.code==='UNDATED_LEGACY'));
   const fields={date:'2026-12-02',customer_id:'TEST-C',liters:525},p=customerFuelReceiptPreview(data,fields),approval={...p,excessConfirmed:false,duplicateReviewed:false};
   assertCustomerFuelReceiptApproval(data,fields,approval);
+  assert.throws(()=>assertCustomerFuelReceiptApproval(data,{...fields,vehicle_id:'TEST_OTHER'},approval),e=>e.code==='FUEL_RECEIPT_RECONFIRM');
+  const zero={...data,fuel_records:[{id:'TEST_ZERO',date:'2026-12-02',customer_id:'TEST-C',liters:0,fuel_source:'Müşteri Verdi'}]};assert.equal(customerFuelLedger(zero,'TEST-C').balance,null);assert.equal(customerFuelStatement(zero,'TEST-C').current_balance_l,null);
   const changed=structuredClone(data);changed.fuel_records.push({id:'TEST-F',date:'2026-12-02',customer_id:'TEST-C',fuel_source:'Müşteri Verdi',liters:100});
   assert.throws(()=>assertCustomerFuelReceiptApproval(changed,fields,approval),e=>e.code==='FUEL_RECEIPT_RECONFIRM');
   const similar=customerFuelReceiptPreview(changed,{...fields,liters:100});assert(similar.similar);assert.throws(()=>assertCustomerFuelReceiptApproval(changed,{...fields,liters:100},similar),/incelemesi/);
