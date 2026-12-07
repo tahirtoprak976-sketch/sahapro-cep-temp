@@ -91,6 +91,7 @@ with sync_playwright() as p:
     writer.evaluate("""async x=>{const db=await import('./js/db.js');await db.saveNew('fuel_records',{customer_id:x.customer,vehicle_id:x.vehicle,date:x.date,liters:25,fuel_source:'Müşteri Verdi'},'TEST receipt')}""", ids)
     page.bring_to_front()
     page.wait_for_function("()=>document.querySelector('[data-customer-chart=fuel]')?.textContent.includes('Alınan mazot: 325 L')")
+    page.wait_for_function("()=>document.querySelector('[data-dper=month]')?.classList.contains('on')")
     assert "on" in page.locator("[data-dper=month]").get_attribute("class")
     assert "125 L" in page.locator('[data-customer-chart=fuel] [data-series=received]').last.text_content()
     assert "50 L" in page.locator("[data-fuelpanel]").inner_text()
