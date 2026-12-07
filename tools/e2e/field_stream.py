@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 """Daily stream on real mobile Chromium/IDB; synthetic records, offline shell."""
 from playwright.sync_api import sync_playwright
 U='http://localhost:8841/'
@@ -5,6 +6,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  c=b.new_context(viewport={'width':360,'height':800},service_workers='allow');c.add_init_script("localStorage.setItem('sp_role','boss')")
  pg=c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+ install_catalog(pg, U)
  pg.goto(U);pg.evaluate('async()=>await navigator.serviceWorker.ready');pg.wait_for_timeout(1200)
  result=pg.evaluate('''async()=>{const d=await import('./js/db.js'),C=await import('./js/core.js'),date=C.todayStr();const v=(await d.listActive('vehicles'))[0];const customer=await d.saveNew('customers',{name:'TEST müşteri'},'TEST');let id;for(let i=0;i<34;i++){const r=await d.saveNew('work_records',{date,customer_id:customer.id,vehicle_id:v.id,work_type:'TEST <img src=x onerror="window.__xss=1">',quantity:2,unit:'Sefer'},'TEST');id=r.id;}await d.saveNew('fuel_records',{date,liters:50,vehicle_id:v.id,fuel_source:'Müşteri Verdi'},'TEST');await d.saveNew('expense_records',{date,amount:100,category:'TEST parça',description:'filtre kelimesi'},'TEST');await d.saveNew('maintenance_records',{date,vehicle_id:v.id,maint_type:'TEST yağ',status:'Açık'},'TEST');return {date,id,v:v.id}}''')
  before=pg.evaluate("async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())")

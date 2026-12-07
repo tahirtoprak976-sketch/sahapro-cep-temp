@@ -1,3 +1,4 @@
+import {withoutSourceReferences} from './assistant-source-context.js';
 import {PLAN_SOURCE_LIMIT,assertAssistantSource} from "./assistant-safety.js";
 // One durable active request, bound to the chat epoch and guarded by a revision. Never resumes a posted plan.
 import {uuid,nowISO} from './core.js';
@@ -11,7 +12,7 @@ export const taskOpen=t=>!!t&&['draft','clarify'].includes(t.status);
 export function cleanTask(raw){
  if(String(raw?.source||'').length>PLAN_SOURCE_LIMIT)return null;
  if(!raw||raw.version!==1||typeof raw.id!=='string'||typeof raw.chat_id!=='string'||!Number.isInteger(raw.rev)||raw.rev<1||!states.has(raw.status))return null;
- try{return {version:1,id:raw.id.slice(0,80),chat_id:raw.chat_id.slice(0,80),rev:raw.rev,status:raw.status,native:!!raw.native,goal:chatText(raw.goal,240),source:chatText(raw.source,PLAN_SOURCE_LIMIT),plan:cleanAgentPlan(raw.plan),updated_at:String(raw.updated_at||'').slice(0,35),receipt:chatText(raw.receipt,1000)};}catch{return null;}
+ try{return {version:1,id:raw.id.slice(0,80),chat_id:raw.chat_id.slice(0,80),rev:raw.rev,status:raw.status,native:!!raw.native,goal:chatText(raw.goal,240),source:chatText(raw.source,PLAN_SOURCE_LIMIT),plan:withoutSourceReferences(cleanAgentPlan(raw.plan)),updated_at:String(raw.updated_at||'').slice(0,35),receipt:chatText(raw.receipt,1000)};}catch{return null;}
 }
 export async function readTask(db){
  const [raw,chat]=await Promise.all([db.metaGet(TASK_KEY),db.metaGet(CHAT_KEY)]),task=cleanTask(raw);
@@ -30,7 +31,7 @@ function assertCurrent(values,epoch,previous){
 }
 export async function saveTaskProposal(db,{epoch,previous,result,source}){
  assertAssistantSource(source);
- const plan=cleanAgentPlan(result.plan),status=(plan.questions||[]).length?'clarify':'draft';
+ const plan=withoutSourceReferences(cleanAgentPlan(result.plan)),status=(plan.questions||[]).length?'clarify':'draft';
  return db.metaTxn([TASK_KEY,CHAT_KEY,CENTER_KEY],values=>{
   const current=assertCurrent(values,epoch,previous),continuing=result.mode==='continue';
   if(continuing&&(!taskOpen(current)||current.id!==result.task_id))throw stale();

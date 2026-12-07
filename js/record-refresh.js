@@ -111,6 +111,7 @@ export async function installRecordRefresh({ db, context, reload }) {
     const hash = location.hash,
       scroll = window.scrollY;
     const selected = {
+      badv: !!root.querySelector("[data-business-priorities]"),
       dper: root.querySelector("[data-dper].on")?.dataset.dper,
       per: root.querySelector("[data-custworks] [data-per].on")?.dataset.per,
       dsubs: !!root.querySelector("[data-dsubs].on"),

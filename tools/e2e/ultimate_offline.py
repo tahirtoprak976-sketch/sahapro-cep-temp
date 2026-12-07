@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 """Actual service-worker installation and offline reload, no network/Gemini after installation."""
 from playwright.sync_api import sync_playwright
 U='http://localhost:8841/'
@@ -6,6 +7,7 @@ with sync_playwright() as p:
  c=b.new_context(viewport={'width':390,'height':844},service_workers='allow')
  c.add_init_script("localStorage.setItem('sp_role','boss')")
  pg=c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+ install_catalog(pg, U)
  pg.goto(U);pg.evaluate("async()=>await navigator.serviceWorker.ready");pg.wait_for_timeout(1800)
  if not pg.evaluate('!!navigator.serviceWorker.controller'):
   pg.reload();pg.wait_for_timeout(1200)

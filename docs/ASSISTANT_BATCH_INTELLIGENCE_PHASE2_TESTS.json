@@ -1,0 +1,4315 @@
+{
+  "status": "PARTIAL",
+  "realModelCalls": 0,
+  "physicalAndroidTested": false,
+  "releaseGate": {
+    "head": "pending final commit",
+    "status": "pending",
+    "previousSourceHead": "790ba16d1066bec2deaa2fea0e4680fc21356c0f",
+    "run": 47717848959
+  },
+  "node": {
+    "files": 256,
+    "passed": 256
+  },
+  "syntax": {
+    "files": 300,
+    "failures": 0
+  },
+  "browser": {
+    "files": 216,
+    "passed": 191,
+    "failed": 25,
+    "results": [
+      {
+        "file": "approved_operations142.py",
+        "exit": 0,
+        "seconds": 20.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/approved_operations142.py.log"
+      },
+      {
+        "file": "approved_batch150.py",
+        "exit": 0,
+        "seconds": 23.44,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/approved_batch150.py.log"
+      },
+      {
+        "file": "assistant_audit123.py",
+        "exit": 0,
+        "seconds": 50.22,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_audit123.py.log"
+      },
+      {
+        "file": "assistant_audit80.py",
+        "exit": 0,
+        "seconds": 30.35,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_audit80.py.log"
+      },
+      {
+        "file": "assistant_batch.py",
+        "exit": 0,
+        "seconds": 43.18,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_batch.py.log"
+      },
+      {
+        "file": "assistant_agent.py",
+        "exit": 0,
+        "seconds": 90.39,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_agent.py.log"
+      },
+      {
+        "file": "assistant_capacity.py",
+        "exit": 0,
+        "seconds": 32.92,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_capacity.py.log"
+      },
+      {
+        "file": "assistant_busy122.py",
+        "exit": 0,
+        "seconds": 119.35,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_busy122.py.log"
+      },
+      {
+        "file": "assistant_context111.py",
+        "exit": 0,
+        "seconds": 12.38,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_context111.py.log"
+      },
+      {
+        "file": "assistant_confidence100.py",
+        "exit": 0,
+        "seconds": 125.41,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_confidence100.py.log"
+      },
+      {
+        "file": "assistant_customer.py",
+        "exit": 0,
+        "seconds": 71.18,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_customer.py.log"
+      },
+      {
+        "file": "assistant_customer_actions.py",
+        "exit": 0,
+        "seconds": 11.01,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_customer_actions.py.log"
+      },
+      {
+        "file": "assistant_document124.py",
+        "exit": 0,
+        "seconds": 38.36,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_document124.py.log"
+      },
+      {
+        "file": "assistant_conversation.py",
+        "exit": 0,
+        "seconds": 111.19,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_conversation.py.log"
+      },
+      {
+        "file": "assistant_draft_race.py",
+        "exit": 0,
+        "seconds": 31.56,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_draft_race.py.log"
+      },
+      {
+        "file": "assistant_economy159.py",
+        "exit": 0,
+        "seconds": 9.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_economy159.py.log"
+      },
+      {
+        "file": "assistant_files81.py",
+        "exit": 0,
+        "seconds": 5.35,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_files81.py.log"
+      },
+      {
+        "file": "assistant_finance99.py",
+        "exit": 0,
+        "seconds": 9.31,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_finance99.py.log"
+      },
+      {
+        "file": "assistant_gold.py",
+        "exit": 0,
+        "seconds": 16.4,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_gold.py.log"
+      },
+      {
+        "file": "assistant_hub110.py",
+        "exit": 0,
+        "seconds": 7.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_hub110.py.log"
+      },
+      {
+        "file": "assistant_inspection121.py",
+        "exit": 0,
+        "seconds": 17.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_inspection121.py.log"
+      },
+      {
+        "file": "assistant_hybrid162.py",
+        "exit": 0,
+        "seconds": 30.41,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_hybrid162.py.log"
+      },
+      {
+        "file": "assistant_integrity149.py",
+        "exit": 0,
+        "seconds": 22.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_integrity149.py.log"
+      },
+      {
+        "file": "assistant_mobile112.py",
+        "exit": 0,
+        "seconds": 14.86,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_mobile112.py.log"
+      },
+      {
+        "file": "assistant_operations.py",
+        "exit": 0,
+        "seconds": 17.81,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_operations.py.log"
+      },
+      {
+        "file": "assistant_large_batch.py",
+        "exit": 0,
+        "seconds": 46.92,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_large_batch.py.log"
+      },
+      {
+        "file": "assistant_ready109.py",
+        "exit": 0,
+        "seconds": 9.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_ready109.py.log"
+      },
+      {
+        "file": "assistant_questions101.py",
+        "exit": 0,
+        "seconds": 35.28,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_questions101.py.log"
+      },
+      {
+        "file": "assistant_resilience113.py",
+        "exit": 0,
+        "seconds": 29.28,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_resilience113.py.log"
+      },
+      {
+        "file": "assistant_source_integrity161.py",
+        "exit": 0,
+        "seconds": 8.13,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_source_integrity161.py.log"
+      },
+      {
+        "file": "assistant_startup.py",
+        "exit": 0,
+        "seconds": 10.06,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_startup.py.log"
+      },
+      {
+        "file": "assistant_task_center.py",
+        "exit": 0,
+        "seconds": 24.81,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_task_center.py.log"
+      },
+      {
+        "file": "assistant_turn.py",
+        "exit": 0,
+        "seconds": 24.61,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_turn.py.log"
+      },
+      {
+        "file": "assistant_workspace.py",
+        "exit": 0,
+        "seconds": 27.38,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_workspace.py.log"
+      },
+      {
+        "file": "assistant_workflow.py",
+        "exit": 0,
+        "seconds": 34.07,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_workflow.py.log"
+      },
+      {
+        "file": "assistant_workspace109.py",
+        "exit": 0,
+        "seconds": 9.29,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/assistant_workspace109.py.log"
+      },
+      {
+        "file": "backup_intake152.py",
+        "exit": 0,
+        "seconds": 10.58,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/backup_intake152.py.log"
+      },
+      {
+        "file": "attachment_safety.py",
+        "exit": 0,
+        "seconds": 42.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/attachment_safety.py.log"
+      },
+      {
+        "file": "birlesik.py",
+        "exit": 0,
+        "seconds": 68.02,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/birlesik.py.log"
+      },
+      {
+        "file": "bulk_entry.py",
+        "exit": 0,
+        "seconds": 8.57,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bulk_entry.py.log"
+      },
+      {
+        "file": "bos_sonuc.py",
+        "exit": 1,
+        "seconds": 46.51,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bos_sonuc.py.log"
+      },
+      {
+        "file": "bulk_entry_race.py",
+        "exit": 0,
+        "seconds": 6.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bulk_entry_race.py.log"
+      },
+      {
+        "file": "bulk_vehicle156.py",
+        "exit": 0,
+        "seconds": 5.4,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bulk_vehicle156.py.log"
+      },
+      {
+        "file": "bulk_pricing153.py",
+        "exit": 0,
+        "seconds": 13.75,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bulk_pricing153.py.log"
+      },
+      {
+        "file": "cari_vat.py",
+        "exit": 0,
+        "seconds": 9.75,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/cari_vat.py.log"
+      },
+      {
+        "file": "central_mirror153.py",
+        "exit": 0,
+        "seconds": 8.82,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/central_mirror153.py.log"
+      },
+      {
+        "file": "command_dates.py",
+        "exit": 0,
+        "seconds": 14.59,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/command_dates.py.log"
+      },
+      {
+        "file": "command_selection.py",
+        "exit": 0,
+        "seconds": 11.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/command_selection.py.log"
+      },
+      {
+        "file": "commercial_desk130.py",
+        "exit": 0,
+        "seconds": 12.01,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/commercial_desk130.py.log"
+      },
+      {
+        "file": "business_priorities.py",
+        "exit": 0,
+        "log": "/tmp/phase2-priorities-state-fix.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "contract_personal_expense139.py",
+        "exit": 0,
+        "seconds": 17.86,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/contract_personal_expense139.py.log"
+      },
+      {
+        "file": "cost_review145.py",
+        "exit": 0,
+        "seconds": 11.23,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/cost_review145.py.log"
+      },
+      {
+        "file": "contract_extra_rates.py",
+        "exit": 0,
+        "seconds": 33.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/contract_extra_rates.py.log"
+      },
+      {
+        "file": "customer_desk128.py",
+        "exit": 0,
+        "seconds": 6.97,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_desk128.py.log"
+      },
+      {
+        "file": "customer_directory.py",
+        "exit": 0,
+        "seconds": 10.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_directory.py.log"
+      },
+      {
+        "file": "customer_flow134.py",
+        "exit": 0,
+        "seconds": 11.88,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_flow134.py.log"
+      },
+      {
+        "file": "customer_followup148.py",
+        "exit": 0,
+        "seconds": 8.28,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_followup148.py.log"
+      },
+      {
+        "file": "critic_photos.py",
+        "exit": 1,
+        "seconds": 51.84,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/critic_photos.py.log"
+      },
+      {
+        "file": "customer_fuel_chart.py",
+        "exit": 0,
+        "log": "/tmp/phase2-browser-recovery/phase2-customer_fuel_chart.py.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "customer_fuel.py",
+        "exit": 0,
+        "seconds": 35.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_fuel.py.log"
+      },
+      {
+        "file": "customer_sites144.py",
+        "exit": 0,
+        "seconds": 8.12,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_sites144.py.log"
+      },
+      {
+        "file": "customer_paid_fuel126.py",
+        "exit": 0,
+        "seconds": 30.99,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_paid_fuel126.py.log"
+      },
+      {
+        "file": "customer_snapshot.py",
+        "exit": 0,
+        "seconds": 24.64,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/customer_snapshot.py.log"
+      },
+      {
+        "file": "daily_review126.py",
+        "exit": 0,
+        "seconds": 13.81,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/daily_review126.py.log"
+      },
+      {
+        "file": "deal_chain.py",
+        "exit": 0,
+        "seconds": 11.91,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/deal_chain.py.log"
+      },
+      {
+        "file": "dialog_focus108.py",
+        "exit": 0,
+        "seconds": 9.62,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/dialog_focus108.py.log"
+      },
+      {
+        "file": "digital_slip_work.py",
+        "exit": 0,
+        "seconds": 39.52,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/digital_slip_work.py.log"
+      },
+      {
+        "file": "document_link.py",
+        "exit": 0,
+        "seconds": 16.52,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/document_link.py.log"
+      },
+      {
+        "file": "driver_bundle.py",
+        "exit": 1,
+        "seconds": 90.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_bundle.py.log"
+      },
+      {
+        "file": "driver_cash.py",
+        "exit": 0,
+        "seconds": 52.33,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_cash.py.log"
+      },
+      {
+        "file": "driver_fast_share.py",
+        "exit": 1,
+        "seconds": 36.86,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_fast_share.py.log"
+      },
+      {
+        "file": "driver_group_share.py",
+        "exit": 0,
+        "seconds": 5.57,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_group_share.py.log"
+      },
+      {
+        "file": "driver_import.py",
+        "exit": 1,
+        "seconds": 12.12,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_import.py.log"
+      },
+      {
+        "file": "driver_journey.py",
+        "exit": 0,
+        "seconds": 12.15,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_journey.py.log"
+      },
+      {
+        "file": "driver_pdf.py",
+        "exit": 0,
+        "seconds": 61.95,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_pdf.py.log"
+      },
+      {
+        "file": "driver_share_recovery.py",
+        "exit": 0,
+        "seconds": 32.04,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_share_recovery.py.log"
+      },
+      {
+        "file": "denetim.py",
+        "exit": 124,
+        "seconds": 200.1,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/denetim.py.log"
+      },
+      {
+        "file": "driver_ultimate.py",
+        "exit": 0,
+        "seconds": 47.71,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_ultimate.py.log"
+      },
+      {
+        "file": "driver_transfer.py",
+        "exit": 1,
+        "seconds": 51.43,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_transfer.py.log"
+      },
+      {
+        "file": "dump_card_merge.py",
+        "exit": 0,
+        "seconds": 21.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/dump_card_merge.py.log"
+      },
+      {
+        "file": "enterprise_retry108.py",
+        "exit": 0,
+        "seconds": 5.57,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/enterprise_retry108.py.log"
+      },
+      {
+        "file": "dump_cost_reliability.py",
+        "exit": 0,
+        "seconds": 49.16,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/dump_cost_reliability.py.log"
+      },
+      {
+        "file": "executive_decisions107.py",
+        "exit": 0,
+        "seconds": 7.81,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/executive_decisions107.py.log"
+      },
+      {
+        "file": "eski_preview.py",
+        "exit": 0,
+        "seconds": 36.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/eski_preview.py.log"
+      },
+      {
+        "file": "expense_vat_payment140.py",
+        "exit": 0,
+        "seconds": 6.36,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/expense_vat_payment140.py.log"
+      },
+      {
+        "file": "field_entry.py",
+        "exit": 0,
+        "seconds": 9.08,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/field_entry.py.log"
+      },
+      {
+        "file": "field_stream.py",
+        "exit": 1,
+        "seconds": 33.99,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/field_stream.py.log"
+      },
+      {
+        "file": "finance_action137.py",
+        "exit": 0,
+        "seconds": 3.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/finance_action137.py.log"
+      },
+      {
+        "file": "filo.py",
+        "exit": 0,
+        "seconds": 37.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/filo.py.log"
+      },
+      {
+        "file": "finance_audit79.py",
+        "exit": 0,
+        "seconds": 21.83,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/finance_audit79.py.log"
+      },
+      {
+        "file": "finance_workspace106.py",
+        "exit": 0,
+        "seconds": 28.45,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/finance_workspace106.py.log"
+      },
+      {
+        "file": "financial_result_completeness.py",
+        "exit": 0,
+        "seconds": 23.21,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/financial_result_completeness.py.log"
+      },
+      {
+        "file": "fiyat_secim.py",
+        "exit": 0,
+        "seconds": 37.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fiyat_secim.py.log"
+      },
+      {
+        "file": "fleet_desk129.py",
+        "exit": 0,
+        "seconds": 18.46,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fleet_desk129.py.log"
+      },
+      {
+        "file": "finance_integrity.py",
+        "exit": 0,
+        "seconds": 166.22,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/finance_integrity.py.log"
+      },
+      {
+        "file": "fleet_document_countdown.py",
+        "exit": 0,
+        "seconds": 49.09,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fleet_document_countdown.py.log"
+      },
+      {
+        "file": "fuel_barter154.py",
+        "exit": 0,
+        "seconds": 9.2,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fuel_barter154.py.log"
+      },
+      {
+        "file": "fleet_flow135.py",
+        "exit": 0,
+        "seconds": 15.28,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fleet_flow135.py.log"
+      },
+      {
+        "file": "gorunum.py",
+        "exit": 1,
+        "seconds": 9.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/gorunum.py.log"
+      },
+      {
+        "file": "geri_donus.py",
+        "exit": 1,
+        "seconds": 11.47,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/geri_donus.py.log"
+      },
+      {
+        "file": "hakedis_preparation.py",
+        "exit": 0,
+        "seconds": 20.1,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/hakedis_preparation.py.log"
+      },
+      {
+        "file": "hakedis_price_probe.py",
+        "exit": 0,
+        "seconds": 27.22,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [
+          "--require-fixed"
+        ],
+        "log": "/tmp/phase2-full-browser/hakedis_price_probe.py.log"
+      },
+      {
+        "file": "home_finance158.py",
+        "exit": 0,
+        "seconds": 11.84,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/home_finance158.py.log"
+      },
+      {
+        "file": "included_loading146.py",
+        "exit": 0,
+        "seconds": 9.36,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/included_loading146.py.log"
+      },
+      {
+        "file": "historical_fuel.py",
+        "exit": 0,
+        "seconds": 63.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/historical_fuel.py.log"
+      },
+      {
+        "file": "integrity_audit.py",
+        "exit": 0,
+        "log": "/tmp/phase2-integrity-audit-retry.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "integrity_release84.py",
+        "exit": 0,
+        "seconds": 47.46,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/integrity_release84.py.log"
+      },
+      {
+        "file": "is_pano.py",
+        "exit": 1,
+        "seconds": 10.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/is_pano.py.log"
+      },
+      {
+        "file": "integrity_review88.py",
+        "exit": 0,
+        "seconds": 64.32,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/integrity_review88.py.log"
+      },
+      {
+        "file": "islem.py",
+        "exit": 0,
+        "seconds": 70.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/islem.py.log"
+      },
+      {
+        "file": "kismi.py",
+        "exit": 1,
+        "seconds": 116.87,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/kismi.py.log"
+      },
+      {
+        "file": "ledger_links.py",
+        "exit": 0,
+        "seconds": 9.01,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ledger_links.py.log"
+      },
+      {
+        "file": "kabul122.py",
+        "exit": 0,
+        "seconds": 147.77,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/kabul122.py.log"
+      },
+      {
+        "file": "ledger_ready137.py",
+        "exit": 0,
+        "seconds": 9.08,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ledger_ready137.py.log"
+      },
+      {
+        "file": "list_presentation133.py",
+        "exit": 0,
+        "seconds": 20.2,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/list_presentation133.py.log"
+      },
+      {
+        "file": "list_workspace132.py",
+        "exit": 0,
+        "seconds": 20.29,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/list_workspace132.py.log"
+      },
+      {
+        "file": "live_access137.py",
+        "exit": 0,
+        "seconds": 11.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/live_access137.py.log"
+      },
+      {
+        "file": "maintenance_review116.py",
+        "exit": 0,
+        "seconds": 20.97,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/maintenance_review116.py.log"
+      },
+      {
+        "file": "maintenance_expense_history.py",
+        "exit": 0,
+        "seconds": 25.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/maintenance_expense_history.py.log"
+      },
+      {
+        "file": "manual_units160.py",
+        "exit": 0,
+        "seconds": 12.82,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/manual_units160.py.log"
+      },
+      {
+        "file": "menu_routes.py",
+        "exit": 0,
+        "seconds": 13.81,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/menu_routes.py.log"
+      },
+      {
+        "file": "mazot.py",
+        "exit": 0,
+        "seconds": 46.63,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/mazot.py.log"
+      },
+      {
+        "file": "odeme.py",
+        "exit": 0,
+        "seconds": 44.4,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/odeme.py.log"
+      },
+      {
+        "file": "offline_whatsapp104.py",
+        "exit": 0,
+        "seconds": 17.78,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/offline_whatsapp104.py.log"
+      },
+      {
+        "file": "metraj.py",
+        "exit": 1,
+        "seconds": 85.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/metraj.py.log"
+      },
+      {
+        "file": "operation_desk.py",
+        "exit": 0,
+        "seconds": 13.68,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/operation_desk.py.log"
+      },
+      {
+        "file": "onizleme.py",
+        "exit": 0,
+        "seconds": 27.9,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/onizleme.py.log"
+      },
+      {
+        "file": "operation_retry108.py",
+        "exit": 0,
+        "seconds": 4.8,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/operation_retry108.py.log"
+      },
+      {
+        "file": "operation_history.py",
+        "exit": 0,
+        "seconds": 19.54,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/operation_history.py.log"
+      },
+      {
+        "file": "paid_work_review130.py",
+        "exit": 0,
+        "seconds": 27.88,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/paid_work_review130.py.log"
+      },
+      {
+        "file": "optional_vat105.py",
+        "exit": 0,
+        "seconds": 48.32,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/optional_vat105.py.log"
+      },
+      {
+        "file": "pano.py",
+        "exit": 0,
+        "seconds": 21.17,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pano.py.log"
+      },
+      {
+        "file": "part_cost.py",
+        "exit": 0,
+        "seconds": 9.04,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/part_cost.py.log"
+      },
+      {
+        "file": "part_document_guards.py",
+        "exit": 0,
+        "seconds": 9.45,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/part_document_guards.py.log"
+      },
+      {
+        "file": "part_documents.py",
+        "exit": 0,
+        "seconds": 24.27,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/part_documents.py.log"
+      },
+      {
+        "file": "parts_purchase_history.py",
+        "exit": 0,
+        "seconds": 16.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/parts_purchase_history.py.log"
+      },
+      {
+        "file": "parts_ledgers.py",
+        "exit": 1,
+        "seconds": 41.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/parts_ledgers.py.log"
+      },
+      {
+        "file": "payment_agenda.py",
+        "exit": 0,
+        "seconds": 17.26,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/payment_agenda.py.log"
+      },
+      {
+        "file": "pdf_history.py",
+        "exit": 0,
+        "seconds": 18.02,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pdf_history.py.log"
+      },
+      {
+        "file": "pdf_workflow.py",
+        "exit": 0,
+        "seconds": 20.48,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pdf_workflow.py.log"
+      },
+      {
+        "file": "personnel_legal_migration.py",
+        "exit": 0,
+        "seconds": 2.63,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/personnel_legal_migration.py.log"
+      },
+      {
+        "file": "personnel_legal_ui.py",
+        "exit": 0,
+        "seconds": 22.31,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/personnel_legal_ui.py.log"
+      },
+      {
+        "file": "personnel_legal_workflow.py",
+        "exit": 0,
+        "seconds": 11.59,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/personnel_legal_workflow.py.log"
+      },
+      {
+        "file": "personnel_onboarding116.py",
+        "exit": 0,
+        "seconds": 12.78,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/personnel_onboarding116.py.log"
+      },
+      {
+        "file": "performance_probe.py",
+        "exit": 0,
+        "seconds": 69.28,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/performance_probe.py.log"
+      },
+      {
+        "file": "personnel_workspace136.py",
+        "exit": 0,
+        "seconds": 15.0,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/personnel_workspace136.py.log"
+      },
+      {
+        "file": "phone_preview_compat.py",
+        "exit": 0,
+        "seconds": 17.08,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/phone_preview_compat.py.log"
+      },
+      {
+        "file": "phone_preview_diagnostics.py",
+        "exit": 0,
+        "seconds": 23.88,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/phone_preview_diagnostics.py.log"
+      },
+      {
+        "file": "phone_preview_corpus.py",
+        "exit": 0,
+        "seconds": 33.37,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/phone_preview_corpus.py.log"
+      },
+      {
+        "file": "phone_preview_pacing.py",
+        "exit": 0,
+        "seconds": 19.22,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/phone_preview_pacing.py.log"
+      },
+      {
+        "file": "phone_preview_host.py",
+        "exit": 0,
+        "seconds": 33.02,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/phone_preview_host.py.log"
+      },
+      {
+        "file": "price_application_finance.py",
+        "exit": 0,
+        "seconds": 25.29,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/price_application_finance.py.log"
+      },
+      {
+        "file": "price_scope.py",
+        "exit": 0,
+        "seconds": 14.24,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/price_scope.py.log"
+      },
+      {
+        "file": "price_vehicle_type.py",
+        "exit": 0,
+        "seconds": 9.0,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/price_vehicle_type.py.log"
+      },
+      {
+        "file": "prove_home_operation159.py",
+        "exit": 0,
+        "seconds": 34.27,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/prove_home_operation159.py.log"
+      },
+      {
+        "file": "public_bootstrap103.py",
+        "exit": 0,
+        "seconds": 9.52,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/public_bootstrap103.py.log"
+      },
+      {
+        "file": "record_notes.py",
+        "exit": 0,
+        "seconds": 23.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/record_notes.py.log"
+      },
+      {
+        "file": "prove_confidence_photo.py",
+        "exit": 0,
+        "log": "/tmp/phase2-prove-photo-correct-cli.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "record_refresh126.py",
+        "exit": 0,
+        "seconds": 3.16,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/record_refresh126.py.log"
+      },
+      {
+        "file": "redteam.py",
+        "exit": 0,
+        "log": "/tmp/phase2-redteam-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "remote_actions125.py",
+        "exit": 0,
+        "seconds": 21.98,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/remote_actions125.py.log"
+      },
+      {
+        "file": "redteam_finance.py",
+        "exit": 0,
+        "seconds": 36.63,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/redteam_finance.py.log"
+      },
+      {
+        "file": "remote_approved118.py",
+        "exit": 0,
+        "seconds": 14.17,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/remote_approved118.py.log"
+      },
+      {
+        "file": "remote_negative120.py",
+        "exit": 0,
+        "seconds": 12.9,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/remote_negative120.py.log"
+      },
+      {
+        "file": "rental_cari.py",
+        "exit": 0,
+        "seconds": 10.54,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/rental_cari.py.log"
+      },
+      {
+        "file": "report_clarity142.py",
+        "exit": 0,
+        "seconds": 7.31,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/report_clarity142.py.log"
+      },
+      {
+        "file": "report_clarity.py",
+        "exit": 0,
+        "seconds": 14.44,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/report_clarity.py.log"
+      },
+      {
+        "file": "research_integrity.py",
+        "exit": 1,
+        "seconds": 7.49,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/research_integrity.py.log"
+      },
+      {
+        "file": "responsive_smoke.py",
+        "exit": 0,
+        "seconds": 9.97,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/responsive_smoke.py.log"
+      },
+      {
+        "file": "review_consistency.py",
+        "exit": 1,
+        "seconds": 36.72,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/review_consistency.py.log"
+      },
+      {
+        "file": "safe_form_save.py",
+        "exit": 1,
+        "seconds": 38.46,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/safe_form_save.py.log"
+      },
+      {
+        "file": "santiye_birlestir.py",
+        "exit": 0,
+        "seconds": 16.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/santiye_birlestir.py.log"
+      },
+      {
+        "file": "secure_transfer.py",
+        "exit": 0,
+        "seconds": 41.86,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/secure_transfer.py.log"
+      },
+      {
+        "file": "shared_dump.py",
+        "exit": 0,
+        "seconds": 14.35,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/shared_dump.py.log"
+      },
+      {
+        "file": "shared_dump_assistant.py",
+        "exit": 0,
+        "seconds": 7.94,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/shared_dump_assistant.py.log"
+      },
+      {
+        "file": "shared_dump_migration.py",
+        "exit": 1,
+        "seconds": 4.83,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/shared_dump_migration.py.log"
+      },
+      {
+        "file": "sim.py",
+        "exit": 1,
+        "log": "/tmp/phase2-sim-phase2.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "ses.py",
+        "exit": 1,
+        "seconds": 71.92,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ses.py.log"
+      },
+      {
+        "file": "sofor_cikis.py",
+        "exit": 0,
+        "seconds": 47.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/sofor_cikis.py.log"
+      },
+      {
+        "file": "sofor.py",
+        "exit": 0,
+        "seconds": 74.47,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/sofor.py.log"
+      },
+      {
+        "file": "system_review108.py",
+        "exit": 0,
+        "seconds": 4.93,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/system_review108.py.log"
+      },
+      {
+        "file": "system_surface108.py",
+        "exit": 0,
+        "seconds": 14.53,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/system_surface108.py.log"
+      },
+      {
+        "file": "t105.py",
+        "exit": 1,
+        "seconds": 5.99,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/t105.py.log"
+      },
+      {
+        "file": "tank_atomic84.py",
+        "exit": 0,
+        "seconds": 3.21,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/tank_atomic84.py.log"
+      },
+      {
+        "file": "tank_report118.py",
+        "exit": 0,
+        "seconds": 4.08,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/tank_report118.py.log"
+      },
+      {
+        "file": "sozlesme.py",
+        "exit": 0,
+        "seconds": 50.6,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/sozlesme.py.log"
+      },
+      {
+        "file": "telefon.py",
+        "exit": 0,
+        "seconds": 30.75,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/telefon.py.log"
+      },
+      {
+        "file": "ticket_atomic84.py",
+        "exit": 0,
+        "seconds": 3.12,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ticket_atomic84.py.log"
+      },
+      {
+        "file": "ticket_duplicate_key.py",
+        "exit": 0,
+        "seconds": 3.7,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ticket_duplicate_key.py.log"
+      },
+      {
+        "file": "ticket_recovery.py",
+        "exit": 0,
+        "seconds": 6.04,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ticket_recovery.py.log"
+      },
+      {
+        "file": "transaction_errors.py",
+        "exit": 0,
+        "seconds": 1.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/transaction_errors.py.log"
+      },
+      {
+        "file": "ultimate.py",
+        "exit": 1,
+        "seconds": 35.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ultimate.py.log"
+      },
+      {
+        "file": "ultimate_offline.py",
+        "exit": 1,
+        "log": "/tmp/phase2-ultimate-offline-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "tarama.py",
+        "exit": 0,
+        "log": "/tmp/phase2-tarama-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "upgrade_assistant159.py",
+        "exit": 0,
+        "seconds": 16.07,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_assistant159.py.log"
+      },
+      {
+        "file": "upgrade_batch_intelligence161.py",
+        "exit": 0,
+        "seconds": 16.13,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_batch_intelligence161.py.log"
+      },
+      {
+        "file": "upgrade_homefinance158.py",
+        "exit": 0,
+        "seconds": 15.94,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_homefinance158.py.log"
+      },
+      {
+        "file": "upgrade_hybrid162.py",
+        "exit": 0,
+        "seconds": 16.33,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_hybrid162.py.log"
+      },
+      {
+        "file": "upgrade_maintenance116.py",
+        "exit": 0,
+        "seconds": 14.57,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_maintenance116.py.log"
+      },
+      {
+        "file": "upgrade_mirror153.py",
+        "exit": 0,
+        "seconds": 14.17,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_mirror153.py.log"
+      },
+      {
+        "file": "upgrade_remote118.py",
+        "exit": 0,
+        "seconds": 14.23,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_remote118.py.log"
+      },
+      {
+        "file": "upgrade_review_notes.py",
+        "exit": 0,
+        "log": "/tmp/phase2-upgrade-review-correct.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "upgrade_schema7.py",
+        "exit": 0,
+        "log": "/tmp/phase2-upgrade-schema7-correct.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "upgrade_negative120.py",
+        "exit": 0,
+        "seconds": 15.65,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/upgrade_negative120.py.log"
+      },
+      {
+        "file": "verify_confidence_test_assertions.py",
+        "exit": 0,
+        "seconds": 0.15,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/verify_confidence_test_assertions.py.log"
+      },
+      {
+        "file": "weekly_finance140.py",
+        "exit": 0,
+        "seconds": 8.39,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/weekly_finance140.py.log"
+      },
+      {
+        "file": "vehicle_type_audit.py",
+        "exit": 0,
+        "seconds": 13.03,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/vehicle_type_audit.py.log"
+      },
+      {
+        "file": "work_day_review.py",
+        "exit": 0,
+        "seconds": 10.83,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/work_day_review.py.log"
+      },
+      {
+        "file": "work_file.py",
+        "exit": 0,
+        "seconds": 3.58,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/work_file.py.log"
+      },
+      {
+        "file": "work_entry_safety.py",
+        "exit": 0,
+        "seconds": 19.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/work_entry_safety.py.log"
+      },
+      {
+        "file": "work_fuel_refresh.py",
+        "exit": 0,
+        "log": "/tmp/phase2-work-fuel-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      {
+        "file": "work_productivity.py",
+        "exit": 0,
+        "seconds": 11.03,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/work_productivity.py.log"
+      },
+      {
+        "file": "work_ultimate.py",
+        "exit": 0,
+        "seconds": 17.91,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/work_ultimate.py.log"
+      },
+      {
+        "file": "workflow_release_guards.py",
+        "exit": 0,
+        "seconds": 12.64,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/workflow_release_guards.py.log"
+      },
+      {
+        "file": "yedek_matris.py",
+        "exit": 1,
+        "seconds": 5.94,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/yedek_matris.py.log"
+      },
+      {
+        "file": "yonetim.py",
+        "exit": 1,
+        "seconds": 14.18,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/yonetim.py.log"
+      }
+    ]
+  },
+  "legacy43": [
+    {
+      "file": "birlesik.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "birlesik.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 9.44,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "birlesik.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 9.06,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "birlesik.py",
+        "exit": 0,
+        "seconds": 68.02,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/birlesik.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog fixture; localhost izole katalog eklendi.",
+      "attempts": [
+        {
+          "file": "birlesik.py",
+          "exit": 0,
+          "seconds": 68.92,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/birlesik.py.log"
+        },
+        {
+          "file": "birlesik.py",
+          "exit": 0,
+          "seconds": 68.02,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/birlesik.py.log"
+        }
+      ]
+    },
+    {
+      "file": "bos_sonuc.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "bos_sonuc.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 50.29,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "bos_sonuc.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 47.82,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "bos_sonuc.py",
+        "exit": 1,
+        "seconds": 46.51,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/bos_sonuc.py.log"
+      },
+      "causeAndResolution": "Eski data-refine seçicisi; güncel boş yanıt/review yolu farklı, test açık.",
+      "attempts": [
+        {
+          "file": "bos_sonuc.py",
+          "exit": 1,
+          "seconds": 46.96,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/bos_sonuc.py.log"
+        },
+        {
+          "file": "bos_sonuc.py",
+          "exit": 1,
+          "seconds": 46.51,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/bos_sonuc.py.log"
+        }
+      ]
+    },
+    {
+      "file": "business_priorities.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "business_priorities.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 38.64,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "business_priorities.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 38.76,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "business_priorities.py",
+        "exit": 0,
+        "log": "/tmp/phase2-priorities-state-fix.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      "causeAndResolution": "Gerçek ürün: commit sonrası yenileme açık paneli kapatıyordu. Seçili badv durumu korunur; özgün test geçti.",
+      "attempts": [
+        {
+          "file": "business_priorities.py",
+          "exit": 1,
+          "seconds": 40.42,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/business_priorities.py.log"
+        },
+        {
+          "file": "business_priorities.py",
+          "exit": 1,
+          "seconds": 57.69,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/business_priorities.py.log"
+        },
+        {
+          "file": "business_priorities.py",
+          "exit": 0,
+          "log": "/tmp/phase2-priorities-state-fix.log",
+          "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+        }
+      ]
+    },
+    {
+      "file": "critic_photos.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "critic_photos.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 5.09,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "critic_photos.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 5.25,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "critic_photos.py",
+        "exit": 1,
+        "seconds": 51.84,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/critic_photos.py.log"
+      },
+      "causeAndResolution": "TEST katalog sonrası eski driver-photo kart/ek seçicisi bekliyor; açık.",
+      "attempts": [
+        {
+          "file": "critic_photos.py",
+          "exit": 1,
+          "seconds": 58.49,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/critic_photos.py.log"
+        },
+        {
+          "file": "critic_photos.py",
+          "exit": 1,
+          "seconds": 51.84,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/critic_photos.py.log"
+        }
+      ]
+    },
+    {
+      "file": "customer_fuel_chart.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "customer_fuel_chart.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.42,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "customer_fuel_chart.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.1,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "customer_fuel_chart.py",
+        "exit": 0,
+        "log": "/tmp/phase2-browser-recovery/phase2-customer_fuel_chart.py.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      "causeAndResolution": "Veri çizimi ile dönem seçimi restore arasında readiness yarışı; değişmeyen assert öncesi hazır olma beklendi.",
+      "attempts": [
+        {
+          "file": "customer_fuel_chart.py",
+          "exit": 1,
+          "seconds": 3.6,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/customer_fuel_chart.py.log"
+        },
+        {
+          "file": "customer_fuel_chart.py",
+          "exit": 1,
+          "seconds": 11.75,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/customer_fuel_chart.py.log"
+        },
+        {
+          "file": "customer_fuel_chart.py",
+          "exit": 0,
+          "log": "/tmp/phase2-browser-recovery/phase2-customer_fuel_chart.py.log",
+          "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+        }
+      ]
+    },
+    {
+      "file": "denetim.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "denetim.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.9,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "denetim.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.15,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "denetim.py",
+        "exit": 124,
+        "seconds": 200.1,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/denetim.py.log"
+      },
+      "causeAndResolution": "İzole katalog eklendi; eski kapsamlı test 200s sınırında tamamlanmadı, başarı sayılmadı.",
+      "attempts": [
+        {
+          "file": "denetim.py",
+          "exit": 1,
+          "seconds": 173.74,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/denetim.py.log"
+        },
+        {
+          "file": "denetim.py",
+          "exit": 124,
+          "seconds": 200.1,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/denetim.py.log"
+        }
+      ]
+    },
+    {
+      "file": "driver_bundle.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "driver_bundle.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 14.1,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "driver_bundle.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 15.76,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "driver_bundle.py",
+        "exit": 1,
+        "seconds": 90.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_bundle.py.log"
+      },
+      "causeAndResolution": "Çift paket dedup ürün düzeltmesi yapıldı; sonraki eski driver-share-clean UI seçicisi açık.",
+      "attempts": [
+        {
+          "file": "driver_bundle.py",
+          "exit": 1,
+          "seconds": 37.54,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/driver_bundle.py.log"
+        },
+        {
+          "file": "driver_bundle.py",
+          "exit": 1,
+          "seconds": 90.67,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/driver_bundle.py.log"
+        }
+      ]
+    },
+    {
+      "file": "driver_import.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "driver_import.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 3.84,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "driver_import.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 5.32,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "driver_import.py",
+        "exit": 1,
+        "seconds": 12.12,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_import.py.log"
+      },
+      "causeAndResolution": "TEST katalog sonrası maintenance aktarımı -1; fuel/expense/work 2 fakat bakım yolu açık; imza/korumalar gevşetilmedi.",
+      "attempts": [
+        {
+          "file": "driver_import.py",
+          "exit": 1,
+          "seconds": 10.01,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/driver_import.py.log"
+        },
+        {
+          "file": "driver_import.py",
+          "exit": 1,
+          "seconds": 12.12,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/driver_import.py.log"
+        }
+      ]
+    },
+    {
+      "file": "driver_fast_share.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "driver_fast_share.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 36.79,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "driver_fast_share.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 35.15,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "driver_fast_share.py",
+        "exit": 1,
+        "seconds": 36.86,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_fast_share.py.log"
+      },
+      "causeAndResolution": "Eski driver-share-go UI seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "driver_fast_share.py",
+          "exit": 1,
+          "seconds": 33.16,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/driver_fast_share.py.log"
+        },
+        {
+          "file": "driver_fast_share.py",
+          "exit": 1,
+          "seconds": 36.86,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/driver_fast_share.py.log"
+        }
+      ]
+    },
+    {
+      "file": "driver_pdf.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "driver_pdf.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 12.39,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "driver_pdf.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 10.94,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "driver_pdf.py",
+        "exit": 0,
+        "seconds": 61.95,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_pdf.py.log"
+      },
+      "causeAndResolution": "Gerçek ürün: aynı paketin iki seçimi dedup öncesi reddedilir. Aynı TEST baseline kanıtı eski çift-paket hatasını üretir; aday geçti.",
+      "attempts": [
+        {
+          "file": "driver_pdf.py",
+          "exit": 0,
+          "seconds": 22.35,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/driver_pdf.py.log"
+        },
+        {
+          "file": "driver_pdf.py",
+          "exit": 0,
+          "seconds": 61.95,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/driver_pdf.py.log"
+        }
+      ]
+    },
+    {
+      "file": "driver_transfer.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "driver_transfer.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 8.09,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "driver_transfer.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 14.27,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "driver_transfer.py",
+        "exit": 1,
+        "seconds": 51.43,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/driver_transfer.py.log"
+      },
+      "causeAndResolution": "TXT başlığı düzeltildi; sonraki eski driver-share-text seçicisi açık.",
+      "attempts": [
+        {
+          "file": "driver_transfer.py",
+          "exit": 1,
+          "seconds": 43.14,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/driver_transfer.py.log"
+        },
+        {
+          "file": "driver_transfer.py",
+          "exit": 1,
+          "seconds": 51.43,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/driver_transfer.py.log"
+        }
+      ]
+    },
+    {
+      "file": "field_stream.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "field_stream.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 8.4,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "field_stream.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 8.01,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "field_stream.py",
+        "exit": 1,
+        "seconds": 33.99,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-final-early/field_stream.py.log"
+      },
+      "causeAndResolution": "TEST katalog sonrası eski stream-kind seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "field_stream.py",
+          "exit": 1,
+          "seconds": 35.97,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/field_stream.py.log"
+        },
+        {
+          "file": "field_stream.py",
+          "exit": 1,
+          "seconds": 33.99,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-final-early/field_stream.py.log"
+        }
+      ]
+    },
+    {
+      "file": "fiyat_secim.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "fiyat_secim.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.03,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "fiyat_secim.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 7.55,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "fiyat_secim.py",
+        "exit": 0,
+        "seconds": 37.69,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/fiyat_secim.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; izole fixture ile fiyat assertionları geçti.",
+      "attempts": [
+        {
+          "file": "fiyat_secim.py",
+          "exit": 0,
+          "seconds": 37.69,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/fiyat_secim.py.log"
+        }
+      ]
+    },
+    {
+      "file": "geri_donus.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "geri_donus.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.17,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "geri_donus.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 7.62,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "geri_donus.py",
+        "exit": 1,
+        "seconds": 11.47,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/geri_donus.py.log"
+      },
+      "causeAndResolution": "Eski test ham DB farkıyla geri alma bekliyor; güncel kendi yazma kaydı şartı reddediyor. Güvenlik korunur, eski fixture açık.",
+      "attempts": [
+        {
+          "file": "geri_donus.py",
+          "exit": 1,
+          "seconds": 11.47,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/geri_donus.py.log"
+        }
+      ]
+    },
+    {
+      "file": "gorunum.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "gorunum.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.26,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "gorunum.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.25,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "gorunum.py",
+        "exit": 1,
+        "seconds": 9.89,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/gorunum.py.log"
+      },
+      "causeAndResolution": "TEST katalog sonrası geçersiz tarihli fixture güncel tarih korumasınca reddediliyor; assertion gevşetilmedi.",
+      "attempts": [
+        {
+          "file": "gorunum.py",
+          "exit": 1,
+          "seconds": 9.89,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/gorunum.py.log"
+        }
+      ]
+    },
+    {
+      "file": "hakedis_price_probe.py",
+      "officialReleaseGate": true,
+      "before": [
+        {
+          "file": "hakedis_price_probe.py",
+          "revision": "baseline",
+          "exit": 0,
+          "seconds": 13.77,
+          "assertions_unchanged": true,
+          "official": true
+        },
+        {
+          "file": "hakedis_price_probe.py",
+          "revision": "phase1",
+          "exit": 0,
+          "seconds": 15.02,
+          "assertions_unchanged": true,
+          "official": true
+        }
+      ],
+      "after": {
+        "file": "hakedis_price_probe.py",
+        "exit": 0,
+        "seconds": 27.22,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [
+          "--require-fixed"
+        ],
+        "log": "/tmp/phase2-full-browser/hakedis_price_probe.py.log"
+      },
+      "causeAndResolution": "Resmî kapı --require-fixed ister. Doğru mod baseline ve adayda geçti; varsayılan eski açığı bekler.",
+      "attempts": [
+        {
+          "file": "hakedis_price_probe.py",
+          "exit": 0,
+          "seconds": 27.22,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [
+            "--require-fixed"
+          ],
+          "log": "/tmp/phase2-full-browser/hakedis_price_probe.py.log"
+        }
+      ]
+    },
+    {
+      "file": "is_pano.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "is_pano.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.78,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "is_pano.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 8.19,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "is_pano.py",
+        "exit": 1,
+        "seconds": 10.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/is_pano.py.log"
+      },
+      "causeAndResolution": "Eksik fixture/undefined id; pano testi bağımsız açık.",
+      "attempts": [
+        {
+          "file": "is_pano.py",
+          "exit": 1,
+          "seconds": 10.96,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/is_pano.py.log"
+        }
+      ]
+    },
+    {
+      "file": "islem.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "islem.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.36,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "islem.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.9,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "islem.py",
+        "exit": 0,
+        "seconds": 70.67,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/islem.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "islem.py",
+          "exit": 0,
+          "seconds": 70.67,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/islem.py.log"
+        }
+      ]
+    },
+    {
+      "file": "kabul122.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "kabul122.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.09,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "kabul122.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.19,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "kabul122.py",
+        "exit": 0,
+        "seconds": 147.77,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/kabul122.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "kabul122.py",
+          "exit": 0,
+          "seconds": 147.77,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/kabul122.py.log"
+        }
+      ]
+    },
+    {
+      "file": "kismi.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "kismi.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.41,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "kismi.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.14,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "kismi.py",
+        "exit": 1,
+        "seconds": 116.87,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/kismi.py.log"
+      },
+      "causeAndResolution": "Eski fixture/işlem akışı beklentisi; açık, finans eşiği değişmedi.",
+      "attempts": [
+        {
+          "file": "kismi.py",
+          "exit": 1,
+          "seconds": 116.87,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/kismi.py.log"
+        }
+      ]
+    },
+    {
+      "file": "mazot.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "mazot.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.05,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "mazot.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.04,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "mazot.py",
+        "exit": 0,
+        "seconds": 46.63,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/mazot.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "mazot.py",
+          "exit": 0,
+          "seconds": 46.63,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/mazot.py.log"
+        }
+      ]
+    },
+    {
+      "file": "odeme.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "odeme.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.18,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "odeme.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.21,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "odeme.py",
+        "exit": 0,
+        "seconds": 44.4,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/odeme.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "odeme.py",
+          "exit": 0,
+          "seconds": 44.4,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/odeme.py.log"
+        }
+      ]
+    },
+    {
+      "file": "metraj.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "metraj.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 81.71,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "metraj.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 81.64,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "metraj.py",
+        "exit": 1,
+        "seconds": 85.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/metraj.py.log"
+      },
+      "causeAndResolution": "Eski job_extra UI seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "metraj.py",
+          "exit": 1,
+          "seconds": 85.76,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/metraj.py.log"
+        }
+      ]
+    },
+    {
+      "file": "pano.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "pano.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.66,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "pano.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.8,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "pano.py",
+        "exit": 0,
+        "seconds": 21.17,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pano.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "pano.py",
+          "exit": 0,
+          "seconds": 21.17,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/pano.py.log"
+        }
+      ]
+    },
+    {
+      "file": "parts_ledgers.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "parts_ledgers.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 33.34,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "parts_ledgers.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 33.64,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "parts_ledgers.py",
+        "exit": 1,
+        "seconds": 41.76,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/parts_ledgers.py.log"
+      },
+      "causeAndResolution": "Ek readiness güçlendirildi; sonraki eski yedek-parça navigasyonu açık.",
+      "attempts": [
+        {
+          "file": "parts_ledgers.py",
+          "exit": 1,
+          "seconds": 41.76,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/parts_ledgers.py.log"
+        }
+      ]
+    },
+    {
+      "file": "pdf_history.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "pdf_history.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 36.95,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "pdf_history.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 37.03,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "pdf_history.py",
+        "exit": 0,
+        "seconds": 18.02,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pdf_history.py.log"
+      },
+      "causeAndResolution": "Geçersiz kısa PDF yerine deterministik geçerli TEST PDF; tüm özgün içerik/finans assertionları geçti.",
+      "attempts": [
+        {
+          "file": "pdf_history.py",
+          "exit": 0,
+          "seconds": 18.02,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/pdf_history.py.log"
+        }
+      ]
+    },
+    {
+      "file": "pdf_workflow.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "pdf_workflow.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 38.19,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "pdf_workflow.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 37.43,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "pdf_workflow.py",
+        "exit": 0,
+        "seconds": 20.48,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/pdf_workflow.py.log"
+      },
+      "causeAndResolution": "Geçersiz kısa PDF yerine geçerli ayrı hashli TEST PDF varyantları; geçti.",
+      "attempts": [
+        {
+          "file": "pdf_workflow.py",
+          "exit": 0,
+          "seconds": 20.48,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/pdf_workflow.py.log"
+        }
+      ]
+    },
+    {
+      "file": "research_integrity.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "research_integrity.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.01,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "research_integrity.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 5.45,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "research_integrity.py",
+        "exit": 1,
+        "seconds": 7.49,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/research_integrity.py.log"
+      },
+      "causeAndResolution": "Eski bozuk dosya fixture güncel içerik doğrulamasınca reddediliyor; güvenlik gevşetilmedi.",
+      "attempts": [
+        {
+          "file": "research_integrity.py",
+          "exit": 1,
+          "seconds": 7.49,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/research_integrity.py.log"
+        }
+      ]
+    },
+    {
+      "file": "review_consistency.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "review_consistency.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 33.86,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "review_consistency.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 34.02,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "review_consistency.py",
+        "exit": 1,
+        "seconds": 36.72,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/review_consistency.py.log"
+      },
+      "causeAndResolution": "Eski PDF ek düğmesi data-attn seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "review_consistency.py",
+          "exit": 1,
+          "seconds": 36.72,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/review_consistency.py.log"
+        }
+      ]
+    },
+    {
+      "file": "safe_form_save.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "safe_form_save.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 33.98,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "safe_form_save.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 35.3,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "safe_form_save.py",
+        "exit": 1,
+        "seconds": 38.46,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/safe_form_save.py.log"
+      },
+      "causeAndResolution": "Eski kayıt feedback seçicisi/metni; açık. Güncel güvenli kayıt kapısı ayrı resmî testlerde sınanır.",
+      "attempts": [
+        {
+          "file": "safe_form_save.py",
+          "exit": 1,
+          "seconds": 38.46,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/safe_form_save.py.log"
+        }
+      ]
+    },
+    {
+      "file": "santiye_birlestir.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "santiye_birlestir.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.05,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "santiye_birlestir.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 6.0,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "santiye_birlestir.py",
+        "exit": 0,
+        "seconds": 16.96,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/santiye_birlestir.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "santiye_birlestir.py",
+          "exit": 0,
+          "seconds": 16.96,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/santiye_birlestir.py.log"
+        }
+      ]
+    },
+    {
+      "file": "shared_dump_migration.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "shared_dump_migration.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 2.12,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "shared_dump_migration.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 2.0,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "shared_dump_migration.py",
+        "exit": 1,
+        "seconds": 4.83,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/shared_dump_migration.py.log"
+      },
+      "causeAndResolution": "Sabit eski sürüm/değer beklentileri geçmiyor; kayıt/fotoğraf/bakiye alt kontrolleri geçse de dosya açık.",
+      "attempts": [
+        {
+          "file": "shared_dump_migration.py",
+          "exit": 1,
+          "seconds": 4.83,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/shared_dump_migration.py.log"
+        }
+      ]
+    },
+    {
+      "file": "sim.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "sim.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 0.08,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "sim.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 0.08,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "sim.py",
+        "exit": 1,
+        "log": "/tmp/phase2-sim-phase2.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      "causeAndResolution": "İlk URL-as-seed koşusu CLI yanlışıydı. Doğru seed7 baseline ve adayda eksik isimli TEST katalog fixture ile başarısız; simülasyon başarılı denmez.",
+      "attempts": [
+        {
+          "file": "sim.py",
+          "exit": 1,
+          "seconds": 0.1,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/sim.py.log"
+        },
+        {
+          "file": "sim.py",
+          "exit": 1,
+          "log": "/tmp/phase2-sim-phase2.log",
+          "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+        }
+      ]
+    },
+    {
+      "file": "sofor.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "sofor.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 6.24,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "sofor.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 9.46,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "sofor.py",
+        "exit": 0,
+        "seconds": 74.47,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/sofor.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "sofor.py",
+          "exit": 0,
+          "seconds": 74.47,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/sofor.py.log"
+        }
+      ]
+    },
+    {
+      "file": "sofor_cikis.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "sofor_cikis.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 9.21,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "sofor_cikis.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 9.68,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "sofor_cikis.py",
+        "exit": 0,
+        "seconds": 47.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/sofor_cikis.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "sofor_cikis.py",
+          "exit": 0,
+          "seconds": 47.11,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/sofor_cikis.py.log"
+        }
+      ]
+    },
+    {
+      "file": "ses.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "ses.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 72.5,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "ses.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 70.51,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "ses.py",
+        "exit": 1,
+        "seconds": 71.92,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ses.py.log"
+      },
+      "causeAndResolution": "Eski data-answer/data-speak seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "ses.py",
+          "exit": 1,
+          "seconds": 71.92,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/ses.py.log"
+        }
+      ]
+    },
+    {
+      "file": "t105.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "t105.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.54,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "t105.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 5.7,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "t105.py",
+        "exit": 1,
+        "seconds": 5.99,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/t105.py.log"
+      },
+      "causeAndResolution": "Bozuk eski dosya fixture içerik doğrulamasınca reddediliyor; güvenlik korunur.",
+      "attempts": [
+        {
+          "file": "t105.py",
+          "exit": 1,
+          "seconds": 5.99,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/t105.py.log"
+        }
+      ]
+    },
+    {
+      "file": "tarama.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "tarama.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 8.16,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "tarama.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 11.02,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "tarama.py",
+        "exit": 0,
+        "log": "/tmp/phase2-tarama-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      "causeAndResolution": "Bulut kopmasında sunucu öldü; yeniden doğru sunucuda 131 ekran, 0 sorun geçti.",
+      "attempts": [
+        {
+          "file": "tarama.py",
+          "exit": 1,
+          "seconds": 2.1,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-resume-browser/tarama.py.log"
+        },
+        {
+          "file": "tarama.py",
+          "exit": 0,
+          "log": "/tmp/phase2-tarama-final.log",
+          "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+        }
+      ]
+    },
+    {
+      "file": "telefon.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "telefon.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 10.61,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "telefon.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 9.31,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "telefon.py",
+        "exit": 0,
+        "seconds": 30.75,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/telefon.py.log"
+      },
+      "causeAndResolution": "Eksik TEST katalog; fixture ile geçti.",
+      "attempts": [
+        {
+          "file": "telefon.py",
+          "exit": 0,
+          "seconds": 30.75,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/telefon.py.log"
+        }
+      ]
+    },
+    {
+      "file": "ultimate.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "ultimate.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 7.08,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "ultimate.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 7.49,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "ultimate.py",
+        "exit": 1,
+        "seconds": 35.11,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-full-browser/ultimate.py.log"
+      },
+      "causeAndResolution": "Eski data-overview-home seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "ultimate.py",
+          "exit": 1,
+          "seconds": 35.11,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-full-browser/ultimate.py.log"
+        }
+      ]
+    },
+    {
+      "file": "ultimate_offline.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "ultimate_offline.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 16.98,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "ultimate_offline.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 16.67,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "ultimate_offline.py",
+        "exit": 1,
+        "log": "/tmp/phase2-ultimate-offline-final.log",
+        "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+      },
+      "causeAndResolution": "İlk deneme bulut kopması connection-refused. Sunucu tekrarında gizli assistant-guide görünür bekleniyor; eski UI testi açık.",
+      "attempts": [
+        {
+          "file": "ultimate_offline.py",
+          "exit": 1,
+          "seconds": 2.05,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-resume-browser/ultimate_offline.py.log"
+        },
+        {
+          "file": "ultimate_offline.py",
+          "exit": 1,
+          "log": "/tmp/phase2-ultimate-offline-final.log",
+          "correction": "Correct CLI/readiness or verified product retry; original assertions retained"
+        }
+      ]
+    },
+    {
+      "file": "yedek_matris.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "yedek_matris.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 13.67,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "yedek_matris.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 10.88,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "yedek_matris.py",
+        "exit": 1,
+        "seconds": 5.94,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/yedek_matris.py.log"
+      },
+      "causeAndResolution": "Eksik eski katalog fixture/undefined id; açık.",
+      "attempts": [
+        {
+          "file": "yedek_matris.py",
+          "exit": 1,
+          "seconds": 5.94,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-resume-browser/yedek_matris.py.log"
+        }
+      ]
+    },
+    {
+      "file": "yonetim.py",
+      "officialReleaseGate": false,
+      "before": [
+        {
+          "file": "yonetim.py",
+          "revision": "baseline",
+          "exit": 1,
+          "seconds": 10.97,
+          "assertions_unchanged": true,
+          "official": false
+        },
+        {
+          "file": "yonetim.py",
+          "revision": "phase1",
+          "exit": 1,
+          "seconds": 11.79,
+          "assertions_unchanged": true,
+          "official": false
+        }
+      ],
+      "after": {
+        "file": "yonetim.py",
+        "exit": 1,
+        "seconds": 14.18,
+        "url_only_assertions_unchanged": true,
+        "official_flags": [],
+        "log": "/tmp/phase2-resume-browser/yonetim.py.log"
+      },
+      "causeAndResolution": "TEST katalog sonrası null textContent/ekran seçicisi; açık.",
+      "attempts": [
+        {
+          "file": "yonetim.py",
+          "exit": 1,
+          "seconds": 14.18,
+          "url_only_assertions_unchanged": true,
+          "official_flags": [],
+          "log": "/tmp/phase2-resume-browser/yonetim.py.log"
+        }
+      ]
+    }
+  ],
+  "performance": {
+    "warmup": 3,
+    "samplesPerCell": 7,
+    "realRequests": 0,
+    "agentRounds": 0,
+    "notes": "Alternating warmed measurements in same Node process; concurrent browser load; allocation delta is not retained heap or peak RSS.",
+    "summary": [
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "medianMs": 133.28,
+        "medianAllocatedHeapBytes": 7337560
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "medianMs": 175.79,
+        "medianAllocatedHeapBytes": 9220752
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "medianMs": 298.08,
+        "medianAllocatedHeapBytes": 12141752
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "medianMs": 297.55,
+        "medianAllocatedHeapBytes": 10907240
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "medianMs": 121.57,
+        "medianAllocatedHeapBytes": 5210896
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "medianMs": 170.57,
+        "medianAllocatedHeapBytes": 22108840
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "medianMs": 184.2,
+        "medianAllocatedHeapBytes": 13572920
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "medianMs": 153.39,
+        "medianAllocatedHeapBytes": 12976048
+      }
+    ],
+    "samples": [
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 120.27,
+        "allocatedHeapBytes": 5539320
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 174.64,
+        "allocatedHeapBytes": 5830272
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 203.4,
+        "allocatedHeapBytes": 13889384
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 154.05,
+        "allocatedHeapBytes": 13196752
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 325.76,
+        "allocatedHeapBytes": 7670184
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 173.52,
+        "allocatedHeapBytes": 9220752
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 282.51,
+        "allocatedHeapBytes": 12276824
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 297.55,
+        "allocatedHeapBytes": 11093144
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 136.26,
+        "allocatedHeapBytes": 7347592
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 179.22,
+        "allocatedHeapBytes": 9167696
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 325.87,
+        "allocatedHeapBytes": 12238752
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 343.13,
+        "allocatedHeapBytes": 11193648
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 145.32,
+        "allocatedHeapBytes": 5353920
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 419.9,
+        "allocatedHeapBytes": 5737976
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 169.66,
+        "allocatedHeapBytes": 13800496
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 153.39,
+        "allocatedHeapBytes": 13226696
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 121.57,
+        "allocatedHeapBytes": 5347696
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 180.03,
+        "allocatedHeapBytes": 5749392
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 170.05,
+        "allocatedHeapBytes": 13733000
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 174.24,
+        "allocatedHeapBytes": 13162624
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 133.28,
+        "allocatedHeapBytes": 7376808
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 185.73,
+        "allocatedHeapBytes": 9159304
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 299.6,
+        "allocatedHeapBytes": 12234568
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 467.2,
+        "allocatedHeapBytes": 10975888
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 157.84,
+        "allocatedHeapBytes": 7335112
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 175.79,
+        "allocatedHeapBytes": 9089800
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 304.47,
+        "allocatedHeapBytes": 12012480
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 288.86,
+        "allocatedHeapBytes": 10818560
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 118.17,
+        "allocatedHeapBytes": 5162712
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 158.69,
+        "allocatedHeapBytes": 22224384
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 184.2,
+        "allocatedHeapBytes": 13540808
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 151.05,
+        "allocatedHeapBytes": 12961696
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 116.97,
+        "allocatedHeapBytes": 5210896
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 155.57,
+        "allocatedHeapBytes": 22108840
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 315.73,
+        "allocatedHeapBytes": 13572920
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 152,
+        "allocatedHeapBytes": 12932008
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 125.82,
+        "allocatedHeapBytes": 7337560
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 165.87,
+        "allocatedHeapBytes": 25465936
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 287.58,
+        "allocatedHeapBytes": 12141752
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 258.91,
+        "allocatedHeapBytes": 10907240
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 127.29,
+        "allocatedHeapBytes": 7269944
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 165.79,
+        "allocatedHeapBytes": 25604768
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 280.66,
+        "allocatedHeapBytes": 11951280
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 290.82,
+        "allocatedHeapBytes": 10803560
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 261.5,
+        "allocatedHeapBytes": 5197736
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 159.66,
+        "allocatedHeapBytes": 22242528
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 168.95,
+        "allocatedHeapBytes": 13530120
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 152.3,
+        "allocatedHeapBytes": 12976048
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 128.65,
+        "allocatedHeapBytes": 5147632
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 170.57,
+        "allocatedHeapBytes": 22242496
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 186.91,
+        "allocatedHeapBytes": 13549768
+      },
+      {
+        "revision": "phase2",
+        "mode": "hybrid_batch",
+        "ms": 156.34,
+        "allocatedHeapBytes": 12967432
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 130.65,
+        "allocatedHeapBytes": 7320432
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 181.88,
+        "allocatedHeapBytes": 25629264
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 298.08,
+        "allocatedHeapBytes": 12002256
+      },
+      {
+        "revision": "phase1",
+        "mode": "hybrid_batch",
+        "ms": 441.51,
+        "allocatedHeapBytes": 10807056
+      }
+    ]
+  },
+  "performanceUnderLoad": {
+    "warmup": 3,
+    "samplesPerCell": 7,
+    "realRequests": 0,
+    "agentRounds": 0,
+    "notes": "Alternating warmed measurements in same Node process; concurrent browser load; allocation delta is not retained heap or peak RSS.",
+    "summary": [
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "medianMs": 550.05,
+        "medianAllocatedHeapBytes": 7393944
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "medianMs": 793.81,
+        "medianAllocatedHeapBytes": 9215136
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "medianMs": 1243.78,
+        "medianAllocatedHeapBytes": 12251576
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "medianMs": 512.34,
+        "medianAllocatedHeapBytes": 5248304
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "medianMs": 736.77,
+        "medianAllocatedHeapBytes": 5815424
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "medianMs": 1332.78,
+        "medianAllocatedHeapBytes": 10129320
+      }
+    ],
+    "samples": [
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 512.34,
+        "allocatedHeapBytes": 5488272
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 403.14,
+        "allocatedHeapBytes": 5815424
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 753.6,
+        "allocatedHeapBytes": 10397816
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 426.69,
+        "allocatedHeapBytes": 7619152
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 496.78,
+        "allocatedHeapBytes": 9215136
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 911.47,
+        "allocatedHeapBytes": 12468656
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 1328.94,
+        "allocatedHeapBytes": 7670984
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 1800.85,
+        "allocatedHeapBytes": 9298160
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 796.75,
+        "allocatedHeapBytes": 12258048
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 212.86,
+        "allocatedHeapBytes": 5513320
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 736.77,
+        "allocatedHeapBytes": 5856464
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 1601.35,
+        "allocatedHeapBytes": 10121832
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 812.88,
+        "allocatedHeapBytes": 5270472
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 845.32,
+        "allocatedHeapBytes": 5733456
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 1332.78,
+        "allocatedHeapBytes": 10129320
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 684.54,
+        "allocatedHeapBytes": 7393944
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 1098.16,
+        "allocatedHeapBytes": 9110920
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 1243.78,
+        "allocatedHeapBytes": 12187744
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 486.24,
+        "allocatedHeapBytes": 7339856
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 518.5,
+        "allocatedHeapBytes": 9147344
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 663.85,
+        "allocatedHeapBytes": 12251576
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 276.61,
+        "allocatedHeapBytes": 5233656
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 307.74,
+        "allocatedHeapBytes": 5721224
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 677.74,
+        "allocatedHeapBytes": 10218040
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 275.48,
+        "allocatedHeapBytes": 5248304
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 382.19,
+        "allocatedHeapBytes": 5521152
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 695.83,
+        "allocatedHeapBytes": 10195704
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 400.43,
+        "allocatedHeapBytes": 7363896
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 772.51,
+        "allocatedHeapBytes": 8939104
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 1985.93,
+        "allocatedHeapBytes": 12301960
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 1438.47,
+        "allocatedHeapBytes": 23920456
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 1448.91,
+        "allocatedHeapBytes": 25567128
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 2143.96,
+        "allocatedHeapBytes": 12086400
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 1202.33,
+        "allocatedHeapBytes": 5114968
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 1206.38,
+        "allocatedHeapBytes": 22201688
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 2168.38,
+        "allocatedHeapBytes": 10055336
+      },
+      {
+        "revision": "phase2",
+        "mode": "single",
+        "ms": 711.75,
+        "allocatedHeapBytes": 5140608
+      },
+      {
+        "revision": "phase2",
+        "mode": "frozen_batch",
+        "ms": 1007.05,
+        "allocatedHeapBytes": 22185424
+      },
+      {
+        "revision": "phase2",
+        "mode": "offline_batch",
+        "ms": 2552.66,
+        "allocatedHeapBytes": 9832904
+      },
+      {
+        "revision": "phase1",
+        "mode": "single",
+        "ms": 550.05,
+        "allocatedHeapBytes": 7245760
+      },
+      {
+        "revision": "phase1",
+        "mode": "frozen_batch",
+        "ms": 793.81,
+        "allocatedHeapBytes": 25568176
+      },
+      {
+        "revision": "phase1",
+        "mode": "offline_batch",
+        "ms": 2495.9,
+        "allocatedHeapBytes": 11889704
+      }
+    ]
+  },
+  "mockPilotLog": "/tmp/phase2-hybrid-browser-frozen.log",
+  "upgradeLog": "/tmp/phase2-upgrade-closeout.log"
+}

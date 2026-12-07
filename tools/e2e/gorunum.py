@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 1 — görünüm: ilk ekranda asistan, alt menüde asistan (yüzen düğme yok), tarih gruplu iş listesi. Telefon genişliği, TEST VERİSİ.
 import sys, json
 from playwright.sync_api import sync_playwright
@@ -15,6 +16,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{}"}]}, "finishReason": "STOP"}]}))
     ctx.route("https://generativelanguage.googleapis.com/**", gem)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');

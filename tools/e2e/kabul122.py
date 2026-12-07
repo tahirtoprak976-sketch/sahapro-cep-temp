@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # PR #122 birleşme öncesi kabul — gerçek ekran (TEST VERİSİ; taklit Gemini). Gerçek kayıt kullanılmaz.
 # Tahsilat kimliği (tekrar / yeni ödeme / çakışma / iki sekme / aynı mesajda iki ödeme / WhatsApp satırı),
 # tutarın sahibi (Kaya / Leda), fiyat listesi önizlemesi ve belirsiz kuralda seçim.
@@ -17,6 +18,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     ctx.route("https://generativelanguage.googleapis.com/**", gem)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js, page=None: (page or pg).evaluate(js)
     T = ev("(async()=>(await import('./js/ui.js')).todayStr())()")

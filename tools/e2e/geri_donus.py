@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # GERÇEK geri dönüş testi: v3.9.05 ile veri üret → AYNI adreste dosyaları v3.9.04 (canlıdaki, 1eaebf1) ile değiştir →
 # tarayıcı güncellemesi → eski kodun yeni veriyle davranışı; sonra yeniden v3.9.05'e ileri dönüş. (Test verisi, yerel sunucu.)
 import re, os, sys, shutil, subprocess, socket, time, tempfile, json, io, tarfile
@@ -42,6 +43,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); ctx = b.new_context(); ctx.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        install_catalog(pg,U)
         pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
         v0 = pg.evaluate("(async()=>(await import('./js/core.js')).APP_VERSION)()")
         print("1) v3.9.05 ile veri:", v0)

@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # SAHAPRO işletme simülasyonu: 3 şoför telefonu + patron telefonu, birkaç gün; gerçek ekranlar üzerinden.
 # Sonunda: Veri Sağlığı = 0 hata, sayılar tutarlı, yedek → başka telefona geri yükleme birebir.
 import json, base64, os, sys, random
@@ -38,6 +39,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = boss.new_page(); pg.on("pageerror", lambda e: errs.append("BOSS " + str(e)))
     pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     TODAY = pg.evaluate("(async()=>(await import('./js/ui.js')).todayStr())()")
     def day(n):

@@ -1,3 +1,4 @@
+from support.synthetic_pdf import test_pdf
 """Real Chromium/IndexedDB. Synthetic PDF/data; all Gemini responses mocked."""
 import json,time
 from playwright.sync_api import sync_playwright
@@ -16,7 +17,7 @@ with sync_playwright() as p:
  def unlock():
   if pg.locator('#lock-root [data-pw]').count():pg.fill('#lock-root [data-pw]','482917');pg.click('#lock-root [data-go-un]')
  pg.goto(U+'index.html#/akilli-asistan/pdf-gecmis');pg.wait_for_timeout(1700);unlock();pg.wait_for_selector('[data-pdf-file]')
- pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-flow.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n% WORKFLOW TEST\n%%EOF'})
+ pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-flow.pdf','mimeType':'application/pdf','buffer':test_pdf()})
  pg.check('[data-pdf-consent]');pg.click('[data-pdf-read]');pg.locator('[data-pdf-row="2"]').wait_for()
  def card(i):return pg.locator('[data-pdf-row="'+str(i)+'"]')
  for field,target in [('customer_id',ids['c']),('personnel_id',ids['p'])]:
@@ -58,7 +59,7 @@ with sync_playwright() as p:
  assert '1 mevcut işe bağlanan' in pg.locator('[data-pdf-queue]').inner_text()
  print('PASS queue restores file, mappings, guided answers and linked status after reload without Gemini')
  # Create a second pending draft to verify the queue lists multiple files independently.
- pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-second.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n% SECOND TEST\n%%EOF'})
+ pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-second.pdf','mimeType':'application/pdf','buffer':test_pdf('second')})
  pg.check('[data-pdf-consent]');pg.click('[data-pdf-read]');card(2).wait_for();pg.wait_for_timeout(250)
  assert pg.locator('[data-pdf-resume]').count()==2
  print('PASS multiple PDFs retain separate queue entries')
