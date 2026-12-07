@@ -28,7 +28,7 @@ export function createSaveAttempt(db,key='form:'+uuid()){
  };
  return {
   key,get record(){return saved;},get uncertain(){return uncertain;},
-  saveNew(store,fields,reason){return perform(store,fields,hash=>db.saveNew(store,fields,reason,{op:{id:key,hash}}),async hash=>{
+  saveNew(store,fields,reason,options={}){return perform(store,fields,hash=>db.saveNew(store,fields,reason,{...options,op:{id:key,hash}}),async hash=>{
    const op=await db.opLookup(key);if(!op)return null;
    if(op.store!==store||op.hash!==hash)throw Error('Önceki işlemin içeriği uyuşmuyor.');
    return op.record;

@@ -99,7 +99,7 @@ export function hakedisPreparation(d,{customer_id,from,to,site_id='',today=today
    (w.price_snapshot?.price_source==='Mazot karşılığı'&&!(num(w.customer_fuel_allowance_l)>0))||
    (w.customer_fuel_allowance_l!=null&&(num(w.customer_fuel_allowance_l)==null||Number(w.customer_fuel_allowance_l)<0||(!validDate(w.date)&&Number(w.customer_fuel_allowance_l)>0))))).length;
  const cleanFuel=fuelRows.filter(r=>validDate(r.date)&&r.date<=to&&num(r.liters)>0),cleanTank=tankRows.filter(r=>validDate(r.date)&&r.date<=to&&num(r.liters)>0);
- const fuelScope=predicate=>customerFuelLedger(d,customer_id,{works:fuelWorks.filter(predicate),fuel:cleanFuel.filter(predicate),tank:cleanTank.filter(predicate)});
+ const fuelScope=predicate=>customerFuelLedger(d,customer_id,{today:to,works:fuelWorks.filter(predicate),fuel:cleanFuel.filter(predicate),tank:cleanTank.filter(predicate)});
  const opening=fuelScope(r=>r.date<from),period=fuelScope(inPeriod),closing=fuelScope(()=>true);
  let totals=groups.ready.length?calcHakedisTotals(groups.ready.map(r=>r.item)):null;
  if(totals&&![totals.subtotal,totals.kdv,totals.grand].every(n=>Number.isSafeInteger(toKurus(n)))){

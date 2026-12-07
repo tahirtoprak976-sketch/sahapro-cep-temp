@@ -1,3 +1,4 @@
+export {fuelLitersText,fuelStatementSummary} from './customer-fuel-statement.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
 // Müşteri panosu ve ayrıntılı müşteri raporu (PDF). Hesaplar saf (customerReportData), çizim ve PDF ayrı.
@@ -5,19 +6,19 @@ import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
 import { isActive, toKurus, fromKurus, todayStr, addDays, trDate } from "./core.js";
 import { customerLedgerMovements, customerOpenItems, customerOpenItemLabel, chequeRows, workAmount, hasWorkPrice, missingCustomerWorkPrice } from "./collect-core.js";
 import { customerStatement,validateReportPeriod,STATEMENT_HEADERS,statementCells } from "./statement.js";
-import { customerFuelLedger, fuelRulesOf } from "./assistant-rules.js";
+import { fuelRulesOf, customerFuelStatement, fuelStatementSummary, fuelLitersText } from "./assistant-rules.js";
 import { claimWorkResolution } from './hakedis-finance.js';
 import { resolveWorkTonnage } from './work-tonnage.js';
 
 const live = (d, s) => (d[s] || []).filter(isActive);
 const r2 = (n) => Math.round(n * 100) / 100;
-const fmt = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+const fmt = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 const tl = (n) => Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
 const monthKey = (s) => String(s || "").slice(0, 7);
 
 export const PERIODS = {
   month: ["Bu ay", (t) => t.slice(0, 8) + "01"],
-  last: ["Geçen ay", (t) => { const d = new Date(t.slice(0, 8) + "01T12:00:00"); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 8) + "01"; }],
+  last: ["Geçen ay", (t) => { const d = new Date(t.slice(0, 8) + "01T12:00:00"); d.setMonth(d.getMonth() - 1); return todayStr(d).slice(0, 8) + "01"; }],
   m3: ["Son 3 ay", (t) => addDays(t, -90)],
   year: ["Bu yıl", (t) => t.slice(0, 4) + "-01-01"],
   all: ["Tümü", () => ""],
@@ -25,17 +26,19 @@ export const PERIODS = {
 export function periodRange(key, today = todayStr()) {
   const from = PERIODS[key] ? PERIODS[key][1](today) : "";
   let to = today;
-  if (key === "last") { const d = new Date(from + "T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); to = d.toISOString().slice(0, 10); }
+  if (key === "last") { const d = new Date(from + "T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); to = todayStr(d); }
   return { from, to, label: PERIODS[key]?.[0] || "Tümü" };
 }
 
-export function customerReportData(d, id, { from = "", to = todayStr(), subs = false, today = todayStr() } = {}) {
+export function customerReportData(d, id, { today = todayStr(), from = "", to = today, subs = false } = {}) {
   validateReportPeriod({from,to});
   const me = live(d, "customers").find((c) => c.id === id);
   if (!me) throw Error("Müşteri bulunamadı");
   const children = live(d, "customers").filter((c) => c.parent_customer_id === id);
   const parent = me.parent_customer_id ? live(d, "customers").find((c) => c.id === me.parent_customer_id) : null;
   const ids = new Set([id, ...(subs ? children.map((c) => c.id) : [])]);
+  const fuelStatement=customerFuelStatement(d,id,{from,to,today,customerIds:[...ids]});
+  const fuelWorkAmounts=new Map(fuelStatement.all_rows.filter(r=>r.target==='work').map(r=>[r.id,r.valid?r.earned_l:null]));
   const nm = (s, x) => (x ? live(d, s).find((r) => r.id === x)?.name || "" : "");
   const inR = (x) => x && (!from || x >= from) && (!to || x <= to);
   const billed=new Set(live(d,"hakedis").filter(h=>h.status==="Kesinleşti").flatMap(h=>(h.items||[]).map(i=>i.work_record_id)));
@@ -46,7 +49,7 @@ export function customerReportData(d, id, { from = "", to = todayStr(), subs = f
       type: w.work_type || "", qty: Number(w.quantity) || 0, unit: w.unit || "", material: w.material || "",
       from: nm("quarries", w.quarry_id) || w.quarry || "", site: nm("sites", w.site_id), to: nm("dump_sites", w.dump_site_id) || w.dump_area || "",
       tonnage: weight.enteredTon == null ? 0 : weight.totalTon, enteredTonnage: weight.enteredTon, tonnageScope: weight.scope, tonnageUnknown: weight.uncertain, tonnagePerTrip: weight.scope === "per_trip" && weight.trips > 1, slip: w.slip_no || "", unit_price: w.price_snapshot?.unit_price==null || w.price_snapshot.unit_price==='' ? null : Number(w.price_snapshot.unit_price), amount: workAmount(w, d),
-      fuelL: Number(w.customer_fuel_allowance_l) || 0, included: w.price_snapshot?.price_source === "Sözleşmeye dahil", locked: !!w.price_snapshot?.locked, note: w.description || "",
+      fuelL: w.customer_fuel_allowance_l==null?0:fuelWorkAmounts.get(w.id)??null, included: w.price_snapshot?.price_source === "Sözleşmeye dahil", locked: !!w.price_snapshot?.locked, note: w.description || "",
       kdv_included: w.price_snapshot ? !!w.price_snapshot.kdv_included : null, kdv_rate: w.price_snapshot?.kdv_rate ?? null,
     }; });
   const units = {};
@@ -54,9 +57,9 @@ export function customerReportData(d, id, { from = "", to = todayStr(), subs = f
   const byType = {}, byVehicle = {};
   for (const w of works) {
     const t = byType[w.type || "Diğer"] ||= { count: 0, amount: 0, fuelL: 0, units: {} };
-    t.count++; t.amount = r2(t.amount + w.amount); t.fuelL = r2(t.fuelL + w.fuelL); if(!w.activityIncluded) t.units[w.unit] = r2((t.units[w.unit] || 0) + w.qty);
+    t.count++; t.amount = r2(t.amount + w.amount); t.fuelL = t.fuelL==null||w.fuelL==null?null:(Math.round(t.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.activityIncluded) t.units[w.unit] = r2((t.units[w.unit] || 0) + w.qty);
     const v = byVehicle[w.vehicle || "—"] ||= { count: 0, amount: 0, fuelL: 0, units: {} };
-    v.count++; v.amount = r2(v.amount + w.amount); v.fuelL = r2(v.fuelL + w.fuelL); if(!w.activityIncluded) v.units[w.unit] = r2((v.units[w.unit] || 0) + w.qty);
+    v.count++; v.amount = r2(v.amount + w.amount); v.fuelL = v.fuelL==null||w.fuelL==null?null:(Math.round(v.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.activityIncluded) v.units[w.unit] = r2((v.units[w.unit] || 0) + w.qty);
   }
   // Tahsilatlar: cari hareketlerden (nakit ve havale ikisi de buraya yazılır)
   const collections = live(d, "cari_movements").filter((m) => ids.has(m.customer_id) && m.type === "Tahsilat" && inR(m.date))
@@ -91,29 +94,17 @@ export function customerReportData(d, id, { from = "", to = todayStr(), subs = f
   // Son 12 ay, bugün itibarıyla. TL ve litre ayrı ölçeklerde tutulur.
   const asOf = (r) => !r.date || r.date <= today;
   const scopeWorks = live(d, "work_records").filter((w) => ids.has(w.customer_id) && asOf(w));
-  const fuelSources = {
-    works: scopeWorks,
-    fuel: live(d, "fuel_records").filter((f) => ids.has(f.customer_id) && f.fuel_source === "Müşteri Verdi" && asOf(f)),
-    tank: live(d, "fuel_tank_movements").filter((f) => ids.has(f.customer_id) && f.move_type === "GİRİŞ" && asOf(f)),
-  };
   const fuelRules = [...ids].flatMap((x) => fuelRulesOf(live(d, "customers").find((c) => c.id === x)));
-  const fuel = fuelRules.length || scopeWorks.some((w) => Number(w.customer_fuel_allowance_l) > 0) || fuelSources.fuel.length || fuelSources.tank.length
-    ? [...ids].map((x) => customerFuelLedger(d, x, fuelSources)).reduce((sum, row) => {
-      for (const k of ["earned", "received", "balance", "trips", "works", "receipts"]) sum[k] = r2(sum[k] + row[k]);
-      for (const [u, q] of Object.entries(row.units)) sum.units[u] = r2((sum.units[u] || 0) + q);
-      return sum;
-    }, { earned: 0, received: 0, balance: 0, trips: 0, works: 0, receipts: 0, units: {} }) : null;
-  const fuelCollections = [
-    ...fuelSources.fuel.map((f) => ({ id: f.id, date: f.date, liters: Number(f.liters) || 0, target: nm("vehicles", f.vehicle_id) || "Araç / makine", customer: nm("customers", f.customer_id) })),
-    ...fuelSources.tank.map((f) => ({ id: f.id, date: f.date, liters: Number(f.liters) || 0, target: "Depo", customer: nm("customers", f.customer_id) })),
-  ].filter((f) => inR(f.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const currentRows=fuelStatement.all_rows.filter(r=>r.date&&r.date<=today),currentWorks=currentRows.filter(r=>r.target==='work');
+  const fuelUnits={};for(const r of currentWorks)fuelUnits[r.unit]=r2((fuelUnits[r.unit]||0)+Number(r.quantity||0));
+  const fuel=fuelRules.length||fuelStatement.all_rows.length?{earned:fuelStatement.current_earned_l,received:fuelStatement.current_received_l,balance:fuelStatement.current_balance_l,trips:currentWorks.reduce((n,r)=>n+(r.trips||0),0),works:currentWorks.length,receipts:currentRows.length-currentWorks.length,units:fuelUnits}:null;
+  const fuelCollections=fuelStatement.dated_rows.filter(r=>r.target!=='work').map(r=>({id:r.id,date:r.date,liters:r.valid?r.received_l:null,target:r.target==='tank'?'Depo':nm('vehicles',r.vehicle_id)||'Araç / makine',customer:nm('customers',r.customer_id)}));
   const months = [];
   { const d0 = new Date(today.slice(0, 8) + "01T12:00:00"); for (let i = 11; i >= 0; i--) { const x = new Date(d0); x.setMonth(x.getMonth() - i); months.push({ key: x.toISOString().slice(0, 7), work: 0, collected: 0 }); } }
   for (const w of scopeWorks) { const m = months.find((x) => x.key === monthKey(w.date)); if (m) m.work = r2(m.work + workAmount(w, d)); }
   for (const c of live(d, "cari_movements").filter((m) => ids.has(m.customer_id) && m.type === "Tahsilat" && asOf(m))) { const m = months.find((x) => x.key === monthKey(c.date)); if (m) m.collected = r2(m.collected - Number(c.amount)); }
   const fuelMonths = months.map(({ key }) => ({ key, work: 0, collected: 0 }));
-  for (const w of scopeWorks.filter((w) => Number(w.customer_fuel_allowance_l) > 0)) { const m = fuelMonths.find((x) => x.key === monthKey(w.date)); if (m) m.work = r2(m.work + Number(w.customer_fuel_allowance_l)); }
-  for (const f of [...fuelSources.fuel, ...fuelSources.tank]) { const m = fuelMonths.find((x) => x.key === monthKey(f.date)); if (m) m.collected = r2(m.collected + (Number(f.liters) || 0)); }
+  for(const row of fuelStatement.all_rows.filter(r=>r.valid&&r.date<=today)){const m=fuelMonths.find(x=>x.key===monthKey(row.date));if(m){m.work=(Math.round(m.work*1000)+Math.round(row.earned_l*1000))/1000;m.collected=(Math.round(m.collected*1000)+Math.round(row.received_l*1000))/1000;}}
   const cheques = chequeRows(d, today).filter((q) => q.party_type === "customer" && ids.has(q.party_id));
   const workTotal = r2(works.reduce((n, w) => n + w.amount, 0));
   const collected = r2(collections.reduce((n, c) => n + c.amount, 0));
@@ -121,13 +112,13 @@ export function customerReportData(d, id, { from = "", to = todayStr(), subs = f
   const financialIssues = live(d, 'work_records').filter(w => ids.has(w.customer_id) && inR(w.date))
     .map(w => ({id: w.id, issue: claimWorkResolution(d, w).issue})).filter(r => r.issue);
   return {
-    customer: me, parent, children, from, to, subs, scopeNote, financialIssues, account, works, units, byType, byVehicle, collections, statement, balanceNow, open, aging, months, fuel, fuelRules, fuelMonths, fuelCollections, cheques,
-    totals: { works: works.length, workTotal, collected, tonnage: r2(works.reduce((n, w) => n + (w.tonnage || 0), 0)), tonnageUnknown: works.filter(w => w.tonnageUnknown).length, tonnagePerTrip: works.filter(w => w.tonnagePerTrip).length, fuelL: r2(works.reduce((n, w) => n + w.fuelL, 0)), fuelReceivedL: r2(fuelCollections.reduce((n, f) => n + f.liters, 0)), unpriced: works.filter((w) => w.unpriced).length, included: works.filter((w) => w.included).length, oldestDays: open[0]?.days || 0 },
+    customer: me, parent, children, from, to, subs, scopeNote, financialIssues, account, works, units, byType, byVehicle, collections, statement, balanceNow, open, aging, months, fuel, fuelStatement, fuelRules, fuelMonths, fuelCollections, cheques,
+    totals: { works: works.length, workTotal, collected, tonnage: r2(works.reduce((n, w) => n + (w.tonnage || 0), 0)), tonnageUnknown: works.filter(w => w.tonnageUnknown).length, tonnagePerTrip: works.filter(w => w.tonnagePerTrip).length, fuelL: fuelStatement.period_earned_l, fuelReceivedL: fuelStatement.period_received_l, unpriced: works.filter((w) => w.unpriced).length, included: works.filter((w) => w.included).length, oldestDays: open[0]?.days || 0 },
   };
 }
 
 // ---- Pano SUNUMU (hesap değiştirmez; yalnız mevcut rakamları anlamlarıyla ayırır) ----
-// Mazot: tüm zamanların güncel litre hesabı (customerFuelLedger) ile seçili dönemde hak edilen litre AYRI.
+// Mazot: ortak customerFuelStatement dönem açılışı/hareketi/kapanışını ve bugünkü bakiyeyi ayırır.
 // TL: seçili dönem toplamları ile bugünkü (tüm zamanlar) TL bakiye AYRI. İş tutarının KDV temeli: fiyat nasıl girildiyse.
 export function panelModel(R, label = "") {
   const rules = R.fuelRules || fuelRulesOf(R.customer);
@@ -137,7 +128,7 @@ export function panelModel(R, label = "") {
     const perTxt = rules.length === 1 && units.length === 1 && (rules[0].unit || "Sefer") === units[0][0] && Math.abs(units[0][1] * Number(rules[0].per) - R.fuel.earned) < 0.05
       ? `${fmt(units[0][1])} ${String(units[0][0]).toLocaleLowerCase("tr-TR")} × ${fmt(rules[0].per)} L` : units.map(([u, q]) => `${fmt(q)} ${String(u).toLocaleLowerCase("tr-TR")}`).join(", ");
     fuel = {
-      earned: R.fuel.earned, received: R.fuel.received, balance: R.fuel.balance, basis: perTxt,
+      statement: R.fuelStatement, summary: R.fuelStatement?fuelStatementSummary(R.fuelStatement):[], earned: R.fuel.earned, received: R.fuel.received, balance: R.fuel.balance, basis: perTxt,
       onlyPay: rules.length > 0 && rules.every((r) => r.only_pay !== false), mixedPay: rules.some((r) => r.only_pay === false),
       periodEarned: R.totals.fuelL, periodReceived: R.totals.fuelReceivedL, periodLabel: label,
     };
@@ -172,7 +163,7 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   S.push({ title: "Özet", layout: "totals", pairs: [
     ["İş sayısı", String(R.totals.works)], ["Miktar", unitsText(R.units)],
     ...(R.totals.tonnage ? [[tonnageSummaryLabel(R), fmt(R.totals.tonnage) + " ton"]] : []),
-    ...(R.fuel ? [["Dönemde hak edilen mazot", fmt(R.totals.fuelL) + " L"], ["Mazot tahsilatı (dönem)", fmt(R.totals.fuelReceivedL) + " L"]] : []),
+    ...(R.fuel ? [["Dönemde hak edilen mazot", fuelLitersText(R.totals.fuelL)], ["Mazot tahsilatı (dönem)", fuelLitersText(R.totals.fuelReceivedL)]] : []),
     ["Caride ana para (dönem, TL)", tl(R.account.principal)], ["Kesinleşen hakediş KDV’si (dönem)",tl(R.account.vat)],
     ["Diğer cari hareketler (dönem)",tl(R.account.other)], ["Tahsilat (dönem, TL)", tl(R.account.collections)],
     ["Dönem başı devir", tl(R.statement.opening)], ["Dönem sonu bakiye", tl(R.statement.closing)],
@@ -180,13 +171,13 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   S.push({layout:"notice",text:"Hakedişe girmeyen işler caride KDV hariçtir. KDV yalnız hakedişte ayrıca seçilip kesinleştirilince eklenir. Dönem başı devir + ana para + kesinleşen KDV + diğer cari hareketler − tahsilat = dönem sonu bakiye."});
   if(R.account.unknownClaims)S.push({layout:"notice",text:"Kayıtlı hakediş toplamı korunmuştur; ana para/KDV ayrımı doğrulanamayan tutarlar diğer cari hareketlerde gösterilir."});
   if (tonnageScopeNote(R)) S.push({title:"Tonaj kapsamı", layout:"notice", text:tonnageScopeNote(R)});
-  if (fuelChart) S.push({ title: "Son 12 ay: hak edilen ve alınan mazot (L)", image: fuelChart, image_width: 760, max_h: 200 });
+  if (fuelChart&&!R.fuelStatement?.quality_issues.length) S.push({ title: "Son 12 ay: hak edilen ve alınan mazot (L)", image: fuelChart, image_width: 760, max_h: 200 });
   if (chart) S.push({ title: "Son 12 ay: iş tutarı ve tahsilat (TL)", image: chart, image_width: 760, max_h: 200 });
   S.push({ title: "İş Dökümü", headers: ["Tarih", "Araç", "Operatör", "İş", "Miktar", "Nereden → Nereye", "Malzeme", R.totals.tonnagePerTrip || R.totals.tonnageUnknown ? "Toplam Ton" : "Ton", "Fiş No", "Birim Fiyat", "Tutar"],
     widths: [7, 9, 8, 11, 7, 17, 8, 5, 7, 8, 9],
     rows: R.works.map((w) => [trDate(w.date), w.vehicle, w.personnel, w.type + (w.customer ? ` [${w.customer}]` : ""), w.activityIncluded?"Süre belirtilmedi":`${fmt(w.qty)} ${w.unit}`,
       [w.from, w.site, w.to].filter(Boolean).join(" → "), w.material, w.tonnageUnknown ? fmt(w.enteredTonnage) + " (kapsam?)" : w.tonnage ? fmt(w.tonnage) : "", w.slip,
-      !w.activityIncluded && w.priced && w.unit_price!=null ? tl(w.unit_price) : "", w.freeWork ? 'Bedelsiz' : w.activityIncluded ? INCLUDED_LOADING : w.amount || w.fuelL ? breakdownLabel(w) : w.included ? "Sözleşmeye dahil" : w.priced ? tl(0) : "fiyatsız"]) });
+      !w.activityIncluded && w.priced && w.unit_price!=null ? tl(w.unit_price) : "", w.fuelL===null?'Mazot miktarı doğrulanamadı':w.freeWork ? 'Bedelsiz' : w.activityIncluded ? INCLUDED_LOADING : w.amount || w.fuelL ? breakdownLabel(w) : w.included ? "Sözleşmeye dahil" : w.priced ? tl(0) : "fiyatsız"]) });
   S.push({ title: "İş türüne göre", headers: ["İş türü", "İş sayısı", "Miktar", R.fuel ? "Tutar / mazot" : "Tutar"], widths: [40, 15, 25, 20],
     rows: Object.entries(R.byType).map(([k, v]) => [k, String(v.count), unitsText(v.units), breakdownLabel(v)]) });
   S.push({ title: "Araca göre", headers: ["Araç / makine", "İş sayısı", "Miktar", R.fuel ? "Tutar / mazot" : "Tutar"], widths: [40, 15, 25, 20],
@@ -194,7 +185,7 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   S.push({ title: "Tahsilatlar", headers: ["Tarih", "Şekil", "Açıklama", "Tutar"], widths: [15, 20, 45, 20],
     rows: R.collections.length ? R.collections.map((c) => [trDate(c.date), c.method, c.note, tl(c.amount)]) : [["", "", "Bu dönemde TL tahsilatı yok", ""]] });
   if (R.fuel) S.push({ title: "Mazot tahsilatları (dönem, L)", headers: ["Tarih", "Müşteri", "Teslim yeri", "Alınan mazot"], widths: [15, 30, 35, 20],
-    rows: R.fuelCollections.length ? R.fuelCollections.map((f) => [trDate(f.date), f.customer, f.target, fmt(f.liters) + " L"]) : [["", "", "Bu dönemde mazot tahsilatı kaydedilmemiş", ""]] });
+    rows: R.fuelCollections.length ? R.fuelCollections.map((f) => [trDate(f.date), f.customer, f.target, fuelLitersText(f.liters)]) : [["", "", "Bu dönemde mazot tahsilatı kaydedilmemiş", ""]] });
   // Keep the approved compact layout when every decrease is a receipt.
   // Expand only for actual non-receipt decreases, so no empty extra column crowds the PDF.
   if (R.statement.otherDecrease > 0) {
@@ -210,7 +201,9 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   if (internal && (R.aging.b30 || R.aging.b60 || R.aging.b90 || R.aging.b0))
     S.push({ title: "Yaşlandırma", pairs: [["0–30 gün", tl(R.aging.b0)], ["31–60 gün", tl(R.aging.b30)], ["61–90 gün", tl(R.aging.b60)], ["90+ gün", tl(R.aging.b90)]] });
   if (R.fuel)
-    S.push({ title: "Mazot hesabı (tüm zamanlar, bugün itibarıyla; TL bakiyeye dahil değildir)", pairs: [["Hak edilen", fmt(R.fuel.earned) + " L"], ["Alınan", fmt(R.fuel.received) + " L"], [R.fuel.balance >= 0 ? "Kalan alacak" : "Fazla alınan", fmt(Math.abs(R.fuel.balance)) + " L"]] });
+    {S.push({ title: "Mazot hesabı (litre; TL bakiyeye dahil değildir)", pairs: fuelStatementSummary(R.fuelStatement) });
+    S.push({title:'Mazot hareketleri · seçili dönem',headers:['Tarih','İşlem','Hak edilen L','Teslimat L','Yürüyen bakiye L'],widths:[18,28,18,18,18],rows:R.fuelStatement.dated_rows.map(r=>[trDate(r.date),r.target==='work'?'İş hakkı':r.target==='tank'?'Depo teslimatı':'Araç teslimatı',r.valid?fuelLitersText(r.earned_l):'Doğrulanamadı',r.valid?fuelLitersText(r.received_l):'Doğrulanamadı',fuelLitersText(r.balance_l)])});
+    if(R.fuelStatement.quality_issues.length)S.push({layout:'notice',text:'Litre miktarı veya kaynak tutarlılığı doğrulanamadı. Belirsiz bakiye sıfır değildir; kaynakları inceleyin.'});}
   if (R.cheques.length)
     S.push({ title: "Çek / senet", headers: ["Tür", "No", "Vade", "Durum", "Tutar"], widths: [15, 20, 20, 25, 20], rows: R.cheques.map((q) => [q.kind, q.document_no, trDate(q.due_date), q.status, tl(q.amount)]) });
   for (const p of photos) S.push({ title: p.title, image: p.blob, image_width: 520, max_h: 340 });
@@ -226,7 +219,7 @@ export const FUEL_CHART = Object.freeze({ unit: "L", workLabel: "Hak edilen mazo
 const MONEY_CHART = Object.freeze({ unit: "₺", workLabel: "İş tutarı", collectedLabel: "Tahsilat" });
 const html = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const hasMoneyChart = (R) => !R.fuel || R.months.some((m) => m.work || m.collected);
-const chartSums = (months) => months.reduce((s, m) => ({ work: r2(s.work + m.work), collected: r2(s.collected + m.collected) }), { work: 0, collected: 0 });
+const chartSums = (months,scale=100) => months.reduce((s,m)=>({work:(Math.round(s.work*scale)+Math.round(m.work*scale))/scale,collected:(Math.round(s.collected*scale)+Math.round(m.collected*scale))/scale}),{work:0,collected:0});
 export function monthsSvg(months, options = MONEY_CHART) {
   const { unit, workLabel, collectedLabel } = options;
   const max = Math.max(1, ...months.flatMap((m) => [m.work, m.collected]));
@@ -247,9 +240,9 @@ export function customerChartSource(R, kind) {
   return (kind === "fuel" ? "#/mazot-hesaplari" : "#/isler") + "?" + p.toString();
 }
 export function customerChartsHtml(R) {
-  const series = [...(R.fuel ? [["fuel", R.fuelMonths, FUEL_CHART]] : []), ...(hasMoneyChart(R) ? [["money", R.months, MONEY_CHART]] : [])];
+  const series = [...(R.fuel&&!R.fuelStatement?.quality_issues.length ? [["fuel", R.fuelMonths, FUEL_CHART]] : []), ...(hasMoneyChart(R) ? [["money", R.months, MONEY_CHART]] : [])];
   return series.map(([kind, months, opt]) => {
-    const total = chartSums(months);
+    const total = chartSums(months,kind==='fuel'?1000:100);
     return `<div data-customer-chart="${kind}" style="margin-top:14px"><div class="small strong">Son 12 ay · ${kind === "fuel" ? "Mazot (L)" : "Para (TL)"}</div>
       ${monthsSvg(months, opt)}
       <div class="small" style="margin-top:6px">${opt.workLabel}: <b>${fmt(total.work)} ${opt.unit}</b> · ${opt.collectedLabel}: <b>${fmt(total.collected)} ${opt.unit}</b></div>
@@ -286,6 +279,7 @@ export async function monthsChartBlob(months, options = MONEY_CHART) {
   return new Promise((res, rej) => c.toBlob((blob) => blob ? res(blob) : rej(Error("Grafik oluşturulamadı")), "image/png"));
 }
 export function breakdownLabel(v) {
+  if(v.fuelL===null)return 'Mazot miktarı doğrulanamadı';
   return [v.amount || !v.fuelL ? tl(v.amount) : "", v.fuelL ? fmt(v.fuelL) + " L mazot" : ""].filter(Boolean).join(" · ");
 }
 export function barsHtml(obj, label = breakdownLabel, val = null) {

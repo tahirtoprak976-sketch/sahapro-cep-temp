@@ -1,3 +1,4 @@
+import {assertCustomerFuelReceiptApproval} from './customer-fuel-statement.js';
 import {assertBarterEdit} from './fuel-barter-core.js';
 import {assertPaidFuelEdit,linkedPaidFuel} from './customer-paid-fuel.js';
 import {guardReviewedMaintenanceEdit} from './maintenance-review-core.js';
@@ -894,7 +895,7 @@ async function putPlainOp(store, fields, auditReason, op) {
     t.onabort = t.onerror = (event) => reject(error || transactionError(t, event));
   });
 }
-export async function saveNew(store, fields, auditReason, { op = null } = {}) {
+export async function saveNew(store, fields, auditReason, { op = null, fuelReceiptApproval = null } = {}) {
   if (store === 'work_records' && fields.plan_assignment_id) throw Error('Planlı iş, planla birlikte kaydedilmeli.');
   if(store==='pending_fuel_records')throw Error('Geçmiş yakıt yalnız açık onaylı toplu incelemeden oluşturulabilir.');
   if(store==='fuel_tank_movements'&&fields.fuel_record_id!=null)throw Error('Yakıt / depo eş bağlantısı yalnız yakıt işlemi içinde oluşturulabilir.');
@@ -903,7 +904,7 @@ export async function saveNew(store, fields, auditReason, { op = null } = {}) {
   if (store === "dump_entries") throw Error("Döküm işlemi ortak hesap ekranından yapılmalı");
   if (ENTERPRISE_STORES.includes(store) || ["inbox_messages","meter_readings","shift_assignments","custody_records","downtime_records","maintenance_parts","cost_allocations","bank_import_rows","stock_counts"].includes(store))
     throw Error("İşletme defteri ilgili işlem ekranından oluşturulmalı");
-  if (store === "fuel_records") return saveFuelEvent(fields, auditReason, { op });
+  if (store === "fuel_records") return saveFuelEvent(fields, auditReason, { op, fuelReceiptApproval });
   if (store === "cash_records") return saveCashEvent(fields, { op });
   fields = await validateFields(store, fields);
   if (fields.driver_entry_id && ["work_records", "expense_records", "maintenance_records"].includes(store)) return putUniqueDriver(store, fields, auditReason);
@@ -920,9 +921,11 @@ export async function saveNew(store, fields, auditReason, { op = null } = {}) {
   const rec = newRecord(fields);
   const connection=await openDB();
   await new Promise((resolve,reject)=>{
-    const t=journalTransaction(connection.transaction([...new Set([store,'audit_log'])],'readwrite'));let error;
+    const receiptGuard=store==='fuel_tank_movements'&&fuelReceiptApproval;
+    const t=journalTransaction(connection.transaction([...new Set([store,'audit_log',...(receiptGuard?['work_records','fuel_records']:[])])],'readwrite'));let error;
     const write=()=>{try{t.objectStore(store).put(rec);t.objectStore('audit_log').put({id:uuid(),entity:store,entity_id:rec.id,action:'create',old:null,new:fields,reason:auditReason||'',at:nowISO()});}catch(e){error=e;t.abort();}};
-    if(store==='fuel_tank_movements'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertTankChange(all.result,[...all.result,rec]);write();}catch(e){error=e;t.abort();}};}else write();
+    if(receiptGuard)readTransactionRows(t,['work_records','fuel_records','fuel_tank_movements'],data=>{try{assertCustomerFuelReceiptApproval(data,fields,fuelReceiptApproval);assertTankChange(data.fuel_tank_movements,[...data.fuel_tank_movements,rec]);write();}catch(e){error=e;t.abort();}});
+    else if(store==='fuel_tank_movements'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertTankChange(all.result,[...all.result,rec]);write();}catch(e){error=e;t.abort();}};}else write();
     t.oncomplete=()=>{rememberWrites(rec,t);resolve();};t.onerror=t.onabort=event=>reject(error||transactionError(t,event));
   });
   recordsCommitted(connection.name,[store]);
@@ -1707,14 +1710,14 @@ export async function cancelCustomerFuelDelivery(id, reason) {
   });
 }
 
-export async function saveFuelEvent(fields, reason = "Yakıt", { op = null } = {}) {
+export async function saveFuelEvent(fields, reason = "Yakıt", { op = null, fuelReceiptApproval = null } = {}) {
   if(["historical_pending_id","reconciliation_status","reconciliation"].some(k=>Object.hasOwn(fields,k)))throw Error("Mutabakat kaynak kimliği normal yakıt girişinden oluşturulamaz.");
   fields=await validateFields('fuel_records',fields);
   if (!fields.vehicle_id || !(Number(fields.liters) > 0))
     throw Error("Araç ve pozitif litre zorunlu");
   const d = await openDB();
   return new Promise((resolve, reject) => {
-    const stores = ["fuel_records", "fuel_tank_movements", "pending_fuel_records", "audit_log", ...(fields.driver_entry_id || op ? ["meta"] : []), ...(fields.driver_entry_id ? ["personnel"] : [])];
+    const stores = ["fuel_records", "fuel_tank_movements", "pending_fuel_records", "audit_log", ...(fields.driver_entry_id || op ? ["meta"] : []), ...(fields.driver_entry_id ? ["personnel"] : []), ...(fuelReceiptApproval?["work_records"]:[])];
     const t = journalTransaction(d.transaction(stores, "readwrite"));
     let result, error, existing = null;
     const verified = fields.driver_entry_id ? driverProofRequests(t,fields.driver_entry_id) : null;
@@ -1722,6 +1725,8 @@ export async function saveFuelEvent(fields, reason = "Yakıt", { op = null } = {
     // Şoför kaydı tekilliği aynı işlemde denetlenir (iki sekme / çift dokunma aynı anda kaydetse de bir kez yazılır).
     // fuel_records ve fuel_tank_movements aynı istekte sıraya girer: önce yakıtlar okunur, sonra depo.
     const fr = fields.driver_entry_id ? t.objectStore("fuel_records").getAll() : null;
+    const receiptWorks=fuelReceiptApproval?t.objectStore("work_records").getAll():null;
+    const receiptFuels=fuelReceiptApproval?t.objectStore("fuel_records").getAll():null;
     const pendingFuel = t.objectStore("pending_fuel_records").getAll();
     const request = t.objectStore("fuel_tank_movements").getAll();
     request.onsuccess = () => {
@@ -1736,6 +1741,7 @@ export async function saveFuelEvent(fields, reason = "Yakıt", { op = null } = {
       writeFuel();
     };
     const writeFuel = () => {
+      if(fuelReceiptApproval){try{assertCustomerFuelReceiptApproval({work_records:receiptWorks.result,fuel_records:receiptFuels.result,fuel_tank_movements:request.result},fields,fuelReceiptApproval);}catch(e){error=e;t.abort();return;}}
       if(pendingFuel.result.some(r=>r.id===fields.id||r.reconciliation_status==='pending'&&isActive(r)&&historicalFuelIdentity(r)===historicalFuelIdentity(fields))){error=Error('Bu tarih / araç / litreyle geçmiş yakıt mutabakat bekliyor. İkinci gerçek çıkış yazmak yerine Depo ekranında bu kaydı inceleyin.');t.abort();return;}
       const tank = fields.fuel_source === "Depo Tankı";
       const remaining = request.result

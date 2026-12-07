@@ -105,5 +105,5 @@ export function fixPreview(d, customerId, workIds) {
     };
   });
   const r1 = (n) => Math.round(n * 100) / 100;
-  return { rows, tl: { delta: r1(dTL) }, money: Object.fromEntries(Object.entries(money).map(([k, v]) => [k, r1(v)])), litre: { earnedOld: L0.earned, earnedNew: r1(L0.earned + dL), received: L0.received, remainingOld: L0.balance, remainingNew: r1(L0.balance + dL) } };
+  return { rows, tl: { delta: r1(dTL) }, money: Object.fromEntries(Object.entries(money).map(([k, v]) => [k, r1(v)])), litre: { earnedOld: L0.earned, earnedNew: L0.earned==null?null:Math.round((L0.earned + dL)*1000)/1000, received: L0.received, remainingOld: L0.balance, remainingNew: L0.balance==null?null:Math.round((L0.balance + dL)*1000)/1000 } };
 }

@@ -1,3 +1,4 @@
+import {confirmCustomerFuelReceipt} from './fuel-receipt-review.js';
 import {rentalAccount,rentalOwnerPatch,rentalCostURL} from './rental-core.js';
 import {linkedPaidFuel} from './customer-paid-fuel.js';
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
@@ -200,6 +201,8 @@ async function fuelForm(ctx) {
     if (!val.fuel_source) return toast("Yakıtın kaynağını seçin", "err");
     const byCust = val.fuel_source === "Müşteri Verdi";
     if (byCust && !val.customer_id) return toast("Mazotu veren müşteriyi seçin", "err");
+    const fuelReceiptApproval=byCust?await confirmCustomerFuelReceipt(db,val.customer_id,Number(val.liters),val.date,val):null;
+    if(byCust&&!fuelReceiptApproval)return;
     await save.saveNew(
       "fuel_records",
       {
@@ -224,6 +227,7 @@ async function fuelForm(ctx) {
             : null,
       },
       "Yakıt kaydı",
+      {fuelReceiptApproval},
     );
     save.finish(()=>{toast("Yakıt kaydedildi", "ok");go(entrySaveHash(entry,'fuel',val)||"#/yakit");});
   });
@@ -380,6 +384,8 @@ async function tank(ctx) {
     if (isIn && val.supplier_id && !total) return toast("Veresiye için toplam tutar girin", "err");
     if (isIn && val.supplier_id && val.customer_id) return toast("Petrolcü veya müşteri: yalnız birini seçin", "err");
     try {
+      const fuelReceiptApproval=isIn&&val.customer_id?await confirmCustomerFuelReceipt(db,val.customer_id,liters,val.date,val):null;
+      if(isIn&&val.customer_id&&!fuelReceiptApproval)return;
       const rec = await db.saveNew(
         "fuel_tank_movements",
         {
@@ -393,6 +399,7 @@ async function tank(ctx) {
           ...(isIn ? { unit_price, total, supplier_id: val.supplier_id || null, customer_id: val.customer_id || null } : {}),
         },
         "Tank " + val.move_type,
+        {fuelReceiptApproval},
       );
       if (isIn && val.supplier_id) {
         const { createCreditBill } = await import("./esnaf.js");
