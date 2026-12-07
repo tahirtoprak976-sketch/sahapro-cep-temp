@@ -41,10 +41,14 @@ with sync_playwright() as p:
         ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
         pg.fill("[data-msg]", msg); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
         ev("document.querySelectorAll('[data-out] .card[data-kind] [data-pick]').forEach(x=>{if(!x.disabled)x.checked=true})")
+        if pg.locator('[data-kind=price]').count():
+            pg.locator('[data-kind=price] [name=rule_only]').evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}')
+            pg.locator('[data-kind=price] [name=rule_only]').uncheck()
+            pg.wait_for_function("()=>document.querySelector('[data-kind=price]')?._priceReview?.options.applyExisting===true")
         if preflight:
             ev("async id=>await(await import('./js/db.js')).softDelete('vehicles',id,'TEST preflight')", fail_vid)
         else:
-            ev("""id=>{window.__maintFaultHit=false;const proto=IDBObjectStore.prototype,old=proto.put;proto.put=function(row,...args){if(this.name==='maintenance_records'&&row.vehicle_id===id){window.__maintFaultHit=true;proto.put=old;const request=old.call(this,row,...args);this.add(row);return request}return old.call(this,row,...args)}}""", fail_vid)
+            ev("""id=>{window.__maintFaultHit=false;const proto=IDBObjectStore.prototype,add=proto.add,put=proto.put;const wrap=old=>function(row,...args){if(this.name==='maintenance_records'&&row.vehicle_id===id){window.__maintFaultHit=true;proto.add=add;proto.put=put;const request=old.call(this,row,...args);add.call(this,row);return request}return old.call(this,row,...args)};proto.add=wrap(add);proto.put=wrap(put)}""", fail_vid)
         pg.click("[data-save]"); pg.wait_for_timeout(1500)
         while pg.query_selector(".sheet"):
             for x in pg.query_selector_all(".sheet button"):

@@ -21,9 +21,11 @@ with sync_playwright() as p:
  def stats():
   return pg.evaluate("async()=>{const db=await import('./js/db.js');return {fuel:(await db.listActive('fuel_records')).length,out:(await db.listActive('fuel_tank_movements')).filter(x=>x.move_type==='ÇIKIŞ').length,expense:(await db.listActive('expense_records')).length,maint:(await db.listActive('maintenance_records')).length,bill:(await db.listActive('payables')).length,attachments:(await db.getAll('attachments')).length,audit:(await db.getAll('audit_log')).length}}")
  def fault(store):
-  pg.evaluate("""store=>{const proto=IDBDatabase.prototype;window.__tx=proto.transaction;window.__faults=1;proto.transaction=function(stores,mode,...rest){const a=typeof stores==='string'?[stores]:Array.from(stores);if(window.__faults&&mode==='readwrite'&&a.includes(store)){window.__faults--;throw Error('TEST storage write failure')}return window.__tx.call(this,stores,mode,...rest)}}""",store)
+  pg.evaluate("""store=>{const proto=IDBDatabase.prototype;window.__tx=proto.transaction;window.__faults=1;window.__attachmentFaultHit=false;proto.transaction=function(stores,mode,...rest){const a=typeof stores==='string'?[stores]:Array.from(stores);if(window.__faults&&mode==='readwrite'&&a.includes(store)&&(store!=='attachments'||!a.includes('maintenance_records'))){window.__faults--;if(store==='attachments')window.__attachmentFaultHit=true;throw Error('TEST storage write failure')}return window.__tx.call(this,stores,mode,...rest)}}""",store)
  def restore():pg.evaluate("()=>{IDBDatabase.prototype.transaction=window.__tx}")
- def partial():pg.locator('[data-save-feedback]').get_by_text('Kayıt kaydedildi; son adım tamamlanamadı.',exact=False).wait_for()
+ def partial():
+  pg.locator('[data-save-feedback]').get_by_text('Kayıt kaydedildi; son adım tamamlanamadı.',exact=False).wait_for()
+  assert pg.evaluate('window.__attachmentFaultHit===true')
  def delay():pg.evaluate("""()=>{const proto=Object.getPrototypeOf(crypto.subtle);window.__digest=proto.digest;proto.digest=function(...args){return new Promise((resolve,reject)=>setTimeout(()=>window.__digest.apply(this,args).then(resolve,reject),180))}}""")
  def restore_digest():pg.evaluate("()=>{Object.getPrototypeOf(crypto.subtle).digest=window.__digest}")
  visit('yakit/new');pg.select_option('[name=vehicle_id]',ids['v']);pg.fill('[name=liters]','10');pg.check('[name=full_tank]');delay();double()

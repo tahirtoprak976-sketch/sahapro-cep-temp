@@ -1,0 +1,1485 @@
+{
+  "base": "81de94e6bc76766296495dfa03db062ffa4942d7",
+  "status": "PARTIAL overall; selected9 PASS",
+  "releaseCI": "Pending at commit creation; exact final results are the PR331 CI closure appendix",
+  "realGemini": false,
+  "physicalAndroid": false,
+  "targeted": [
+    {
+      "file": "driver_import.py",
+      "status": "PASS",
+      "category": "Ürün hatası",
+      "causeAndFix": "payloadsToPlan bakım fotoğrafını yalnız mainMeta.photos içinde taşıyordu. validateExtras öncesi photo indeksi yoktu; çok fotoğraflı pakette bakım satırı belirsiz/işaretsiz kalıyordu. js/driver-core.js bakım planına güvenli photoPolicy’den gelen ph[0] eklendi.",
+      "checks": "8 fotoğraf tam olarak4 doğru kayda; geçerli imza, süre değişiminde eski linkin korunması, sıfır Gemini.",
+      "output": "Attachment counts {'fuel': 2, 'expense': 2, 'maintenance': 2, 'work': 2}\nPASS mixed packet imports all 8 photos into their 4 correct records without Gemini\nPASS duration change creates new link; prior valid links stay valid\n"
+    },
+    {
+      "file": "driver_transfer.py",
+      "status": "PASS",
+      "category": "Geçersiz TEST dosyası",
+      "causeAndFix": "20 dosya sınırı testi JPEG adında4 bayt test metni üretiyordu. İçerik doğrulaması haklı olarak reddediyordu. Aynı20 dosya, gerçek TEST JPEG baytlarıyla oluşturuldu.",
+      "checks": "İptal, bozuk imza, çoklu paket, SW yönlendirmesi ve21 dosya sınırı assertionları korunur.",
+      "output": "PASS clean native share has readable caption without SP1, original signed code in attachment, two ordered photos; cancel preserves pending row\nPASS file picker imports signed job/cash and only the two photos without Gemini; reimport has no duplicate work/cash\nPASS corrupt format, multiple transfer files and altered signature are rejected without AI fallback or new records\nPASS unsupported clean mode and 20-photo-plus-transfer boundary are explicit; classic option remains available\nPASS real service worker routes driver file to Assistant and ordinary chat text to WhatsApp bulk; no browser errors or Gemini calls\n"
+    },
+    {
+      "file": "driver_bundle.py",
+      "status": "PASS",
+      "category": "Geçersiz TEST dosyası",
+      "causeAndFix": "Aynı20 sahte JPEG fixture problemi. ZIP/ayrı dosya sınırı testi geçerli JPEG kullanır; güvenlik doğrulaması değiştirilmez.",
+      "checks": "Tek ZIP, nakit ayrı onayı, mükerrer kayıt,20 fotoğraf, bozuk paket ve imza reddi geçer.",
+      "output": "PASS clean native share has readable caption without SP1, original signed code in attachment, two ordered photos; cancel preserves pending row\nPASS file picker imports signed job/cash and only the two photos without Gemini; reimport has no duplicate work/cash\nPASS corrupt/multiple/mixed/unfinished bundles and changed signature are rejected without AI fallback or new records\nPASS unsupported bundle mode is explicit; 20 photos fit one bundle without the previous 21-file boundary\nPASS real service worker routes driver file to Assistant and ordinary chat text to WhatsApp bulk; no browser errors or Gemini calls\n"
+    },
+    {
+      "file": "driver_fast_share.py",
+      "status": "PASS",
+      "category": "Eski performans ölçüm sözleşmesi",
+      "causeAndFix": "Test bütün File.arrayBuffer okumalarını engelliyordu; mevcut prepareAttachment güvenlik kontrolü de böylece bekletiliyordu. Test byte doğrulama okumalarını ayrı sayar ve en az bir doğrulama olduğunu ayrıca assert eder; türetilmiş dosya okumaları/PDF font isteği0 kalır.",
+      "checks": "Taze kullanıcı tıklaması, isteğe bağlı hazırlık, izin reddi ve kaynak değişimi kilitleri aynen test edilir.",
+      "output": "PASS default signed message + original photo + cash validates image bytes but uses no derived-file reads, PDF font fetch or optional generation\nPASS only explicit optional preparation reads files; slow preparation locks close/double-click; native sharing still needs a fresh click\nPASS optional PDF failure leaves identical signed source and original photo available\nPASS permission failure stays pending without auto-generation; changed source blocks optional processing; no browser errors\n"
+    },
+    {
+      "file": "parts_ledgers.py",
+      "status": "PASS",
+      "category": "Kapalı ayrıntı navigasyonu",
+      "causeAndFix": "Araç maliyet sekmesinin parça bağlantısı kapalı details içindeydi. Test bu kullanıcı erişimli bölümü açıp mevcut linke basar.",
+      "checks": "6000 TL tek gider; garanti/fotoğraf; ödeme-çek kilidi; atomic rollback; yedek/offline ve320/360/768px.",
+      "output": "PASS 2 batteries + warranty photo; draft survives reload with file; exactly one 6000 TL expense; repeated attachment deduplicates; vehicle link and 320/360/768px fit\nPASS {\"retry\": true, \"conflict\": \"Bu işlem anahtarı farklı içerikle kullanılmış; ekranı yeniden açın\", \"invalidFile\": \"Dosya desteklenmiyor veya bozuk. Geçerli JPEG, PNG, WebP veya PDF seçin; SVG/HTML eklenemez.\", \"noInvalidWrite\": true, \"editBlocked\": \"Parça / garanti kaydına bağlı maliyet değiştirilemez; önce parça ekranından bağlantıyı kaldırın\", \"deleteBlocked\": \"Parça / garanti kaydına bağlı maliyet silinemez; önce parça ekranından bağlantıyı kaldırın\", \"staleWarranty\": \"Parça başka ekranda değişti; yeniden açın\", \"abort\": \"İşlem tamamlanamadı\", \"rollback\": true, \"backupHasPhoto\": true, \"brokenLink\": \"Maliyet kaynağı bulunamadı\", \"method\": \"Ödeme yöntemi zorunlu\", \"noPayrollWrite\": true, \"cheque\": \"Ödeme çek/senet kapanışına bağlı; geri alınamaz. Önce çek/senet bağlantısını inceleyin\", \"chequeIntact\": true, \"unlinkedExpenseKept\": true}\nPASS full backup restored into separate clean browser profile with warranty/photo; saved part opens offline; zero browser errors\n"
+    },
+    {
+      "file": "safe_form_save.py",
+      "status": "PASS",
+      "category": "Yanlış hata enjeksiyonu aşaması",
+      "causeAndFix": "Yeni bakım atomik transaction’ı attachments tablosunu içerir. Eski hata daha kayıt commit olmadan kesiyordu. Enjeksiyon bakım transaction’ını dışarıda bırakıp fotoğraf adımının transaction’ına uygulanır; HR korumasının genişlettiği mağazalar korunur. Yeni hit assertion’ı hedefe gerçekten ulaşıldığını kanıtlar.",
+      "checks": "Tek gider/borç/stok, fotoğraf-only retry, iptal, bayat kayıt, kayıp sonuç, gezinme ve audit tutarları değişmez.",
+      "output": "PASS repeated click events produce one fuel and one tank movement; values/checkbox snapshot and update-in-progress guard preserved\nPASS precommit write failure preserves editable inputs; corrected retry makes one fuel/stock transaction\nPASS expense survives photo failure once; values lock, existing record link and offline photo-only retry preserve money/audit\nPASS new and edited maintenance retry only attachments; one record/update, same photo deduplicated, cost and audit preserved\nPASS supplier-credit photo retry makes no second payable, ordinary expense or repeated duplicate dialog\nPASS cancelling one duplicate-confirmation dialog writes nothing and unlocks the form; corrected credit entry can save\nPASS a changed record blocks receipt retry without overwriting amount, adding a receipt or writing another row\nPASS lost write result recovers the real operation ID: one fuel, one stock movement and unchanged cost\nPASS leaving during a pending write does not hijack the new screen; no browser errors or AI requests\n"
+    },
+    {
+      "file": "kismi.py",
+      "status": "PASS",
+      "category": "Eski yazma API’si / açık fiyat onayı eksikliği",
+      "causeAndFix": "Bakım artık add kullanır; eski test yalnız put’a hata enjekte ediyordu. İkisi de hedef bakım kaydında gerçek ConstraintError/abort ile sınanır. Eski işlere fiyat uygulama artık açık rule_only kaldırma seçimiyle onaylanır.",
+      "checks": "Havale+banka+cari undo, bağlı hakediş koruması, kapanıp açılma, iki sekme, eski fiyatları geri alma; tüm sayısal assertionlar korunur.",
+      "output": "  ✓ silinen araç: toplu ön denetim hiçbir finansal/bakım kaydı yazmadı\n  ✓ ön denetim reddinde kontrol kartları korunur, kısmi kayıt/geri alma sonucu üretilmez\nA) Havale tahsilatı\n  ✓ hata ön denetimden sonra gerçek bakım transaction'ında üretildi\n  ✓ hata öncesi havale yazılmış kaldı (kasa/banka/cari [1, 1, 1]) ve kullanıcıya gösterildi\n  ✓ geri al: havale, banka hareketi ve cari birlikte geri alındı ([0, 0, 0]) [Geri alındı]\nB) Esnaf borcu\n  ✓ hata ön denetimden sonra gerçek bakım transaction'ında üretildi\n  ✓ hata öncesi esnaf borcu yazılmış kaldı (1)\n  ✓ geri al: esnaf borcu geri alındı (0)\nC) Yeni kart + bağlanmış kayıt\n  ✓ hata ön denetimden sonra gerçek bakım transaction'ında üretildi\n  ✓ hata öncesi yeni müşteri kartı ve iş yazılmış kaldı ([1, 1])\n  ✓ iş hakedişe bağlandıktan sonra geri alma reddedildi, hiçbir şey silinmedi ([1, 1, 1]) [Geri alınamaz: eklenen kayıtlara sonradan başka kayıt bağlandı (hakedis). Bağlı kaydı silm]\nD) Kapat-aç sonrası ve iki kez geri alma\n  ✓ uygulama yeniden açıldıktan sonra geri alma çalıştı ([0, 0])\n  ✓ ikinci geri alma: yapılacak bir şey yok (düğme yok)\nE) Eski işlere fiyat uygulama\n  ✓ hata ön denetimden sonra gerçek bakım transaction'ında üretildi\n  ✓ hata öncesi fiyat 3 eski işe uygulanmış kaldı\n  ✓ geri al: eski işler ve fiyat kuralı eski hâline döndü (0, 0)\nF) İki sekmede geri alma\n  ✓ hata ön denetimden sonra gerçek bakım transaction'ında üretildi\n  ✓ aynı anda iki geri alma: biri uyguladı (['fulfilled', 'rejected'])\nG) Yarım izin onayı\n  ✓ yarım izin onayı Veri Sağlığı'nda hata (['İzin formu IZ-K1 onaylı ama 3/4 günü puantajda yok'])\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n"
+    },
+    {
+      "file": "shared_dump_migration.py",
+      "status": "PASS",
+      "category": "Eski şema / kanıtsız geçmiş fiyat beklentisi",
+      "causeAndFix": "Test v6 bekliyordu; aday v8. Tarihsel tarife kanıtı olmayan işe bugünkü200 TL×10 ton tutarı beklenemez. Bilinen2000 TL kayıt açık dump_cost ile ayrı; orijinal dayanağı eksik durum OLD-UNKNOWN olarak ayrıca tutulur ve null kalması/zamanla doldurulmaması assert edilir.",
+      "checks": "2000 TL korunur;2100 TL fiş tahmini değiştirir, ikisi toplanmaz. Bakiye10000 ve orijinal ek/yedek/kurtarma/bozuk yedek reddi korunur.",
+      "output": "PASS {\"version\": true, \"oldRows\": true, \"photo\": true, \"balance\": true, \"estimate\": true, \"unknownEstimate\": true, \"recovery\": true, \"oldCostPreserved\": true, \"unknownRemainsUnknown\": true, \"noBackfill\": true, \"receiptReplacesEstimate\": true, \"rejectBadTrips\": true, \"rejectDeletedVehicle\": true, \"rejectMissingWork\": true}\nPASS schema5 backup restores into clean schema8; no invented financial migration; original binary and recovery copy preserved\n"
+    },
+    {
+      "file": "metraj.py",
+      "status": "PASS",
+      "category": "Kapalı kontrol kartı / taşınmış ana sayfa paneli",
+      "causeAndFix": "İş kartı ayrıntısı açılarak sözleşme/fiyat önizlemesi kontrol edilir. Eski data-yonetim yerine mevcut Öncelikler düğmesi/paneli kullanılır. FAIL listesi doluyken artık exit1 döner; yalnız başarılı process exit’i yeterli sayılmaz.",
+      "checks": "Ekstralar8500; hakediş6000 tek kayıt; bakiye14500; sözleşmeye dahil0, çift fiyat/claim kilidi ve ölçüm uyarısı korunur.",
+      "output": "  ✓ m³ iş sözleşmesi açıldı\n  ✓ elle formda kayıttan önce 'sözleşmeye dahil' yazıyor (📐 İş sözleşmesi: Test Şantiye (şantiye olarak kaydedilir) — bu iş metreküp fiyat)\n  ✓ ekskavatör saati fiyata dahil, 2000 ₺/saat yazılmadı ({'q': 8, 'u': 'Saat', 's': '4abf8399-60af-4b1d-8e50-e17705d692c2', 'x': False, 'a': 0, 'src': 'Sözleşmeye dahil'})\n  ✓ ekstra seçilen 2 saat fiyat listesinden 4.000 ₺ ({'q': 2, 'u': 'Saat', 's': '4abf8399-60af-4b1d-8e50-e17705d692c2', 'x': True, 'a': 4000, 'src': 'Müşteriye Özel Fiyat'})\n  ✓ asistan: önizleme 'dahil', kayıt 0 ₺ ve şantiyeye bağlı (📐 İş sözleşmesi: Test Şantiye — bu iş metreküp fiyatına DAHİL, cariye ; {'q': 4, 'u': 'Sefer', 's': '4abf8399-60af-4b1d-8e50-e17705d692c2', 'x': False, 'a': 0, 'src': 'Sözleşmeye dahil'})\n  ✓ asistan: ekstra işaretli 3 sefer fiyat listesinden 4.500 ₺ ({'q': 3, 'u': 'Sefer', 's': '4abf8399-60af-4b1d-8e50-e17705d692c2', 'x': True, 'a': 4500, 'src': 'Müşteriye Özel Fiyat'})\n  ✓ cariye yalnız ekstralar yazıldı (+8.500) (8500)\n  ✓ tahmini m³ kaynağıyla ('Toplam ≈ 52,6 m³ yerinde (tahmini)\\n1 sefer kantar fişli · 4 sefer aynı işin kantar ortalamasıyla\\nNasıl hesaplandı?\\nSefer')\n  ✓ tahmini hakediş cariye yazılmıyor\n  ✓ iş ekranında 360 px taşma yok ({'sw': 360, 'w': 360})\n  ✓ ölçüm önizlemesi net 5.000 + KDV = 6.000 brüt (50 m³ × 100,00 ₺ = net 5.000,00 ₺ + KDV %20 1.000,00 ₺ = 6.000,00 ₺ brüt cariye yazılır. T)\n  ✓ cariye yazmadan önce onay soruluyor\n  ✓ ölçüm kaydedildi, cariye tek metraj hakedişi 6.000 ₺ ({'st': 'Ölçüldü', 'n': 1, 'a': 6000, 'ref': '4abf8399-60af-4b1d-8e50-e17705d692c2', 'id': True})\n  ✓ müşteri bakiyesi ekstralar + hakediş (+14.500) (14500)\n  ✓ ölçüm ikinci kez (iki sekme) yazılamıyor ([['rejected', 'rejected'], 1])\n  ✓ cariye yazılmış ölçüm değiştirilemiyor, şantiye silinemiyor (['engel', 'engel'])\n  ✓ Veri Sağlığı hata yok ([])\n  ✓ ölçümden sonra katsayı önerisi görünüyor\n  ✓ katsayı onayla kaydedildi ({'15eb99a2-5d5c-4e87-9606-c77b49aadab0|toprak': {'m3_per_trip': 10, 'trips': 5, 'jobs': 1, 'updated': '2026-12-07'}})\n  ✓ iş kapandı (Kapandı)\n  ✓ kapanan işten sonra yeni iş normal fiyatlanıyor ({'q': 5, 'u': 'Saat', 's': None, 'x': False, 'a': 10000, 'src': 'Müşteriye Özel Fiyat'})\n  ✓ ana ekranda 'ölçüm bekliyor' uyarısı\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n"
+    }
+  ],
+  "node": {
+    "passed": 257,
+    "total": 257,
+    "results": [
+      {
+        "file": "ai-assist.test.mjs",
+        "exit": 0,
+        "seconds": 0.437
+      },
+      {
+        "file": "ai-gemini.test.mjs",
+        "exit": 0,
+        "seconds": 0.231
+      },
+      {
+        "file": "ai-trust.test.mjs",
+        "exit": 0,
+        "seconds": 0.334
+      },
+      {
+        "file": "anlama.test.mjs",
+        "exit": 0,
+        "seconds": 1.096
+      },
+      {
+        "file": "approved-batch150.test.mjs",
+        "exit": 0,
+        "seconds": 0.371
+      },
+      {
+        "file": "approved-ledger150.test.mjs",
+        "exit": 0,
+        "seconds": 0.272
+      },
+      {
+        "file": "approved-operations142.test.mjs",
+        "exit": 0,
+        "seconds": 0.237
+      },
+      {
+        "file": "assistant-actions.test.mjs",
+        "exit": 0,
+        "seconds": 0.43
+      },
+      {
+        "file": "assistant-agent-provider.test.mjs",
+        "exit": 0,
+        "seconds": 0.307
+      },
+      {
+        "file": "assistant-agent.test.mjs",
+        "exit": 0,
+        "seconds": 0.404
+      },
+      {
+        "file": "assistant-audit123.test.mjs",
+        "exit": 0,
+        "seconds": 0.35
+      },
+      {
+        "file": "assistant-audit80.test.mjs",
+        "exit": 0,
+        "seconds": 1.019
+      },
+      {
+        "file": "assistant-batch.test.mjs",
+        "exit": 0,
+        "seconds": 0.593
+      },
+      {
+        "file": "assistant-capacity94.test.mjs",
+        "exit": 0,
+        "seconds": 0.253
+      },
+      {
+        "file": "assistant-confidence100.test.mjs",
+        "exit": 0,
+        "seconds": 0.711
+      },
+      {
+        "file": "assistant-context111.test.mjs",
+        "exit": 0,
+        "seconds": 0.322
+      },
+      {
+        "file": "assistant-conversation.test.mjs",
+        "exit": 0,
+        "seconds": 0.294
+      },
+      {
+        "file": "assistant-customer.test.mjs",
+        "exit": 0,
+        "seconds": 0.173
+      },
+      {
+        "file": "assistant-daily-gold159.test.mjs",
+        "exit": 0,
+        "seconds": 0.367
+      },
+      {
+        "file": "assistant-docs.test.mjs",
+        "exit": 0,
+        "seconds": 0.397
+      },
+      {
+        "file": "assistant-document124.test.mjs",
+        "exit": 0,
+        "seconds": 0.37
+      },
+      {
+        "file": "assistant-economy159.test.mjs",
+        "exit": 0,
+        "seconds": 0.296
+      },
+      {
+        "file": "assistant-fallback.test.mjs",
+        "exit": 0,
+        "seconds": 0.729
+      },
+      {
+        "file": "assistant-finance99.test.mjs",
+        "exit": 0,
+        "seconds": 0.509
+      },
+      {
+        "file": "assistant-fixture-name-guard.test.mjs",
+        "exit": 0,
+        "seconds": 1.6
+      },
+      {
+        "file": "assistant-gold.test.mjs",
+        "exit": 0,
+        "seconds": 1.09
+      },
+      {
+        "file": "assistant-hub110.test.mjs",
+        "exit": 0,
+        "seconds": 0.524
+      },
+      {
+        "file": "assistant-hybrid162.test.mjs",
+        "exit": 0,
+        "seconds": 8.895
+      },
+      {
+        "file": "assistant-independent161.test.mjs",
+        "exit": 0,
+        "seconds": 0.288
+      },
+      {
+        "file": "assistant-integrity149.test.mjs",
+        "exit": 0,
+        "seconds": 0.378
+      },
+      {
+        "file": "assistant-large-batch98.test.mjs",
+        "exit": 0,
+        "seconds": 9.45
+      },
+      {
+        "file": "assistant-large-task98.test.mjs",
+        "exit": 0,
+        "seconds": 0.336
+      },
+      {
+        "file": "assistant-measure-alignment.test.mjs",
+        "exit": 0,
+        "seconds": 0.464
+      },
+      {
+        "file": "assistant-mobile112.test.mjs",
+        "exit": 0,
+        "seconds": 0.135
+      },
+      {
+        "file": "assistant-operations.test.mjs",
+        "exit": 0,
+        "seconds": 0.325
+      },
+      {
+        "file": "assistant-photo-date-source-regression.test.mjs",
+        "exit": 0,
+        "seconds": 0.287
+      },
+      {
+        "file": "assistant-question-identity.test.mjs",
+        "exit": 0,
+        "seconds": 0.165
+      },
+      {
+        "file": "assistant-real-messages.test.mjs",
+        "exit": 0,
+        "seconds": 1.542
+      },
+      {
+        "file": "assistant-real-source-regression.test.mjs",
+        "exit": 0,
+        "seconds": 0.299
+      },
+      {
+        "file": "assistant-resilience113.test.mjs",
+        "exit": 0,
+        "seconds": 0.249
+      },
+      {
+        "file": "assistant-review3981.test.mjs",
+        "exit": 0,
+        "seconds": 0.119
+      },
+      {
+        "file": "assistant-rules.test.mjs",
+        "exit": 0,
+        "seconds": 0.317
+      },
+      {
+        "file": "assistant-source-integrity161.test.mjs",
+        "exit": 0,
+        "seconds": 2.766
+      },
+      {
+        "file": "assistant-source-vehicle-type.test.mjs",
+        "exit": 0,
+        "seconds": 0.101
+      },
+      {
+        "file": "assistant-task-center.test.mjs",
+        "exit": 0,
+        "seconds": 0.206
+      },
+      {
+        "file": "assistant-task-files-empty.test.mjs",
+        "exit": 0,
+        "seconds": 0.035
+      },
+      {
+        "file": "assistant-task.test.mjs",
+        "exit": 0,
+        "seconds": 0.203
+      },
+      {
+        "file": "assistant-turn.test.mjs",
+        "exit": 0,
+        "seconds": 0.082
+      },
+      {
+        "file": "assistant-workflow.test.mjs",
+        "exit": 0,
+        "seconds": 0.173
+      },
+      {
+        "file": "assistant-workspace.test.mjs",
+        "exit": 0,
+        "seconds": 0.112
+      },
+      {
+        "file": "assistant-workspace109.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "assistant.test.mjs",
+        "exit": 0,
+        "seconds": 0.668
+      },
+      {
+        "file": "attachment-safety.test.mjs",
+        "exit": 0,
+        "seconds": 0.209
+      },
+      {
+        "file": "attention.test.mjs",
+        "exit": 0,
+        "seconds": 0.119
+      },
+      {
+        "file": "backup-crypt.test.mjs",
+        "exit": 0,
+        "seconds": 9.205
+      },
+      {
+        "file": "backup-intake152.test.mjs",
+        "exit": 0,
+        "seconds": 0.653
+      },
+      {
+        "file": "backup-parts.test.mjs",
+        "exit": 0,
+        "seconds": 1.886
+      },
+      {
+        "file": "brief.test.mjs",
+        "exit": 0,
+        "seconds": 0.266
+      },
+      {
+        "file": "bulk-entry.test.mjs",
+        "exit": 0,
+        "seconds": 0.46
+      },
+      {
+        "file": "bulk-pricing153.test.mjs",
+        "exit": 0,
+        "seconds": 0.15
+      },
+      {
+        "file": "bulk-vehicle156.test.mjs",
+        "exit": 0,
+        "seconds": 0.193
+      },
+      {
+        "file": "business-overview.test.mjs",
+        "exit": 0,
+        "seconds": 0.163
+      },
+      {
+        "file": "business-priorities.test.mjs",
+        "exit": 0,
+        "seconds": 0.15
+      },
+      {
+        "file": "cari-vat.test.mjs",
+        "exit": 0,
+        "seconds": 0.099
+      },
+      {
+        "file": "cashflow.test.mjs",
+        "exit": 0,
+        "seconds": 0.346
+      },
+      {
+        "file": "central-mirror153.test.mjs",
+        "exit": 0,
+        "seconds": 0.449
+      },
+      {
+        "file": "central-shadow-cli151.test.mjs",
+        "exit": 0,
+        "seconds": 1.216
+      },
+      {
+        "file": "central-shadow151.test.mjs",
+        "exit": 0,
+        "seconds": 0.645
+      },
+      {
+        "file": "collect.test.mjs",
+        "exit": 0,
+        "seconds": 0.08
+      },
+      {
+        "file": "command-dates.test.mjs",
+        "exit": 0,
+        "seconds": 0.107
+      },
+      {
+        "file": "command-router.test.mjs",
+        "exit": 0,
+        "seconds": 0.237
+      },
+      {
+        "file": "command-selection.test.mjs",
+        "exit": 0,
+        "seconds": 0.184
+      },
+      {
+        "file": "commercial-desk130.test.mjs",
+        "exit": 0,
+        "seconds": 0.143
+      },
+      {
+        "file": "contract-extra-rates.test.mjs",
+        "exit": 0,
+        "seconds": 0.11
+      },
+      {
+        "file": "contract-personal-expense139.test.mjs",
+        "exit": 0,
+        "seconds": 0.184
+      },
+      {
+        "file": "contract-read.test.mjs",
+        "exit": 0,
+        "seconds": 0.068
+      },
+      {
+        "file": "cost-review145.test.mjs",
+        "exit": 0,
+        "seconds": 0.165
+      },
+      {
+        "file": "costs.test.mjs",
+        "exit": 0,
+        "seconds": 0.123
+      },
+      {
+        "file": "customer-ambiguity.test.mjs",
+        "exit": 0,
+        "seconds": 0.22
+      },
+      {
+        "file": "customer-desk.test.mjs",
+        "exit": 0,
+        "seconds": 0.152
+      },
+      {
+        "file": "customer-directory.test.mjs",
+        "exit": 0,
+        "seconds": 0.124
+      },
+      {
+        "file": "customer-followup148.test.mjs",
+        "exit": 0,
+        "seconds": 0.131
+      },
+      {
+        "file": "customer-fuel-chart.test.mjs",
+        "exit": 0,
+        "seconds": 0.181
+      },
+      {
+        "file": "customer-fuel.test.mjs",
+        "exit": 0,
+        "seconds": 0.193
+      },
+      {
+        "file": "customer-open-item-privacy.test.mjs",
+        "exit": 0,
+        "seconds": 0.116
+      },
+      {
+        "file": "customer-paid-contract126.test.mjs",
+        "exit": 0,
+        "seconds": 0.2
+      },
+      {
+        "file": "customer-paid-fuel126.test.mjs",
+        "exit": 0,
+        "seconds": 0.115
+      },
+      {
+        "file": "customer-panel.test.mjs",
+        "exit": 0,
+        "seconds": 0.118
+      },
+      {
+        "file": "customer-performance.test.mjs",
+        "exit": 0,
+        "seconds": 0.246
+      },
+      {
+        "file": "customer-report.test.mjs",
+        "exit": 0,
+        "seconds": 0.148
+      },
+      {
+        "file": "customer-sites144.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "customer-workspace134.test.mjs",
+        "exit": 0,
+        "seconds": 0.139
+      },
+      {
+        "file": "daily-review126.test.mjs",
+        "exit": 0,
+        "seconds": 0.129
+      },
+      {
+        "file": "date-groups.test.mjs",
+        "exit": 0,
+        "seconds": 0.071
+      },
+      {
+        "file": "day-close.test.mjs",
+        "exit": 0,
+        "seconds": 0.202
+      },
+      {
+        "file": "day-summary.test.mjs",
+        "exit": 0,
+        "seconds": 0.202
+      },
+      {
+        "file": "deal-chain.test.mjs",
+        "exit": 0,
+        "seconds": 0.046
+      },
+      {
+        "file": "digital-slip-work.test.mjs",
+        "exit": 0,
+        "seconds": 0.082
+      },
+      {
+        "file": "doc-dedupe.test.mjs",
+        "exit": 0,
+        "seconds": 0.149
+      },
+      {
+        "file": "doc-owner-info.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "doc-vehicle.test.mjs",
+        "exit": 0,
+        "seconds": 0.099
+      },
+      {
+        "file": "document-link.test.mjs",
+        "exit": 0,
+        "seconds": 0.096
+      },
+      {
+        "file": "driver-bundle.test.mjs",
+        "exit": 0,
+        "seconds": 0.127
+      },
+      {
+        "file": "driver-cash-context.test.mjs",
+        "exit": 0,
+        "seconds": 0.044
+      },
+      {
+        "file": "driver-customer-cash.test.mjs",
+        "exit": 0,
+        "seconds": 0.377
+      },
+      {
+        "file": "driver-delivery.test.mjs",
+        "exit": 0,
+        "seconds": 0.181
+      },
+      {
+        "file": "driver-group-share.test.mjs",
+        "exit": 0,
+        "seconds": 0.078
+      },
+      {
+        "file": "driver-maintenance-photos163.test.mjs",
+        "exit": 0,
+        "seconds": 0.178
+      },
+      {
+        "file": "driver-pdf-transfer.test.mjs",
+        "exit": 0,
+        "seconds": 0.123
+      },
+      {
+        "file": "driver-sig.test.mjs",
+        "exit": 0,
+        "seconds": 0.201
+      },
+      {
+        "file": "driver-transfer.test.mjs",
+        "exit": 0,
+        "seconds": 0.056
+      },
+      {
+        "file": "driver-trust.test.mjs",
+        "exit": 0,
+        "seconds": 0.132
+      },
+      {
+        "file": "driver.test.mjs",
+        "exit": 0,
+        "seconds": 0.586
+      },
+      {
+        "file": "dump-account.test.mjs",
+        "exit": 0,
+        "seconds": 0.195
+      },
+      {
+        "file": "dump-cost-advice.test.mjs",
+        "exit": 0,
+        "seconds": 0.261
+      },
+      {
+        "file": "dump-cost-reliability.test.mjs",
+        "exit": 0,
+        "seconds": 0.191
+      },
+      {
+        "file": "dump-estimate-db.test.mjs",
+        "exit": 0,
+        "seconds": 0.193
+      },
+      {
+        "file": "dump-fees.test.mjs",
+        "exit": 0,
+        "seconds": 0.195
+      },
+      {
+        "file": "dump-invoice.test.mjs",
+        "exit": 0,
+        "seconds": 0.098
+      },
+      {
+        "file": "dump-ledger.test.mjs",
+        "exit": 0,
+        "seconds": 0.125
+      },
+      {
+        "file": "entry-context.test.mjs",
+        "exit": 0,
+        "seconds": 0.072
+      },
+      {
+        "file": "esnaf.test.mjs",
+        "exit": 0,
+        "seconds": 0.199
+      },
+      {
+        "file": "executive-decisions107.test.mjs",
+        "exit": 0,
+        "seconds": 0.185
+      },
+      {
+        "file": "expense-vat-payment140.test.mjs",
+        "exit": 0,
+        "seconds": 0.112
+      },
+      {
+        "file": "expert.test.mjs",
+        "exit": 0,
+        "seconds": 0.197
+      },
+      {
+        "file": "field-stream.test.mjs",
+        "exit": 0,
+        "seconds": 0.112
+      },
+      {
+        "file": "finance-action137.test.mjs",
+        "exit": 0,
+        "seconds": 0.206
+      },
+      {
+        "file": "finance-audit79.test.mjs",
+        "exit": 0,
+        "seconds": 0.211
+      },
+      {
+        "file": "finance-chart.test.mjs",
+        "exit": 0,
+        "seconds": 0.096
+      },
+      {
+        "file": "finance-scope-clarity.test.mjs",
+        "exit": 0,
+        "seconds": 0.118
+      },
+      {
+        "file": "finance-workspace106.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "finance-write-guards.test.mjs",
+        "exit": 0,
+        "seconds": 0.492
+      },
+      {
+        "file": "financial-result-completeness.test.mjs",
+        "exit": 0,
+        "seconds": 0.134
+      },
+      {
+        "file": "fleet-desk129.test.mjs",
+        "exit": 0,
+        "seconds": 0.176
+      },
+      {
+        "file": "fleet-document-countdown.test.mjs",
+        "exit": 0,
+        "seconds": 0.102
+      },
+      {
+        "file": "fleet-entry135.test.mjs",
+        "exit": 0,
+        "seconds": 0.209
+      },
+      {
+        "file": "fuel-audit.test.mjs",
+        "exit": 0,
+        "seconds": 0.199
+      },
+      {
+        "file": "fuel-barter-work-only160.test.mjs",
+        "exit": 0,
+        "seconds": 0.296
+      },
+      {
+        "file": "fuel-barter154.test.mjs",
+        "exit": 0,
+        "seconds": 0.206
+      },
+      {
+        "file": "gemini-busy-recovery122.test.mjs",
+        "exit": 0,
+        "seconds": 0.246
+      },
+      {
+        "file": "gemini-long.test.mjs",
+        "exit": 0,
+        "seconds": 0.092
+      },
+      {
+        "file": "gemini-schema-fallback.test.mjs",
+        "exit": 0,
+        "seconds": 0.074
+      },
+      {
+        "file": "gold-accuracy.test.mjs",
+        "exit": 0,
+        "seconds": 2.553
+      },
+      {
+        "file": "hakedis-finance.test.mjs",
+        "exit": 0,
+        "seconds": 0.602
+      },
+      {
+        "file": "hakedis-preparation.test.mjs",
+        "exit": 0,
+        "seconds": 0.107
+      },
+      {
+        "file": "hakedis-validation.test.mjs",
+        "exit": 0,
+        "seconds": 0.175
+      },
+      {
+        "file": "hakedis-vat105.test.mjs",
+        "exit": 0,
+        "seconds": 0.138
+      },
+      {
+        "file": "haul.test.mjs",
+        "exit": 0,
+        "seconds": 0.08
+      },
+      {
+        "file": "historical-fuel-reporting.test.mjs",
+        "exit": 0,
+        "seconds": 0.28
+      },
+      {
+        "file": "historical-fuel-ui.test.mjs",
+        "exit": 0,
+        "seconds": 0.053
+      },
+      {
+        "file": "historical-fuel.test.mjs",
+        "exit": 0,
+        "seconds": 0.165
+      },
+      {
+        "file": "history-review-notes.test.mjs",
+        "exit": 0,
+        "seconds": 0.302
+      },
+      {
+        "file": "home-finance158.test.mjs",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "file": "included-loading146.test.mjs",
+        "exit": 0,
+        "seconds": 0.191
+      },
+      {
+        "file": "integrity-audit.test.mjs",
+        "exit": 0,
+        "seconds": 0.139
+      },
+      {
+        "file": "integrity-release84.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "integrity-review88.test.mjs",
+        "exit": 0,
+        "seconds": 0.181
+      },
+      {
+        "file": "integrity.test.mjs",
+        "exit": 0,
+        "seconds": 0.208
+      },
+      {
+        "file": "invoice-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.103
+      },
+      {
+        "file": "invoice-import.test.mjs",
+        "exit": 0,
+        "seconds": 0.094
+      },
+      {
+        "file": "jcb-regression.test.mjs",
+        "exit": 0,
+        "seconds": 0.429
+      },
+      {
+        "file": "job-cost.test.mjs",
+        "exit": 0,
+        "seconds": 0.091
+      },
+      {
+        "file": "job.test.mjs",
+        "exit": 0,
+        "seconds": 0.178
+      },
+      {
+        "file": "kabul-122.test.mjs",
+        "exit": 0,
+        "seconds": 0.309
+      },
+      {
+        "file": "leave-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.085
+      },
+      {
+        "file": "list-workspace132.test.mjs",
+        "exit": 0,
+        "seconds": 0.035
+      },
+      {
+        "file": "live-access-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.101
+      },
+      {
+        "file": "maint.test.mjs",
+        "exit": 0,
+        "seconds": 0.083
+      },
+      {
+        "file": "maintenance-expense-history.test.mjs",
+        "exit": 0,
+        "seconds": 0.141
+      },
+      {
+        "file": "maintenance-review116.test.mjs",
+        "exit": 0,
+        "seconds": 0.096
+      },
+      {
+        "file": "manual-work-units160.test.mjs",
+        "exit": 0,
+        "seconds": 0.113
+      },
+      {
+        "file": "merge-cards.test.mjs",
+        "exit": 0,
+        "seconds": 0.058
+      },
+      {
+        "file": "merge-dump-sites.test.mjs",
+        "exit": 0,
+        "seconds": 0.073
+      },
+      {
+        "file": "merge-sites.test.mjs",
+        "exit": 0,
+        "seconds": 0.087
+      },
+      {
+        "file": "merge.test.mjs",
+        "exit": 0,
+        "seconds": 0.086
+      },
+      {
+        "file": "message-pack5.test.mjs",
+        "exit": 0,
+        "seconds": 0.332
+      },
+      {
+        "file": "message-parsing-fixes.test.mjs",
+        "exit": 0,
+        "seconds": 0.413
+      },
+      {
+        "file": "navigation-section.test.mjs",
+        "exit": 0,
+        "seconds": 0.041
+      },
+      {
+        "file": "ocr-checks.test.mjs",
+        "exit": 0,
+        "seconds": 0.066
+      },
+      {
+        "file": "odeme-fiyat.test.mjs",
+        "exit": 0,
+        "seconds": 0.332
+      },
+      {
+        "file": "offline-owner-gold.test.mjs",
+        "exit": 0,
+        "seconds": 1.485
+      },
+      {
+        "file": "offline-whatsapp-dates.test.mjs",
+        "exit": 0,
+        "seconds": 0.384
+      },
+      {
+        "file": "operation-desk.test.mjs",
+        "exit": 0,
+        "seconds": 0.18
+      },
+      {
+        "file": "operation-history.test.mjs",
+        "exit": 0,
+        "seconds": 0.09
+      },
+      {
+        "file": "optional-vat-policy105.test.mjs",
+        "exit": 0,
+        "seconds": 0.106
+      },
+      {
+        "file": "paid-work-contract130.test.mjs",
+        "exit": 0,
+        "seconds": 0.121
+      },
+      {
+        "file": "paid-work-review130.test.mjs",
+        "exit": 0,
+        "seconds": 0.169
+      },
+      {
+        "file": "part-document.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "parts-ledgers.test.mjs",
+        "exit": 0,
+        "seconds": 0.431
+      },
+      {
+        "file": "parts-purchase-history.test.mjs",
+        "exit": 0,
+        "seconds": 0.086
+      },
+      {
+        "file": "payment-agenda.test.mjs",
+        "exit": 0,
+        "seconds": 0.125
+      },
+      {
+        "file": "payroll.test.mjs",
+        "exit": 0,
+        "seconds": 0.298
+      },
+      {
+        "file": "pdf-history.test.mjs",
+        "exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "file": "pdf-workflow.test.mjs",
+        "exit": 0,
+        "seconds": 0.084
+      },
+      {
+        "file": "personnel-legal-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.083
+      },
+      {
+        "file": "personnel-legal-decision.test.mjs",
+        "exit": 0,
+        "seconds": 0.035
+      },
+      {
+        "file": "personnel-legal-migration.test.mjs",
+        "exit": 0,
+        "seconds": 0.08
+      },
+      {
+        "file": "personnel-legal-workflow.test.mjs",
+        "exit": 0,
+        "seconds": 0.153
+      },
+      {
+        "file": "personnel-workspace136.test.mjs",
+        "exit": 0,
+        "seconds": 0.049
+      },
+      {
+        "file": "phone-preview-publish.test.mjs",
+        "exit": 0,
+        "seconds": 0.084,
+        "initialExit": 1,
+        "retryReason": "Refresh changed candidate SW hash; assertion unchanged; targeted retry PASS"
+      },
+      {
+        "file": "price-application95.test.mjs",
+        "exit": 0,
+        "seconds": 0.148
+      },
+      {
+        "file": "price-completion.test.mjs",
+        "exit": 0,
+        "seconds": 0.217
+      },
+      {
+        "file": "price-health.test.mjs",
+        "exit": 0,
+        "seconds": 0.12
+      },
+      {
+        "file": "price-rule.test.mjs",
+        "exit": 0,
+        "seconds": 0.157
+      },
+      {
+        "file": "price-scope93.test.mjs",
+        "exit": 0,
+        "seconds": 0.21
+      },
+      {
+        "file": "public-bootstrap-privacy.test.mjs",
+        "exit": 0,
+        "seconds": 0.083
+      },
+      {
+        "file": "quote.test.mjs",
+        "exit": 0,
+        "seconds": 0.111
+      },
+      {
+        "file": "receipt-detail.test.mjs",
+        "exit": 0,
+        "seconds": 0.105
+      },
+      {
+        "file": "record-notes.test.mjs",
+        "exit": 0,
+        "seconds": 0.2
+      },
+      {
+        "file": "redteam-incomplete-cost.test.mjs",
+        "exit": 0,
+        "seconds": 0.282
+      },
+      {
+        "file": "redteam-inputs.test.mjs",
+        "exit": 0,
+        "seconds": 0.482
+      },
+      {
+        "file": "remote-actions-contract125.test.mjs",
+        "exit": 0,
+        "seconds": 0.175
+      },
+      {
+        "file": "remote-actions125.test.mjs",
+        "exit": 0,
+        "seconds": 0.154
+      },
+      {
+        "file": "remote-approved-publication.test.mjs",
+        "exit": 0,
+        "seconds": 0.281
+      },
+      {
+        "file": "remote-approved118.test.mjs",
+        "exit": 0,
+        "seconds": 0.347
+      },
+      {
+        "file": "remote-negative120.test.mjs",
+        "exit": 0,
+        "seconds": 0.223
+      },
+      {
+        "file": "rental-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.131
+      },
+      {
+        "file": "report-clarity.test.mjs",
+        "exit": 0,
+        "seconds": 0.183
+      },
+      {
+        "file": "report-clarity142.test.mjs",
+        "exit": 0,
+        "seconds": 0.16
+      },
+      {
+        "file": "report-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.142
+      },
+      {
+        "file": "research-integrity.test.mjs",
+        "exit": 0,
+        "seconds": 0.137
+      },
+      {
+        "file": "restore-fresh.test.mjs",
+        "exit": 0,
+        "seconds": 0.113
+      },
+      {
+        "file": "review-consistency.test.mjs",
+        "exit": 0,
+        "seconds": 0.108
+      },
+      {
+        "file": "safe-form-save.test.mjs",
+        "exit": 0,
+        "seconds": 0.079
+      },
+      {
+        "file": "secure-transfer-publication.test.mjs",
+        "exit": 0,
+        "seconds": 0.092
+      },
+      {
+        "file": "secure-transfer.test.mjs",
+        "exit": 0,
+        "seconds": 0.351
+      },
+      {
+        "file": "security-core.test.mjs",
+        "exit": 0,
+        "seconds": 0.34
+      },
+      {
+        "file": "slip-read.test.mjs",
+        "exit": 0,
+        "seconds": 0.206
+      },
+      {
+        "file": "slip-signed.test.mjs",
+        "exit": 0,
+        "seconds": 0.103
+      },
+      {
+        "file": "solo-access-handler.test.mjs",
+        "exit": 0,
+        "seconds": 0.196
+      },
+      {
+        "file": "statement.test.mjs",
+        "exit": 0,
+        "seconds": 0.089
+      },
+      {
+        "file": "sw-assets.test.mjs",
+        "exit": 0,
+        "seconds": 0.07
+      },
+      {
+        "file": "syntax.test.mjs",
+        "exit": 0,
+        "seconds": 11.291
+      },
+      {
+        "file": "system-review108.test.mjs",
+        "exit": 0,
+        "seconds": 0.193
+      },
+      {
+        "file": "tank-cost.test.mjs",
+        "exit": 0,
+        "seconds": 0.233
+      },
+      {
+        "file": "tank-detail-report.test.mjs",
+        "exit": 0,
+        "seconds": 0.127
+      },
+      {
+        "file": "tank-match.test.mjs",
+        "exit": 0,
+        "seconds": 0.072
+      },
+      {
+        "file": "ticket-match.test.mjs",
+        "exit": 0,
+        "seconds": 0.099
+      },
+      {
+        "file": "ticket-recovery.test.mjs",
+        "exit": 0,
+        "seconds": 0.094
+      },
+      {
+        "file": "today.test.mjs",
+        "exit": 0,
+        "seconds": 0.208
+      },
+      {
+        "file": "tonnage-scope.test.mjs",
+        "exit": 0,
+        "seconds": 0.147
+      },
+      {
+        "file": "undo.test.mjs",
+        "exit": 0,
+        "seconds": 0.158
+      },
+      {
+        "file": "vat-contract.test.mjs",
+        "exit": 0,
+        "seconds": 0.29
+      },
+      {
+        "file": "vehicle-price-audit97.test.mjs",
+        "exit": 0,
+        "seconds": 0.396
+      },
+      {
+        "file": "vehicle-price96.test.mjs",
+        "exit": 0,
+        "seconds": 0.389
+      },
+      {
+        "file": "vehicle-taxonomy97.test.mjs",
+        "exit": 0,
+        "seconds": 0.244
+      },
+      {
+        "file": "wa-bulk.test.mjs",
+        "exit": 0,
+        "seconds": 0.289
+      },
+      {
+        "file": "weekly-finance140.test.mjs",
+        "exit": 0,
+        "seconds": 0.18
+      },
+      {
+        "file": "whatsapp-source-blocks161.test.mjs",
+        "exit": 0,
+        "seconds": 0.133
+      },
+      {
+        "file": "work-day-review.test.mjs",
+        "exit": 0,
+        "seconds": 0.471
+      },
+      {
+        "file": "work-entry.test.mjs",
+        "exit": 0,
+        "seconds": 0.18
+      },
+      {
+        "file": "work-explorer.test.mjs",
+        "exit": 0,
+        "seconds": 0.101
+      },
+      {
+        "file": "work-file.test.mjs",
+        "exit": 0,
+        "seconds": 0.084
+      },
+      {
+        "file": "work-fuel-preview.test.mjs",
+        "exit": 0,
+        "seconds": 0.049
+      },
+      {
+        "file": "work-repeat.test.mjs",
+        "exit": 0,
+        "seconds": 0.076
+      },
+      {
+        "file": "workflow-release-guards.test.mjs",
+        "exit": 0,
+        "seconds": 0.296
+      },
+      {
+        "file": "yard.test.mjs",
+        "exit": 0,
+        "seconds": 0.223
+      }
+    ]
+  },
+  "regression": [
+    {
+      "file": "driver_cash",
+      "exit": 0,
+      "seconds": 31.39,
+      "output": "PASS free-text subcontractors create correct parent-linked cards; works stay on children; cash is unchecked and not used as job price\nPASS saved cash detail shows source job and opens it by exact identity\nPASS explicit cash approval creates one collection and one ledger movement on the child, money held by Soner\nPASS replay of same signed report produces no duplicate work, customer or collection\nPASS changed cash report keeps same ID and cannot overwrite or duplicate an approved collection\nPASS independent receipt date persists across draft reload and approval; cancel is atomic; date-only edit and blank removal work\nPASS concurrent customer creation reuses one parent-scoped card; changed request keys cannot duplicate driver cash\nPASS cash-first approval stays unlinked until exact work arrives; link then appears with cash record unchanged\nPASS direct unverified and revoked-link cash writes rejected with zero cash/ledger residue; no Gemini or browser errors\n"
+    },
+    {
+      "file": "driver_pdf",
+      "exit": 0,
+      "seconds": 37.66,
+      "output": "PASS readable Unicode PDF pages show jobs/cash/photos without SP1; standard attachment retains exact signed source\nPASS clean native share has readable caption without SP1, original signed code in attachment, two ordered photos; cancel preserves pending row\nPASS file picker imports signed job/cash and only the two photos without Gemini; reimport has no duplicate work/cash\nPASS corrupt/multiple/mixed/unfinished bundles and changed signature are rejected without AI fallback or new records\nPASS PDF native support is independent of ZIP support; unsupported PDF mode stays explicit\nPASS real service worker routes driver file to Assistant and ordinary chat text to WhatsApp bulk; no browser errors or Gemini calls\n"
+    },
+    {
+      "file": "driver_journey",
+      "exit": 0,
+      "seconds": 8.64,
+      "output": "PASS save result, explicit preparation, photo preview, mobile sizing, background lock, cancel without sending\nPASS cancel/failure retain prepared packet; direct click retry works; successful retry preserves same ID and files\nPASS changed record or link prevents stale packet sharing\nPASS storage failure after native handoff keeps original record pending for safe same-ID retry\nPASS unsupported photo share and blocked text popup never advance delivery status; no uncaught errors\n"
+    },
+    {
+      "file": "driver_group_share",
+      "exit": 0,
+      "seconds": 7.78,
+      "output": "PASS work/date selection, subcontractor, private/financial fields excluded, text-only native click, double-click lock, no pending/sent changes\nPASS past-day and empty selection, cancellation/permission error preserve records, explicit WhatsApp fallback and popup blocking\nPASS stale record and changed driver identity blocked before sharing\nPASS long-message guard; patron default preserves cash, source ID, signed SP1 and independent outbox state\n"
+    },
+    {
+      "file": "maintenance_review116",
+      "exit": 0,
+      "seconds": 9.51,
+      "output": "maintenance review116 browser PASS: separate approval, estimate never sealed, existing source no second expense, confirmed baseline, gross VAT, replay/conflict/rollback, source detail and shared manual form\n"
+    },
+    {
+      "file": "ledger_ready137",
+      "exit": 0,
+      "seconds": 3.94,
+      "output": "ledger ready137 PASS: old child/noskel predicate accepts unfinished personnel screen; actual ready waits payroll augmentation, same records, zero errors\n"
+    },
+    {
+      "file": "price_application_finance",
+      "exit": 0,
+      "seconds": 9.73,
+      "output": "PASS November empty current month opens clearly-labelled last recorded October; explicit current/all filters work; general receivable independent; read-only\nPASS same confirmed operation reprices existing + unpriced jobs, binds two previewed Tarabya sources; 5 trips ×7000=35000; source work/customer balance/October dashboard reflect commit; protected scopes untouched\nPASS alternate generic price-book model edit is promoted to the same scoped work preview; no direct rule-only edit or business write\nPASS receipt restores original prices/sites with Undo; zero-work existing request writes nothing; explicit list-only choice is labelled; finance updates after another-tab commit; narrow layouts; price_application_finance browser PASS\n"
+    },
+    {
+      "file": "work_entry_safety",
+      "exit": 0,
+      "seconds": 22.45,
+      "output": "PASS customer-prefilled entry asks before replacing a valuable draft; cancel restores exact draft and writes no business/audit data\nPASS open lump-sum contract keeps saved extra-work choice after conflict cancel, reload and selection-only autosave; no business writes\nPASS leaving an unresolved draft conflict removes it; a late replacement reply cannot write or reopen the old route\nPASS explicit replacement starts a clean B context; stale A autosave cannot overwrite it; reload resumes edited B without another collision\nPASS Saha Akışı preserves unfinished date, vehicle and text instead of silently applying incoming context\nPASS re-entering the same customer resumes the whole existing draft without a needless replacement choice\nPASS transient message entry also protects the draft; cancel works on the same route and explicit replacement uses only incoming values\nPASS initial site filtering excludes another customer and orphan sites; canceling inline customer/site creation preserves the previous selection\nPASS changing or clearing customer removes incompatible site; selection-only autosave and reload retain the valid pair\nPASS explicitly created customer clears prior site; explicitly created site belongs to that customer and both selections survive reload without work writes\nPASS navigating away while inline creation waits prevents the late reply from writing a card or hijacking the new screen\nPASS legacy edit retains historical site, descriptions, customer/private notes, attachment bytes and draft without rewriting; 320/390/768 px; no page errors or AI requests\nwork_entry_safety browser PASS\n"
+    },
+    {
+      "file": "assistant_source_integrity161",
+      "exit": 0,
+      "seconds": 3.68,
+      "output": "{\"test\": \"source161\", \"cards\": 2, \"mock_api_requests\": 0, \"seconds\": 0.99, \"source_dates_preserved\": true, \"business_unchanged\": true, \"realGemini\": false}\n"
+    },
+    {
+      "file": "assistant_hybrid162",
+      "exit": 0,
+      "seconds": 20.4,
+      "output": "{\"scenario\": \"correct\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n{\"scenario\": \"wrong_date_and_forged\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n{\"scenario\": \"empty\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n{\"scenario\": \"reused\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n{\"scenario\": \"api_error\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n{\"scenario\": \"cancel\", \"messages\": 20, \"coverageComplete\": true, \"businessWrites\": 0, \"mockRequests\": 1, \"wireBytes\": [41137], \"agentRounds\": 0, \"realGemini\": false}\n"
+    }
+  ],
+  "upgrade": {
+    "baseline": "81de94e6bc76766296495dfa03db062ffa4942d7",
+    "output": "upgrade hybrid162 PASS: installed schema8 preserved exactly; original records/meta/drafts/attachments untouched; new worker and all27 modules exact; offline reopen\n",
+    "exactBytes": true,
+    "schema": 8
+  },
+  "frozen": {
+    "messages": 1,
+    "expectedCards": 38,
+    "actualCards": 38,
+    "readyCorrect": 15,
+    "unnecessaryQuestions": 12,
+    "missedQuestions": 0,
+    "wrongFields": 3,
+    "missingCards": 0,
+    "extraCards": 0,
+    "silentWrong": 0
+  },
+  "hybrid": {
+    "messages": 1,
+    "expectedCards": 38,
+    "actualCards": 38,
+    "readyCorrect": 26,
+    "unnecessaryQuestions": 1,
+    "missedQuestions": 0,
+    "wrongFields": 3,
+    "missingCards": 0,
+    "extraCards": 0,
+    "silentWrong": 0
+  },
+  "remainingLegacyTests": [
+    "bos_sonuc.py",
+    "critic_photos.py",
+    "denetim.py",
+    "field_stream.py",
+    "gorunum.py",
+    "geri_donus.py",
+    "is_pano.py",
+    "research_integrity.py",
+    "review_consistency.py",
+    "sim.py",
+    "ses.py",
+    "t105.py",
+    "ultimate.py",
+    "ultimate_offline.py",
+    "yedek_matris.py",
+    "yonetim.py"
+  ],
+  "full216Rerun": false
+}
