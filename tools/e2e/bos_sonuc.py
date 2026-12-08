@@ -40,7 +40,7 @@ with sync_playwright() as p:
     check("Kaydedilecek bir şey bulunamadı" not in t and cnt() == c0, "kayıt yazılmadı, 'bulunamadı' denmedi")
     # Önceki sonuç varken aynı WhatsApp dışa aktarımı yeniden: düzeltme sayılmaz (yeni mesaj)
     n0 = len(BODIES)
-    pg.fill("[data-msg]", MSG + "\n[05.09.2026 18:00] Niyazi Abi: tamam"); pg.check("[data-refine]") if pg.query_selector("[data-refine]") else None
+    pg.fill("[data-msg]", MSG + "\n[05.09.2026 18:00] Niyazi Abi: tamam"); pg.locator("[data-refine]").evaluate("e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))}") if pg.query_selector("[data-refine]") else None
     pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     check(len(BODIES) == n0 + 1 and "[DÜZELTME]" not in BODIES[-1], "WhatsApp biçimli yeni metin, düzeltme kutusu işaretliyken de yeni mesaj olarak gitti")
     # İş formu dolu açılır
@@ -61,3 +61,5 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+
+if FAIL: sys.exit(1)

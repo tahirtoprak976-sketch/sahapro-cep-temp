@@ -1,3 +1,4 @@
+from support.synthetic_media import png_bytes
 from support.synthetic_catalog import install_catalog
 """SOLO ultimate: real mobile UI/IndexedDB; synthetic data, no real Gemini."""
 import base64
@@ -31,13 +32,15 @@ with sync_playwright() as p:
  await db.put('payroll_entries',C.newRecord({date:T,personnel_id:person.id,period:T.slice(0,7),kind:'Ücret Tahakkuku',amount:1000}));
  await db.metaSet('pdf_history_draft:TEST',{version:1,_file_name:'TEST.pdf',rows:[{id:'0',kind:'work'}]});
  return {T,customer:customer.id,w:w.id,missing:missing.id,cash:cash.id};}""")
+ def open_tools():
+  if not pg.locator('[data-assistant-tools]').evaluate('(e)=>e.open'):pg.click('[data-tools-open]')
  def unlock():
   if pg.locator('#lock-root [data-pw]').count():pg.fill('#lock-root [data-pw]','482917');pg.click('#lock-root [data-go-un]')
  def go(hash):
   pg.goto(U+'index.html#/'+hash);pg.wait_for_timeout(900);unlock();pg.wait_for_timeout(150)
  def snapshot():return pg.evaluate("async()=>{const d=await import('./js/db.js');return {data:await d.dumpAll(),audit:await d.getAll('audit_log')}}")
  baseline=snapshot()
- go('');pg.locator('[data-overview-home]').wait_for();pg.click('[data-overview-home]');pg.locator('[data-overview-period=today]').wait_for()
+ go('isletme-panosu');pg.locator('[data-overview-period=today]').wait_for()
  pg.click('[data-overview-period=today]')
  def metric(k):return pg.locator('[data-overview-source='+k+'] strong').inner_text()
  assert metric('works')=='3',metric('works')
@@ -67,7 +70,7 @@ with sync_playwright() as p:
  pg.screenshot(path='/workspace/ultimate-mobile.png',full_page=True)
  go('isler?f=fiyatsiz');assert pg.locator('[data-list] .li').count()==3
  print('PASS explicitly zero-priced and fuel-only works excluded from missing-price list')
- go('akilli-asistan');pg.locator('[data-assistant-guide]').wait_for();pg.locator('[data-assistant-guide] summary').click()
+ go('akilli-asistan');pg.locator('[data-assistant-guide]').wait_for(state='attached');open_tools();pg.locator('[data-assistant-guide] summary').click()
  pg.fill('[data-guide-search]','PDF');assert pg.locator('[data-guide-task=pdf]').count()==1 and pg.locator('[data-guide-task=work]').count()==0
  pg.fill('[data-guide-search]','');pg.click('[data-guide-group=Rapor]')
  assert pg.locator('[data-guide-task=today]').count()==1 and pg.locator('[data-guide-task=work]').count()==0
@@ -77,13 +80,13 @@ with sync_playwright() as p:
  assert '200 TL' in pg.locator('[data-answer]').inner_text()
  assert len(calls)==0
  pg.wait_for_timeout(650);assert pg.evaluate("async()=>await(await import('./js/db.js')).metaGet('assistant_draft')") == ''
- pg.fill('[data-msg]','Korunacak taslak');pg.locator('[data-assistant-guide] summary').click() if not pg.locator('[data-assistant-guide]').evaluate('(e)=>e.open') else None
+ pg.fill('[data-msg]','Korunacak taslak');open_tools();pg.locator('[data-assistant-guide] summary').click() if not pg.locator('[data-assistant-guide]').evaluate('(e)=>e.open') else None
  pg.click('[data-guide-task=month]');pg.locator('.sheet [data-x="0"]').wait_for();pg.click('.sheet [data-x="0"]')
  assert pg.input_value('[data-msg]')=='Korunacak taslak'
  pg.click('[data-guide-task=month]');pg.click('.sheet [data-x="1"]');assert pg.input_value('[data-msg]')=='Bu ayın özeti'
  print('PASS searchable task guide, unsent examples, local answer without Gemini, cancel preserves draft')
- pg.locator('[data-photos]').set_input_files({'name':'TEST.png','mimeType':'image/png','buffer':base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XcAAAAASUVORK5CYII=')})
- pg.locator('[data-clearfiles]').wait_for()
+ pg.locator('[data-photos]').set_input_files({'name':'TEST.png','mimeType':'image/png','buffer':png_bytes()})
+ pg.locator('[data-clearfiles]').wait_for();pg.wait_for_function("()=>document.querySelectorAll('[data-thumbs] img').length===1");assert pg.locator('[data-attachment-error]').is_hidden()
  pg.click('[data-guide-task=today]');assert pg.input_value('[data-msg]')=='Bu ayın özeti'
  pg.click('[data-clearfiles]');assert pg.locator('[data-photos]').input_value()==''
  pg.fill('[data-msg]','');pg.click('[data-guide-task=today]');assert pg.input_value('[data-msg]')=='Bugünkü durum'

@@ -26,28 +26,28 @@ with sync_playwright() as p:
       for (let i=0;i<25;i++) await add('2026-10-16',1+i%3);
       for (let i=0;i<10;i++) await add('2026-10-15',2);
       await add('2026-10-14',4);
-      const w=await add('2026-10-13',5); await db.put('work_records',{...(await db.get('work_records',w.id)),date:''});
+      const w=await add('2026-10-13',5); let rejected=false;try{await db.put('work_records',{...w,date:''})}catch{rejected=true}if(!rejected)throw Error('Invalid date must be rejected');const dbName=(await db.openDB()).name,raw=await new Promise((ok,no)=>{const q=indexedDB.open(dbName);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});await new Promise((ok,no)=>{const t=raw.transaction('work_records','readwrite');t.objectStore('work_records').put({...w,date:''});t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error)});raw.close();
     }""")
     def unlock():
         if pg.query_selector("#lock-root [data-pw]"): pg.fill("#lock-root [data-pw]", PIN); pg.click("#lock-root [data-go-un]"); pg.wait_for_timeout(1200)
     pg.reload(); pg.wait_for_timeout(3000); unlock()
     pg.goto(U + "index.html#/"); pg.wait_for_timeout(2500); unlock()
-    hb = pg.query_selector("[data-assist-hero]").bounding_box()
-    check(hb and hb["y"] < 740 and "Ne yapmak istiyorsunuz?" in pg.inner_text("[data-assist-hero]"), f"asistan alanı ilk ekranda (y={hb and round(hb['y'])})")
-    chips = pg.inner_text("[data-assist-hero]")
-    check(all(x in chips for x in ["Mesaj yapıştır", "Sesle anlat", "Fiş / fotoğraf", "İş ekle", "Tahsilat gir", "Rapor sor"]), "altı hızlı seçenek var")
+    hb = pg.query_selector('[data-home-day]').bounding_box()
+    check(hb and hb['y'] < 740, f"günlük özet ve asistan girişleri ilk ekranda ({hb})")
+    chips = pg.inner_text('[data-home-day]')
+    check(all(x in chips for x in ['Mesaj yapıştır','Fiş yükle','İş ekle']), 'güncel ana sayfanın üç işlem girişi var')
     check(len(CALLS) == 0, "ana ekran açılışı yapay zekâ çağrısı yapmadı")
     check(not pg.query_selector("#ai-fab"), "yüzen asistan düğmesi yok (içeriği örtmez)")
     nav = ev("(()=>{const n=document.querySelector('#bottomnav');const w=document.documentElement.clientWidth;return {t:n.innerText.replace(/\\s+/g,' '),out:[...n.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().right>w+1||b.getBoundingClientRect().left<-1).length,sw:document.documentElement.scrollWidth,w}})()")
     check("ASİSTAN" in nav["t"].upper() and nav["out"] == 0 and nav["sw"] <= nav["w"], f"alt menüde ASİSTAN, 360 px'te taşma yok ({nav})")
     # Anahtar yokken: metin asistana taşınır, gönderilmez
-    pg.fill("[data-hero-msg]", "Kaya Test 3 sefer moloz"); pg.click("[data-hero-go]"); pg.wait_for_timeout(2500); unlock()
+    pg.click('a[href="#/akilli-asistan?yapistir=1"]');pg.wait_for_selector("[data-msg]");pg.fill("[data-msg]", "Kaya Test 3 sefer moloz"); pg.wait_for_timeout(2500); unlock()
     check("akilli-asistan" in pg.url and pg.input_value("[data-msg]") == "Kaya Test 3 sefer moloz" and len(CALLS) == 0, "anahtar yokken metin asistana taşındı, istek gitmedi")
     # Anahtar varken: kullanıcının gönder dokunuşuyla tek istek
     ev("async()=>{const db=await import('./js/db.js');await db.metaSet('gemini_key','K');await db.metaSet('gemini_model','gemini-2.5-flash');await db.metaSet('gemini_consent',true)}")
     pg.goto(U + "index.html#/"); pg.wait_for_timeout(2500); unlock()
     check(len(CALLS) == 0, "anahtar varken de ana ekran açılışı istek yapmadı")
-    pg.fill("[data-hero-msg]", "Kaya Test 3 sefer moloz"); pg.click("[data-hero-go]"); pg.wait_for_timeout(4000); unlock()
+    pg.click('a[href="#/akilli-asistan?yapistir=1"]');pg.wait_for_selector("[data-msg]");pg.fill("[data-msg]", "Kaya Test 3 sefer moloz");pg.click("[data-ask]"); pg.wait_for_timeout(4000); unlock()
     check(len(CALLS) == 1, f"'Asistana gönder' tek istek ({len(CALLS)})")
     # İş listesi: tarih grupları
     pg.goto(U + "index.html#/isler"); pg.wait_for_timeout(2500); unlock()
@@ -73,3 +73,5 @@ with sync_playwright() as p:
         pg.goto(U + "index.html#/isler"); pg.wait_for_timeout(2500); pg.screenshot(path=sys.argv[2].replace(".png", "_isler.png"))
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+
+if FAIL: sys.exit(1)

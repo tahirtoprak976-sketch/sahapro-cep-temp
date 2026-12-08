@@ -48,8 +48,10 @@ with sync_playwright() as p:
     check("Bunu mu demek istediniz?" in out and "akilli-asistan" in pg.url, "duyulan komut öneri olarak geldi; kendiliğinden açılmadı")
     pg.click(f"[data-out] [data-go='#/musteriler/{ids['k']}']"); pg.wait_for_timeout(2000)
     check(f"#/musteriler/{ids['k']}" in pg.url, "öneriye dokununca müşteri kartı açıldı")
+    # Önceki ses dosyası bilerek korunur; yeni salt-okunur soru için açıkça kaldır.
     # Sesli okuma yalnız dokununca
     pg.goto(U + "index.html#/akilli-asistan"); pg.wait_for_timeout(2000)
+    pg.click("[data-clearfiles]");pg.wait_for_function("()=>!document.querySelectorAll('[data-thumbs] [data-rm]').length")
     pg.fill("[data-msg]", "Kılıç’tan kaç litre mazot alacağım kaldı?"); pg.click("[data-ask]"); pg.wait_for_timeout(1500)
     check(ev("window.__spoken.length") == 0, "cevap kendiliğinden sesli okunmadı")
     pg.click("[data-answer] [data-speak]"); pg.wait_for_timeout(400)
@@ -58,3 +60,5 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+
+if FAIL: sys.exit(1)

@@ -41,7 +41,17 @@ with sync_playwright() as p:
     def assistant(msg, plan=None):
         if plan is not None: PLANS.append(plan)
         pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+
+        try: pg.wait_for_selector("[data-msg]")
+        except Exception:
+            print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
         ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
+        if pg.locator("[data-clearfiles]").is_visible():
+            pg.click("[data-clearfiles]");pg.wait_for_timeout(500)
+
+        try: pg.wait_for_selector("[data-msg]")
+        except Exception:
+            print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
         pg.fill("[data-msg]", msg); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     print("Kurulum:", TODAY)
 
@@ -244,6 +254,7 @@ with sync_playwright() as p:
     check(wcount() == 1 and acount() == 1, f"üçüncü kez: iş ve fotoğraf tek ({wcount()}, {acount()})")
     # d) aynı satır, kartta miktar değiştirilmiş → çakışma, yazılmaz
     assistant(M, json.loads(json.dumps(PW)))
+    pg.locator("[data-kind=work] [name=quantity]").evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}')
     pg.fill("[data-kind=work] [name=quantity]", "6"); pg.click("[data-save]"); pg.wait_for_timeout(2500)
     check(wcount() == 1, f"aynı kimlik + farklı içerik: çakışma, yazılmadı ({wcount()})")
     # e) bilerek ayrı kayıt
@@ -289,8 +300,8 @@ with sync_playwright() as p:
     for _ in range(2):
         pp = ctx.new_page(); pp.on("pageerror", lambda e: errs.append("TAB " + str(e)))
         pp.goto(U + f"index.html#/isler/{wid2}/edit"); pp.wait_for_timeout(2500); unlock_if(pp); tabs.append(pp)
-    tabs[0].fill("[name=quantity]", "7"); tabs[0].click("[data-save]"); tabs[0].wait_for_timeout(2000)
-    tabs[1].fill("[name=quantity]", "8"); tabs[1].click("[data-save]"); tabs[1].wait_for_timeout(1500)
+    tabs[0].locator("[name=quantity]").evaluate("e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true}");tabs[0].fill("[name=quantity]", "7"); tabs[0].click("[data-save]"); tabs[0].wait_for_timeout(2000)
+    tabs[1].locator("[name=quantity]").evaluate("e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true}");tabs[1].fill("[name=quantity]", "8"); tabs[1].click("[data-save]"); tabs[1].wait_for_timeout(1500)
     sheet = tabs[1].inner_text(".sheet") if tabs[1].query_selector(".sheet") else ""
     q = ev(f"""async()=>{{const db=await import('./js/db.js');return (await db.get('work_records','{wid2}')).quantity}}""")
     check(q == 7, f"eski sekme yeni değişikliği ezmedi (miktar {q})")

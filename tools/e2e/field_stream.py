@@ -16,12 +16,12 @@ with sync_playwright() as p:
  assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
  assert pg.evaluate('window.__xss===undefined')
  pg.click('[data-stream-more]');assert pg.locator('[data-stream-record]').count()==37
- pg.click('details summary');pg.select_option('[data-stream-kind]','fuel');pg.wait_for_timeout(250);assert pg.locator('[data-stream-record]').count()==1
+ pg.locator('details:has([data-stream-kind])').evaluate('(e)=>e.open=true');pg.select_option('[data-stream-kind]','fuel');pg.wait_for_timeout(250);assert pg.locator('[data-stream-record]').count()==1
  assert '50 L' in pg.locator('[data-stream-summary]').inner_text()
  pg.reload();pg.wait_for_selector('[data-stream-summary]');assert pg.locator('[data-stream-record]').count()==1
  pg.click('[data-stream-record]');pg.wait_for_timeout(300);assert '#/yakit/' in pg.url
  pg.goto(U+'#/saha-akisi');pg.wait_for_selector('[data-stream-summary]')
- pg.click('details summary');pg.fill('[data-stream-search] input','filtre kelimesi');pg.click('[data-stream-search] button');pg.wait_for_timeout(250);assert pg.locator('[data-stream-record]').count()==1
+ pg.locator('details:has([data-stream-kind])').evaluate('(e)=>e.open=true');pg.fill('[data-stream-search] input','filtre kelimesi');pg.click('[data-stream-search] button');pg.wait_for_timeout(250);assert pg.locator('[data-stream-record]').count()==1
  pg.goto(U+'#/saha-akisi?date=2026-02-30');pg.wait_for_selector('[role=alert]');assert 'Geçerli' in pg.locator('[role=alert]').inner_text()
  pg.goto(U+'#/saha-akisi?date=2000-01-01');pg.wait_for_selector('[data-stream-summary]');assert '0 kayıt' in pg.locator('[data-stream-summary]').inner_text()
  c.set_offline(True);pg.goto(U+'#/saha-akisi');pg.wait_for_selector('[data-stream-summary]');assert '37 kayıt' in pg.locator('[data-stream-summary]').inner_text()

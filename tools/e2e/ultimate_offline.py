@@ -16,7 +16,7 @@ with sync_playwright() as p:
  c.set_offline(True);pg.goto(U+'index.html#/isletme-panosu?period=today');pg.locator('[data-overview-source=works] strong').wait_for()
  assert pg.locator('[data-overview-source=works] strong').inner_text()=='1'
  assert pg.locator('[data-overview-source=value] strong').inner_text()=='200,00 ₺'
- pg.goto(U+'index.html#/akilli-asistan');pg.locator('[data-assistant-guide]').wait_for()
+ pg.goto(U+'index.html#/akilli-asistan');pg.locator('[data-assistant-guide]').wait_for(state='attached')
  pg.fill('[data-msg]','Bugünkü durum');pg.click('[data-ask]');pg.locator('[data-answer]').wait_for()
  assert '200 TL' in pg.locator('[data-answer]').inner_text()
  assert not errors,errors

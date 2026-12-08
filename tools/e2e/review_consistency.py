@@ -32,26 +32,29 @@ with sync_playwright() as p:
   for(const [row,store,record_id] of [['0','work_records',z.id],['1','work_records',z.id],['2','expense_records',removed.id]])await db.metaSet('op:pdf-history:'+hash+':'+row,{store,record_id});
   return {c:c.id,v:v.id,a:a.id,z:z.id,h:h.id,l:l.id,d:d.id,hash};
  }""")
+ def home():
+  pg.goto(U);pg.wait_for_selector('[data-home-day]');pg.click('[data-badv]');pg.wait_for_selector('[data-business-priorities]')
+  if pg.locator('[data-priority-more]').count():pg.click('[data-priority-more]')
  def snapshot():return pg.evaluate("async()=>{const db=await import('./js/db.js');return {data:await db.dumpAll(),audit:await db.getAll('audit_log')}}")
  before=snapshot()
- pg.goto(U);pg.wait_for_selector('[data-attn="pdf"]')
- assert '3 satır bekliyor' in pg.inner_text('[data-attn="pdf"]')
- assert '2 işin fiyatı yok' in pg.inner_text('[data-attn="fiyatsiz"]')
- pg.locator('[data-yonetim]').screenshot(path='/tmp/solo-review-v3946.png')
- pg.click('[data-attn="fiyatsiz"]');pg.wait_for_selector('.work-explorer-row')
+ home()
+ assert '3 satır bekliyor' in pg.inner_text('[data-priority="review:pdf"]')
+ assert '2 işin fiyatı yok' in pg.inner_text('[data-priority="review:fiyatsiz"]')
+ pg.locator('[data-business-priorities]').screenshot(path='/tmp/solo-review-v3946.png')
+ pg.click('[data-priority="review:fiyatsiz"] [data-priority-source]');pg.wait_for_selector('.work-explorer-row')
  assert pg.locator('.work-explorer-row').count()==2
  links=pg.locator('.work-explorer-row').evaluate_all('(rows)=>rows.map(r=>r.getAttribute("href"))')
  assert set(links)=={'#/isler/'+ids['a'],'#/isler/'+ids['d']},links
  pg.goto(U+'index.html#/cari/'+ids['c']);pg.wait_for_selector('[data-gp]')
  assert 'Fiyatı girilmemiş işler (2)' in pg.text_content('#screen')
- pg.goto(U+'index.html#/isletme-panosu');pg.wait_for_selector('[data-overview-inspector]')
+ pg.goto(U+'index.html#/isletme-panosu?period=custom&from=2026-10-01&to=2026-10-31');pg.wait_for_selector('[data-overview-inspector]')
  pg.click('[data-overview-source="missing"]');assert pg.locator('[data-overview-inspector] .ultimate-source').count()==2
  pg.click('[data-overview-source="works"]')
  assert 'Hakedişe dahil' in pg.inner_text('[data-overview-inspector]')
  assert 'Fiyat kilitli' in pg.inner_text('[data-overview-inspector]')
  assert snapshot()==before,'review screens must not write data or audit'
  print('PASS home/list/cari/overview agree on two missing prices; zero/locked/finalized/fuel/internal jobs protected; no writes',flush=True)
- pg.goto(U);pg.wait_for_selector('[data-attn="pdf"]');pg.click('[data-attn="pdf"]')
+ home();pg.click('[data-priority="review:pdf"] [data-priority-source]')
  pg.wait_for_selector('[data-pdf-resume]');assert '3 bekleyen' in pg.inner_text('[data-pdf-queue]')
  pg.click('[data-pdf-resume]');pg.wait_for_selector('[data-pdf-row="3"]')
  assert pg.locator('[data-pdf-row="0"] [data-pdf-pick]').is_disabled()
@@ -73,19 +76,27 @@ with sync_playwright() as p:
   return fresh.id;
  }""",ids)
  protected=snapshot()
- pg.uncheck('[data-gsave]');pg.fill('[data-gp="0"]','100.5');pg.click('[data-gapply="0"]')
- pg.get_by_text('1 işe fiyat yazıldı',exact=True).wait_for()
- after=snapshot();old={w['id']:w for w in protected['data']['work_records']};new={w['id']:w for w in after['data']['work_records']}
- assert new[ids['d']]['price_snapshot']['amount']==201
+ # The current transaction contract refuses ANY linked or stale selection atomically.
+ pg.uncheck('[data-gsave]');pg.fill('[data-gp="0"]','100.5');pg.select_option('[data-ginc="0"]','0');pg.click('[data-gapply="0"]')
+ pg.get_by_text('Seçili iş bir hakedişe bağlı. Hakedişi kontrol edin; hiçbir fiyat yazılmadı.',exact=True).wait_for()
+ assert snapshot()==protected
+ assert not pg.locator('.sheet').count()
+ print('PASS stale group containing a draft claim is rejected atomically; deliberate zero, new job, linked job and audit remain unchanged',flush=True)
+ # A fresh unlinked customer demonstrates the positive explicitly approved path.
+ positive=pg.evaluate("""async ids=>{const db=await import('./js/db.js');const c=await db.saveNew('customers',{name:'TEST price completion'},'TEST');const w=await db.saveNew('work_records',{date:'2026-10-20',customer_id:c.id,vehicle_id:ids.v,quantity:2,unit:'Saat',work_type:'Kazı'},'TEST');return {c:c.id,w:w.id}}""",ids)
+ pg.goto(U+'index.html#/cari/'+positive['c']);pg.wait_for_selector('[data-gp]')
+ pg.uncheck('[data-gsave]');pg.fill('[data-gp="0"]','100.5');pg.select_option('[data-ginc="0"]','0');pg.click('[data-gapply="0"]');pg.wait_for_selector('.sheet')
+ preapproval=snapshot();assert not next(w for w in preapproval['data']['work_records'] if w['id']==positive['w']).get('price_snapshot')
+ pg.click('.sheet [data-x="1"]');pg.get_by_text('1 işe aynı onaylı fiyat yazıldı',exact=True).wait_for()
+ after=snapshot();old={w['id']:w for w in preapproval['data']['work_records']};new={w['id']:w for w in after['data']['work_records']}
+ assert new[positive['w']]['price_snapshot']['amount']==201
  for key in old:
-  if key!=ids['d']:assert new[key]==old[key],key
- assert not new[changed].get('price_snapshot')
+  if key!=positive['w']:assert new[key]==old[key],key
  assert new[ids['a']]['price_snapshot']['amount']==0
- for store in protected['data']:
-  if store not in ['work_records','audit_log']:assert after['data'][store]==protected['data'][store],store
- assert len(after['audit'])==len(protected['audit'])+1
- pg.wait_for_selector('[data-gp]');assert 'Fiyatı girilmemiş işler (1)' in pg.text_content('#screen')
- print('PASS fresh price check preserves another tab’s explicit zero, ignores newly added jobs, writes only the originally selected missing job',flush=True)
+ for store in preapproval['data']:
+  if store not in ['work_records','audit_log']:assert after['data'][store]==preapproval['data'][store],store
+ assert len(after['audit'])==len(preapproval['audit'])+1
+ print('PASS fresh unlinked job gets exactly 201 only after explicit confirmation; all other records unchanged',flush=True)
  # Resolve the synthetic PDF links with correctly typed active targets.
  pg.evaluate("""async ids=>{
   const db=await import('./js/db.js');
@@ -93,8 +104,8 @@ with sync_playwright() as p:
   const e=await db.saveNew('expense_records',{date:'2026-10-20',category:'Diğer',amount:5},'TEST');
   for(const [row,store,record_id] of [['1','fuel_records',f.id],['2','expense_records',e.id],['3','work_records',ids.d]])await db.metaSet('op:pdf-history:'+ids.hash+':'+row,{store,record_id});
  }""",ids)
- pg.goto(U);pg.wait_for_selector('[data-yonetim] [data-attn="fiyatsiz"]')
- assert pg.locator('[data-attn="pdf"]').count()==0
+ home()
+ assert pg.locator('[data-priority="review:pdf"]').count()==0
  pg.goto(U+'index.html#/akilli-asistan/pdf-gecmis');pg.wait_for_selector('[data-pdf-resume]')
  assert '0 bekleyen' in pg.inner_text('[data-pdf-queue]')
  pg.click('[data-pdf-resume]');pg.wait_for_selector('[data-pdf-row="3"]')

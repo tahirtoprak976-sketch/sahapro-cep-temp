@@ -58,56 +58,38 @@ try:
           const pl=await dc.extractPayloads(msg);await sec.checkPayloads(pl,await db.dumpAll());const pp=dc.payloadsToPlan(pl,await db.dumpAll());
           const w2=await db.saveNew('work_records',{date:'2026-10-15',customer_id:k.id,vehicle_id:v.id,personnel_id:pid,work_type:'Hafriyat Nakliye',quantity:4,unit:'Sefer',driver_entry_id:'drv-1',digital_slip_no:'DF-9',slip_signed_at:pp.meta[0].digital.signed_at,slip_signed_content:pp.meta[0].digital.signed},'t');
           // geri alma planı (kısmi işlem)
-          const s0=await u.snapshot(db);await db.saveNew('customers',{name:'Yarım Kart'},'t');await u.saveUndo(db,s0,'yarım');
+          const s0=u.beginUndo(db);await s0.db.saveNew('customers',{name:'Yarım Kart'},'t');await u.saveUndo(db,s0,'yarım');
           await db.metaSet('gemini_daily_limit',50);
           // parçalı yedek
           const parts=await b.backupParts(db,{encrypted:true,budget:100000});const out=[];
           for await(const x of parts){const by=await bc.encodeBackup(x,'Pw-1234');let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode(...by.subarray(i,i+8192));out.push(btoa(s));}
           return {w1:w1.id,w2:w2.id,k:k.id,v:v.id,parts:out,unsigned:await dc.driverMessage([{id:'drv-x',k:'w',date:'2026-10-15',vid:v.id,cid:k.id,wt:'Hafriyat Nakliye',q:9,u:'Sefer'}],dc.driverConfig(await db.dumpAll(),{personnel_id:pid,vehicle_id:v.id}))}}""")
         print("     yedek parçası:", len(made["parts"]))
-        # 2) v3.9.04'e geri dönüş
-        print("2) Dosyalar v3.9.04 ile değiştirildi (geri dönüş)")
-        put_old(); v1, c1 = switch(pg, "geri dönüş sonrası")
-        check("v3.9.04" in v1, f"tarayıcı eski sürüme geçti, modüller tek sürümden ({v1})")
-        check(not any("kapilar" in c for c in c1), f"yeni sürümün önbelleği eski çalışanca temizlendi, karışma yok ({c1})")
-        r = pg.evaluate(f"""async()=>{{const db=await import('./js/db.js');const w1=await db.get('work_records','{made['w1']}');const w2=await db.get('work_records','{made['w2']}');
-          const meta=(await db.getAll('meta')).map(m=>m.key);
-          await db.saveExisting('work_records',w2,{{quantity:6}},'eski kodla düzeltme');const w2b=await db.get('work_records','{made['w2']}');
-          return {{w1:!!w1,w2:!!w2,ops:meta.filter(k=>k.startsWith('op:')).length,drv:meta.filter(k=>k.startsWith('drv_ok:')).length,undo:meta.includes('assistant_undo'),lim:meta.includes('gemini_daily_limit'),snap:!!(w2b.slip_signed_content&&w2b.slip_signed_content.q===4),q:w2b.quantity}}}}""")
-        check(r["w1"] and r["w2"], "kayıtlar eski sürümde görünüyor")
-        check(r["ops"] >= 1 and r["drv"] >= 1 and r["undo"] and r["lim"], f"yeni meta kayıtları (işlem kimliği, doğrulama, geri alma planı, sınır) korunuyor ({r})")
-        check(r["snap"] and r["q"] == 6, "eski kod iş düzenleyince imzalı içerik snapshot'ı korunuyor")
-        # Eski kodun güvenlik açıkları (geri dönüşün bedeli)
-        spec = pg.evaluate(f"""async()=>{{const db=await import('./js/db.js');const dc=await import('./js/driver-core.js');const w=await db.get('work_records','{made['w2']}');return JSON.stringify(dc.workSlipSpec(w,{{customers:{{}},sites:{{}},vehicles:{{}},personnel:{{}},dump_sites:{{}}}},{{sigBlob:new Blob(['x'])}}).sections)}}""")
-        if '"4 sefer"' in spec: print("  ✓ eski kod da imzalı fişi imzalanan hâliyle basıyor")
-        else: note("GERİ DÖNÜŞTE KAYIP: eski kod imzalı fişi güncel miktarla (6) + eski imzayla basıyor (v3.9.05 koruması kalkar)")
-        unv = pg.evaluate(f"""async()=>{{const db=await import('./js/db.js');try{{await db.saveNew('work_records',{{date:'2026-10-15',customer_id:'{made['k']}',vehicle_id:'{made['v']}',work_type:'Kazı',quantity:2,unit:'Saat',driver_entry_id:'sahte-1',source:'şoför'}},'t');return 'YAZILDI'}}catch(e){{return e.code||String(e)}}}}""")
-        if unv == "YAZILDI": note("GERİ DÖNÜŞTE KAYIP: eski kod doğrulanmamış şoför kimliğiyle kayıt yazdırıyor (veritabanı engeli kalkar)")
-        else: print("  ✓ eski kod doğrulanmamış şoför kaydını reddetti")
-        lim = pg.evaluate("(async()=>{const g=await import('./js/ai-gemini.js');return typeof g.gatedFetch})()")
-        if lim != "function": note("GERİ DÖNÜŞTE KAYIP: Gemini yerel günlük sınırı yok (yalnız sayaç)")
-        # Yeni biçimli yedek eski kodla okunuyor mu (temiz telefon)
-        c2 = b.new_context(); c2.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}"); p2 = c2.new_page(); p2.goto(U + "index.html"); p2.wait_for_timeout(5000)
-        rr = []
-        for x in made["parts"]:
-            rr.append(p2.evaluate("""async(b64)=>{const b=await import('./js/backup.js');const bc=await import('./js/backup-crypt.js');const db=await import('./js/db.js');
-              try{const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const o=await bc.decodeBackup(u,async()=>'Pw-1234');await b.restoreBackup(db,o,false);return 'ok'}catch(e){return String(e.message||e)}}""", x))
-        n = p2.evaluate("""async()=>{const db=await import('./js/db.js');return [(await db.listActive('work_records')).length,(await db.getAll('meta')).filter(m=>m.key.startsWith('restore_set:')).length]}""")
-        check(all(x == "ok" for x in rr) and n[0] >= 2, f"v3.9.05 parçalı yedeği eski kodla okundu ({rr}, iş {n[0]})")
-        if n[1] == 0: note("Eski kod parça setini izlemez: eksik parça yüklenmese de uyarı vermez")
+        snap="""async()=>{const db=await import('./js/db.js'),s=await db.readSnapshot({meta:true,drafts:true,attachments:true});delete s.captured_at;for(const a of s.attachments||[])if(a.blob){a.bytes=Array.from(new Uint8Array(await a.blob.arrayBuffer()));delete a.blob;}return s}"""
+        before=pg.evaluate(snap)
+        put_old();v1,c1=switch(pg,'unsupported old binary')
+        check('v3.9.04' in v1,'real historical assets loaded')
+        denied=pg.evaluate("async()=>{try{await(await import('./js/db.js')).getAll('work_records');return false}catch(e){return e.name==='VersionError'}}")
+        check(denied,'old DB API refuses schema8 instead of lowering its version')
+        # No old app startup/owner bootstrap on the clean profile: only a static asset.
+        c2=b.new_context();p2=c2.new_page();p2.goto(U+'manifest.webmanifest')
+        rejected=[]
+        for x in made['parts']:
+            rejected.append(p2.evaluate("""async b64=>{const B=await import('./js/backup.js'),C=await import('./js/backup-crypt.js');try{const obj=await C.decodeBackup(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),async()=>'Pw-1234');await B.restoreBackup(await import('./js/db.js'),obj);return false}catch(e){return /sürüm|version|uyumlu|yedek|format/i.test(String(e.message))}}""",x))
+        check(all(rejected),'old binary rejects every newer-schema backup part; no conversion or writes')
         c2.close()
-        # 3) ileri dönüş: tekrar v3.9.05
-        print("3) Yeniden v3.9.05 (ileri dönüş)")
-        put_new(); v2, c3 = switch(pg, "ileri dönüş sonrası")
-        NEWV = re.search(r'APP_VERSION = "SAHAPRO SOLO (v[^"]+)"', open(os.path.join(ROOT, "js/core.js"), encoding="utf-8").read()).group(1)  # test edilen dalın sürümü (sabit yazılmaz)
-        check(NEWV in v2 and not any("denetim-1" in c for c in c3), f"yeni sürüm geri geldi, eski önbellek karışmadı ({v2})")
-        r = pg.evaluate(f"""async()=>{{const db=await import('./js/db.js');const ic=await import('./js/integrity-ui.js');const w=await db.get('work_records','{made['w2']}');
-          const issues=(await ic.runIntegrity(db)).issues;return {{slip:issues.some(x=>x.code==='slip-changed'),sahte:(await db.listActive('work_records')).some(x=>x.driver_entry_id==='sahte-1'),errs:issues.filter(x=>x.sev==='error').map(x=>x.code)}}}}""")
-        check(r["slip"], "ileri dönüşte: eski kodla yapılan imza sonrası değişiklik Veri Sağlığı'nda görünüyor")
-        if r["sahte"]: note("Eski sürüm çalışırken doğrulanmamış şoför kimliğiyle yazılan kayıt ileri dönüşte de duruyor (Veri Sağlığı'nda ayrıca işaretlenmiyor)")
-        print("     ileri dönüş Veri Sağlığı hataları:", r["errs"])
-        check(not [e for e in errs if "v3.9.05" in e], f"sayfa hatası yok {errs[:2]}")
+        put_new();v2,c2s=switch(pg,'return to supported candidate')
+        check(v2==v0,'candidate restored through real service worker update')
+        after=pg.evaluate(snap)
+        check(after==before,'all records/meta/drafts/original attachments unchanged across refused downgrade and return')
+        forged=pg.evaluate("""async ids=>{const db=await import('./js/db.js');try{await db.saveNew('work_records',{date:'2026-10-15',customer_id:ids.k,vehicle_id:ids.v,work_type:'Kazı',quantity:2,unit:'Saat',driver_entry_id:'TEST-forged-driver',source:'şoför'},'TEST');return false}catch{return true}}""",made)
+        check(forged and pg.evaluate(snap)==after,'unverified driver ID still rejected without business writes')
+        undo=pg.evaluate("""async ids=>{const db=await import('./js/db.js');await(await import('./js/undo.js')).applyUndo(db);return !(await db.listActive('customers')).some(r=>r.name==='Yarım Kart')&&!!await db.get('work_records',ids.w1)&&!!await db.get('work_records',ids.w2)}""",made)
+        check(undo,'owned write receipt survives return; undo removes only its own TEST card')
+        check(not errs,f'no uncaught browser errors: {errs}')
         b.close()
 finally:
     srv.terminate(); shutil.rmtree(W, ignore_errors=True)
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN", "· geri dönüş bedeli:", len(NOTE), "madde")
+
+if FAIL: raise SystemExit(1)

@@ -35,6 +35,21 @@ with sync_playwright() as p:
  open_packet(packets['missing'],1);assert 'Dosyalar eksik' in pg.inner_text('[data-out]');assert pg.locator('[data-kind=work] img').count()==0
  pg.set_input_files('[data-drvph]',photos(2));pg.wait_for_function("() => document.querySelectorAll('[data-kind=work] img').length===2");assert pg.locator('[data-drvph]').count()==0
  print('PASS missing bundle repaired by selecting exact two files, then both link to correct work',flush=True)
+ # Delay validation deliberately: replacing the source during repair must never auto-read it.
+ open_packet(packets['missing'],1)
+ pg.evaluate("""()=>{const original=crypto.subtle.digest.bind(crypto.subtle);window.__repairDigest=original;let first=true;crypto.subtle.digest=async(...args)=>{if(first){first=false;await new Promise(resolve=>window.__releaseRepair=resolve)}return original(...args)}}""")
+ pg.set_input_files('[data-drvph]',photos(2));pg.wait_for_function('()=>!!window.__releaseRepair')
+ replacement='TEST changed message during attachment validation'
+ pg.fill('[data-msg]',replacement);pg.evaluate('()=>window.__releaseRepair()')
+ pg.wait_for_function('()=>!document.querySelector("[data-ask]").disabled')
+ pg.wait_for_timeout(300)
+ assert pg.input_value('[data-msg]')==replacement
+ assert 'Dosyalar eksik' in pg.inner_text('[data-out]')
+ assert pg.locator('[data-kind=work] img').count()==0
+ assert row_count('missing')==0
+ pg.evaluate('()=>{crypto.subtle.digest=window.__repairDigest}')
+ print('PASS delayed photo repair preserves changed source, never auto-reads or saves stale work',flush=True)
+
  open_packet(packets['mixed'],1);assert 'reddedilmiş şoför paketi de var' in pg.inner_text('[data-out]');assert pg.locator('[data-kind=work]').count()==1;assert pg.locator('[data-kind=work] img').count()==0;assert pg.locator('[data-drvph]').count()==0
  print('PASS mixed valid/revoked message does not attach rejected-origin image despite matching accepted count',flush=True)
  open_packet(packets['twenty'],20);assert pg.locator('[data-kind=work] img').count()==20;assert pg.locator('[data-drvph]').count()==0

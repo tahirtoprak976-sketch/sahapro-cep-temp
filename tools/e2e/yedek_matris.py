@@ -1,3 +1,5 @@
+from support.synthetic_catalog import install_catalog
+from support.synthetic_pdf import large_test_pdf
 # Parçalı yedek hata matrisi (TEST VERİSİ): kaynak "telefon" yedek setleri üretir, hedef "telefon" farklı sıralarla yükler.
 import json, os, base64
 from playwright.sync_api import sync_playwright
@@ -26,10 +28,11 @@ with sync_playwright() as p:
         pg = c.new_page(); pg.goto(U + "index.html"); pg.wait_for_timeout(4000); return c, pg
     # Kaynak telefon: 6 iş, her işte 2 fotoğraf (~250 KB, sıkışmaz) → küçük bütçeyle 3+ parça
     src_c, src = phone()
-    src.evaluate("""async()=>{const db=await import('./js/db.js');const c=await db.saveNew('customers',{name:'Test Müşteri'},'t');const v=(await db.listActive('vehicles'))[0];
+    install_catalog(src,U)
+    src.evaluate("""async photos=>{const db=await import('./js/db.js');const c=await db.saveNew('customers',{name:'Test Müşteri'},'t');const v=(await db.listActive('vehicles'))[0];
       for(let i=0;i<6;i++){const w=await db.saveNew('work_records',{date:'2026-10-1'+i,customer_id:c.id,vehicle_id:v.id,work_type:'Kazı',quantity:i+1,unit:'Saat'},'t');
-        for(let k=0;k<2;k++){const u=new Uint8Array(250000);crypto.getRandomValues(u.subarray(0,65536));for(let j=65536;j<u.length;j+=65536)u.set(u.subarray(0,Math.min(65536,u.length-j)),j);
-          await db.addAttachment('work',w.id,new File([u],'f'+i+k+'.pdf',{type:'application/pdf'}),{kind:'slip_photo'});}}}""")
+        for(let k=0;k<2;k++){const u=Uint8Array.from(atob(photos[i*2+k]),c=>c.charCodeAt(0));
+          await db.addAttachment('work',w.id,new File([u],'f'+i+k+'.pdf',{type:'application/pdf'}),{kind:'slip_photo'});}}}""",[base64.b64encode(large_test_pdf(str(i))).decode() for i in range(12)])
     A = src.evaluate(MAKE, 1200000); B = src.evaluate(MAKE, 1200000)
     print("set A parça:", len(A), "· set B parça:", len(B))
     check(len(A) >= 3, "küçük parça bütçesiyle çok parçalı set üretildi")
@@ -76,3 +79,5 @@ with sync_playwright() as p:
     check(n_ok == 1, f"iki sekme aynı parça: bir kez uygulandı ({[x.get('already') if x['ok'] else x['err'][:40] for x in (r3, r4)]})")
     c3.close(); b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+
+if FAIL: raise SystemExit(1)

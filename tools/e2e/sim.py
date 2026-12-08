@@ -51,7 +51,7 @@ with sync_playwright() as p:
       const s=await db.saveNew('sites',{name:'Göktürk Villa',customer_id:k.id},'sim');
       for (const [c,pr] of [[k,3500],[h,4000]]) await db.saveNew('price_book',{customer_id:c.id,site_id:null,vehicle_id:null,work_type:'Hafriyat Nakliye',unit:'Sefer',price:pr,kdv_rate:20,kdv_included:false,valid_from:null,valid_to:null,active:true},'sim');
       const ps=await db.listActive('personnel');const vs=await db.listActive('vehicles');const pick=(n)=>ps.find(x=>x.name===n);
-      const drivers=['Soner','Olcay','Bayram'].map(pick);
+      const drivers=[0,1,2].map(i=>ps.find(x=>x.id==='TEST_LEGACY_PERSON_'+i));
       for(let i=0;i<3;i++){await db.saveExisting('vehicles',vs[i],{assignee_id:drivers[i].id,load_ton:25},'sim');await db.saveExisting('personnel',drivers[i],{salary:30000,pay_type:'Aylık',start_date:'2022-01-10'},'sim');}
       return {k:k.id,h:h.id,s:s.id,drivers:drivers.map(x=>[x.id,x.name]),vehicles:vs.slice(0,3).map(v=>[v.id,v.name])}}""")
     pg.reload(); pg.wait_for_timeout(3000); unlock_if(pg)
@@ -104,6 +104,16 @@ with sync_playwright() as p:
             path = f"{OUT}/{label}-{i}-{f['name']}"; open(path, "wb").write(base64.b64decode(f["b64"])); files.append(path)
         pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
         pg.evaluate("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
+
+        try: pg.wait_for_selector("[data-msg]")
+        except Exception:
+            print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
+        if pg.locator("[data-clearfiles]").is_visible():
+            pg.click("[data-clearfiles]");pg.wait_for_timeout(500)
+
+        try: pg.wait_for_selector("[data-msg]")
+        except Exception:
+            print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
         if files: pg.set_input_files("[data-photos]", files); pg.wait_for_timeout(500)
         pg.fill("[data-msg]", share["text"]); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
         out = pg.inner_text("[data-out]")
@@ -157,38 +167,44 @@ with sync_playwright() as p:
 
     # ---------------- İzin formları ----------------
     def leave(pid, a, bdate, approve):
-        pg.goto(U + f"index.html#/izinler/form/new?pid={pid}"); pg.reload(); pg.wait_for_timeout(2000); unlock_if(pg)
-        pg.select_option("[data-k]", "Yıllık izin"); pg.fill("[data-a]", a); pg.dispatch_event("[data-a]", "change"); pg.fill("[data-b]", bdate); pg.dispatch_event("[data-b]", "change")
-        pg.click("[data-save]"); pg.wait_for_timeout(1500)
-        pg.fill("[data-apn]", "Mahir Toprak")
+        # Current schema8 workflow: confirmed TEST opening, explicit plan approval,
+        # or an unapproved draft. No forged signed archive / legacy annual write.
+        pg.evaluate("""async pid=>{const db=await import('./js/db.js'),api=await import('./js/personnel-legal/api.js'),core=await import('./js/core.js');const person=await db.get('personnel',pid);await api.saveProfile(person,{iseGirisTarihi:'2020-01-01',dogumTarihi:'1990-01-01',izinHesapAcilisi:{asOf:core.todayStr(),confirmedOn:core.todayStr(),years:[{yearKey:'2026-01-01',days:20,pieces:[10]}]}})}""",pid)
+        pg.goto(U+'index.html#/izin-puantaj?pid='+pid);pg.wait_for_selector('[data-saveleave]')
+        pg.select_option('[data-kind]','yillik');pg.fill('[data-from]',a);pg.fill('[data-to]',bdate)
+        pg.fill('[data-return]',(datetime.date.fromisoformat(bdate)+datetime.timedelta(days=1)).isoformat())
+        pg.select_option('[data-year]','2026-01-01');pg.select_option('[data-purpose]','approval' if approve else 'draft')
+        pg.click('[data-saveleave]')
         if approve:
-            pg.click("[data-ok]"); pg.wait_for_timeout(600)
-            for x in pg.query_selector_all(".sheet button"):
-                if x.inner_text().strip() == "Onayla": x.click(); break
-        else:
-            pg.click("[data-rej]"); prompt(pg, "İş yoğun")
-        pg.wait_for_timeout(1500)
-        return pg.inner_text("#screen")
+            pg.wait_for_selector('.sheet');pg.click('.sheet [data-x="1"]')
+        pg.wait_for_timeout(800)
+        return pg.evaluate("""async pid=>(await(await import('./js/db.js')).listActive('izin_kayitlari')).filter(x=>x.personelId===pid)""",pid)
     import datetime
     nx = lambda n: (datetime.date.fromisoformat(TODAY) + datetime.timedelta(days=n)).isoformat()
-    t = leave(ids["drivers"][1][0], nx(10), nx(14), True); check("Onaylandı" in t, "Olcay izin formu onaylandı")
-    t = leave(ids["drivers"][2][0], nx(10), nx(12), False); check("Reddedildi" in t, "Bayram izin formu reddedildi")
+    t=leave(ids["drivers"][1][0],nx(10),nx(14),True)
+    check(len(t)==1 and t[0]['planDurumu']=='onayli' and t[0]['belgeDurumu']!='imzali_arsiv','TEST annual plan explicitly approved; no unsigned signed archive')
+    t=leave(ids["drivers"][2][0],nx(10),nx(12),False)
+    check(len(t)==1 and t[0]['planDurumu']=='taslak','unapproved TEST annual request remains draft, never an approved leave')
     lv = count("personnel_events", f"r.personnel_id==='{ids['drivers'][2][0]}'&&r.event_type==='İzin'")
-    check(lv == 0, "reddedilen formun günleri puantaja yazılmadı")
+    check(lv == 0, "onaysız formun günleri puantaja yazılmadı")
 
     # ---------------- Mazot faturası (Gemini sahte) ----------------
     T = "AYANGİL PETROL VKN: 7870325721 Fatura No: AYG2026000009999 İrsaliye No: IRS2026000009999 Motorin 5.000,0 lt 375.791,67 TL KDV 75.158,33 TL Ödenecek Tutar 450.950,00 TL"
-    PLANS.append({"photo_texts": [T], "tank_in": [{"date": day(1), "liters": 5000, "unit_price": 75.15833333, "total": 450950, "credit": True, "photo": None,
+    PLANS.append({"photo_texts": [T], "tank_in": [{"date": day(1), "liters": 5000, "unit_price": 75.15833333, "total": 450950, "credit": True, "photo": 0,
         "company": "AYANGİL PETROL", "irsaliye_no": "IRS2026000009999", "invoice_no": "AYG2026000009999", "seller_tax_no": "7870325721", "net": 375791.67, "kdv": 75158.33}]})
     pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+    pg.wait_for_selector("[data-msg]");pg.fill("[data-msg]", "")
     pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"]); pg.wait_for_timeout(400); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
-    if pg.query_selector("[name=tank_link]"): pg.select_option("[name=tank_link]", "new")
-    pg.click("[data-save]"); pg.wait_for_timeout(3000)
+    if pg.query_selector("[name=tank_link]"):
+        pg.locator("[name=tank_link]").evaluate("e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true}");pg.select_option("[name=tank_link]", "new")
+    assert not pg.is_checked('[data-kind=tank] [data-pick]')  # Financial selection is always the owner's action.
+    pg.fill('[data-kind=tank] [name=date]',day(1));pg.select_option('[data-kind=tank] [name=supplier]','new');pg.select_option('[data-kind=tank] [name=tank_pay]','credit')
+    pg.check('[data-kind=tank] [data-pick]');pg.click("[data-save]"); pg.wait_for_timeout(3000)
     tk = pg.evaluate("async()=>{const db=await import('./js/db.js');const m=(await db.listActive('fuel_tank_movements')).find(x=>x.invoice_no==='AYG2026000009999');return m?[m.unit_price,m.total,(await db.attachmentsFor('tank',m.id)).length]:null}")
     check(tk and tk[0] == 90.19 and tk[2] == 1, f"mazot faturası: KDV dahil 90,19 ₺/L, fotoğraf bağlı ({tk})")
 
     # ---------------- Şoför gideri (cebinden) + arıza (lastikçi), fotoğraflı ----------------
-    dp = phones["Soner"]
+    dp = phones[ids["drivers"][0][1]]
     dp.click("[data-tab=gider]"); dp.wait_for_timeout(300)
     dp.fill("[data-k=date]", day(1)); dp.click("[data-x-kind='Yemek']"); dp.wait_for_timeout(200)
     dp.fill("[data-x=tl]", "350"); dp.click("[data-x-pay='cep']"); dp.wait_for_timeout(200)
@@ -221,7 +237,7 @@ with sync_playwright() as p:
     acc = pg.evaluate(f"async()=>{{const db=await import('./js/db.js');return (await db.getAll('payroll_entries')).filter(r=>!r.deleted_at&&r.kind==='Ücret Tahakkuku'&&r.period==='{per}').length}}")
     check(acc == 1, f"Soner'in {per} maaşı kapatıldı (tahakkuk {acc})")
     # ---------------- Geri al: yanlış işlenen mesaj ----------------
-    dp = phones["Bayram"]
+    dp = phones[ids["drivers"][2][1]]
     driver_work(dp, day(1), "Kaya İnşaat", 2, "B9999", 25)
     sh = driver_send(dp)
     w0 = count("work_records"); rej, picked, out = boss_process(sh, "bayram-geri")
@@ -285,7 +301,7 @@ with sync_playwright() as p:
     da = pg.evaluate(f"async()=>{{const db=await import('./js/db.js');const a=await import('./js/dump-account.js');const d=await db.dumpAll();const [x]=a.dumpAccounts(d,{{today:'{TODAY}',siteId:'{bid}'}});return [x.credit,x.used,x.balance,x.trips]}}")
     check(da[0] == 100000 and abs(da[2] - (da[0] - da[1])) < 0.01, f"döküm hesabı: yatırılan {da[0]} − düşen {da[1]} = kalan {da[2]} ({da[3]} döküm)")
     # WhatsApp toplu: Olcay'ın mesajı grupta (dışa aktarım dosyası)
-    dp = phones["Olcay"]; driver_work(dp, day(1), "Kaya İnşaat", 4, "B7777", 26); sh = driver_send(dp)
+    dp = phones[ids["drivers"][1][1]]; driver_work(dp, day(1), "Kaya İnşaat", 4, "B7777", 26); sh = driver_send(dp)
     chat = "\n".join([f"[{day(1)[8:10]}.{day(1)[5:7]}.{day(1)[:4]} 18:05] Olcay: " + sh["text"].split("\n")[0]] + sh["text"].split("\n")[1:] + [f"[{day(1)[8:10]}.{day(1)[5:7]}.{day(1)[:4]} 18:06] Mahir: tamam 👍"])
     open(OUT + "/sohbet.txt", "w").write(chat)
     w0 = count("work_records")
@@ -298,7 +314,7 @@ with sync_playwright() as p:
     pg.goto(U + "index.html#/whatsapp-toplu"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
     check(len(pg.query_selector_all("[data-go-ai]")) == 0, "aynı sohbet tekrar seçildiğinde işlenmiş gün çıkmıyor")
     # Aynı telefonda iki sekme aynı anda kaydediyor
-    dp = phones["Soner"]; driver_work(dp, day(1), "Hisar Polat", 2, "B8888", 25); sh = driver_send(dp)
+    dp = phones[ids["drivers"][0][1]]; driver_work(dp, day(1), "Hisar Polat", 2, "B8888", 25); sh = driver_send(dp)
     pg2 = boss.new_page(); pg2.on("pageerror", lambda e: errs.append("TAB2 " + str(e))); pg2.route("https://generativelanguage.googleapis.com/**", gem)
     tabs = [pg, pg2]
     for t in tabs:
