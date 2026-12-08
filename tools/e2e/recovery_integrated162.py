@@ -52,7 +52,7 @@ with sync_playwright() as pw:
  c.route('**/*',route)
  p.goto(base+'index.html?db=TEST_recovery162_'+uuid.uuid4().hex[:8]+'#/gecmis')
  p.wait_for_selector('#screen[data-view-ready="1"]')
- assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")=='SAHAPRO SOLO v3.10.60'
+ assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")=='SAHAPRO SOLO v3.10.61'
  p.click('[data-remote-enable]');p.wait_for_selector('[data-x="1"]');p.click('[data-x="1"]');p.wait_for_selector('[data-remote-code]')
  channel=p.input_value('[data-remote-code]').split('.')[1];p.wait_for_selector('#sheet-root .sheet',state='hidden')
  device=p.evaluate("""async channel=>{const d=await import('./js/db.js');await d.saveNew('customers',{name:'TEST preserved recovery'},'TEST');await d.metaSet('central_mirror_cursor_v1',{channel,revision:18,source_sha256:'a'.repeat(64)});await (await import('./js/secure-transfer-db.js')).putLiveAccess({channel,token:'A'.repeat(43),enabled:true,allow_writes:false,retries:[]});return d.metaGet('device_install_id');}""",channel)

@@ -1,5 +1,5 @@
 // Versioned atomic app shell. Existing cached assets are never mixed with a new release.
-const CACHE = "sahapro-solo-v3-20261206-recovery-162";
+const CACHE = "sahapro-solo-v3-20261206-fuel-statement-162-acceptance163-recovery164";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
   "./infrastructure/solo-mcp/phone-recovery-adapter.mjs",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./infrastructure/solo-mcp/recovery-controller.mjs",
   "./infrastructure/solo-mcp/recovery-owner-link.mjs",
   "./infrastructure/solo-mcp/recovery-review-ui.mjs",
+  "./js/customer-fuel-statement.js", "./js/fuel-receipt-source.js", "./js/fuel-receipt-review.js", "./js/fuel-delivery-core.js", "./js/fuel-delivery-db.js", "./js/fuel-delivery-ui.js",
   "./js/assistant-private-context.js", "./js/assistant-request-metrics.js",
   "./js/finance-quality.js", "./js/finance-quality-ui.js", "./js/finance-scope.js", "./js/home-overview.js",
   "./js/rental-core.js", "./js/rental-vehicle-ui.js",

@@ -164,7 +164,7 @@ export function todayBoard(data, opts = {}) {
   }
 
   // 3b3) Sefer karşılığı mazot alacağı (Kılıç Hafriyat gibi ücreti mazotla ödeyen müşteriler)
-  for (const l of fuelLedgers(data))
+  for (const l of fuelLedgers(data,{today}))
     if (l.balance >= 1)
       items.push({ kind: "info", group: "Mazot", ic: "⛽", text: `${l.name}: ${l.balance} L mazot alacağı`, sub: `${l.trips} sefer → ${l.earned} L hak edildi, ${l.received} L alındı`, href: "#/musteriler/" + l.id, sort: 55 });
 

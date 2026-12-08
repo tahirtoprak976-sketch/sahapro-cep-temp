@@ -1,3 +1,4 @@
+import {FUEL_DELIVERY_FORMAT,readFuelDeliveryPacket} from './fuel-delivery-core.js';
 import {BARTER_FORMAT,readBarterPacket} from './fuel-barter-core.js';
 import {COST_REVIEW_FORMAT,readCostReview} from './cost-review-core.js';
 import {PERSONAL_EXPENSE_FORMAT,isPersonalExpenseFormat,readPersonalExpensePacket} from './personal-expense-core.js';
@@ -16,6 +17,7 @@ const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&new Date(s).t
 const name=s=>normKey(String(s||'')).replace(/[^a-z0-9çğıöşü]/g,'');
 export function readApprovedPacket(value,{now=Date.now()}={}){
  const p=typeof value==='string'?JSON.parse(value):value;
+ if(p?.format===FUEL_DELIVERY_FORMAT)return readFuelDeliveryPacket(p,{now});
  if(p?.format===BARTER_FORMAT)return readBarterPacket(p,{now});
  if(p?.format===COST_REVIEW_FORMAT)return readCostReview(p,{now});
  if(isPersonalExpenseFormat(p?.format))return readPersonalExpensePacket(p,{now});

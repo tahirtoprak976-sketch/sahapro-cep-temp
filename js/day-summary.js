@@ -215,7 +215,7 @@ export function runAskTool(d, name, args = {}, today = todayStr(), yardSettings 
   if (name === "customer_fuel") {
     const c = resolve(d, a, "customer", "customers", "customer");
     if (c.error) return c;
-    const rows = fuelLedgers(d).filter((x) => !c.id || x.id === c.id).map((x) => ({ musteri: x.name, sefer: x.trips, hak_edilen_litre: x.earned, alinan_litre: x.received, kalan_litre: x.balance }));
+    const rows = fuelLedgers(d,{today}).filter((x) => !c.id || x.id === c.id).map((x) => ({ musteri: x.name, sefer: x.trips, hak_edilen_litre: x.earned, alinan_litre: x.received, kalan_litre: x.balance }));
     return rows.length ? { musteriler: rows } : { error: "Mazotla ödeyen müşteri kartı yok (Müşteri kartı → Sefer başı mazot)" };
   }
   if (name === "yard_stock") {

@@ -134,8 +134,8 @@ async function auditScreen(ctx, id) {
     const can = (x) => x && !x.deleted_at && !x.customer_id && (store === "fuel_records" ? x.fuel_source === "Müşteri Verdi" : x.move_type === "GİRİŞ" && !x.supplier_id && !(Number(x.total) > 0));
     if (!can(m)) return toast("Bu kayıt artık bağlanamaz (değişmiş)", "err");
     const L = customerFuelLedger(await db.dumpAll(), id);
-    const after = Math.round((L.balance - Number(m.liters)) * 10) / 10;
-    if (!(await confirmDialog("Mevcut yakıt kaydı bu müşteriye bağlansın mı?", `Kayıt: ${tr(m.date)} · ${tl(m.liters)} L · ${store === "fuel_records" ? "araca (müşteri verdi)" : "depoya giriş"}${m.description || m.note ? " · " + (m.description || m.note).slice(0, 60) : ""}. Değişecek: yalnız bu kaydın müşteri alanı → ${a.customer}. Yeni yakıt / tahsilat kaydı açılmaz. Alınan ${L.received} → ${Math.round((L.received + Number(m.liters)) * 10) / 10} L · kalan ${L.balance} → ${after} L.`, "Bağla"))) return;
+    const after = Math.round((L.balance - Number(m.liters)) * 1000) / 1000;
+    if (!(await confirmDialog("Mevcut yakıt kaydı bu müşteriye bağlansın mı?", `Kayıt: ${tr(m.date)} · ${tl(m.liters)} L · ${store === "fuel_records" ? "araca (müşteri verdi)" : "depoya giriş"}${m.description || m.note ? " · " + (m.description || m.note).slice(0, 60) : ""}. Değişecek: yalnız bu kaydın müşteri alanı → ${a.customer}. Yeni yakıt / tahsilat kaydı açılmaz. Alınan ${L.received} → ${Math.round((L.received + Number(m.liters)) * 1000) / 1000} L · kalan ${L.balance} → ${after} L.`, "Bağla"))) return;
     const r = await db.updateIf(store, rid, can, { customer_id: id }, "Mazot incelemesi: mevcut yakıt kaydı müşteriye bağlandı (kullanıcı onayı)");
     if (r.skipped) return toast("Bu kayıt artık bağlanamaz (değişmiş)", "err");
     toast("Bağlandı", "ok"); ctx.reload();
