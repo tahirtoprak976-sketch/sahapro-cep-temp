@@ -861,7 +861,7 @@ async function hakedisNew(ctx) {
     const val=collectForm(root),items=structuredClone([...selected.values()].map(i=>({...i,vehicle_id:listedWorkSources.get(i.work_record_id)?.vehicle_id||null}))),version=fetchVersion,button=qs('[data-unpriced]',root),result=qs('[data-unpriced-result]',root);
     const scopeKey=v=>JSON.stringify([v.customer_id,v.site_id||'',v.date_from,v.date_to]),selectedKey=JSON.stringify([...selected.keys()].sort());
     exportingUnpriced=true;button.disabled=true;result.textContent='Fiyatsız mutabakat hazırlanıyor…';
-    try{const {exportUnpricedReconciliation}=await import('./unpriced-reconciliation.js');const made=await exportUnpricedReconciliation({db,selection:val,items,isCurrent:()=>root.isConnected&&version===fetchVersion&&listedScope===scopeKey(val)&&JSON.stringify([...selected.keys()].sort())===selectedKey&&scopeKey(collectForm(root))===scopeKey(val)});if(root.isConnected)result.textContent=`${made.customer} · ${made.count} iş için fiyatsız mutabakat hazırlandı. Dosya: ${made.filename}`;}
+    try{const {exportUnpricedReconciliation}=await import('./unpriced-reconciliation.js');const made=await exportUnpricedReconciliation({db,selection:val,items,isCurrent:()=>root.isConnected&&version===fetchVersion&&listedScope===scopeKey(val)&&JSON.stringify([...selected.keys()].sort())===selectedKey&&scopeKey(collectForm(root))===scopeKey(val)});if(root.isConnected)result.textContent=`${made.customer} · ${made.site} · ${made.count} iş için fiyatsız mutabakat hazırlandı. Dosya: ${made.filename}`;}
     catch(e){if(root.isConnected){result.textContent=e.message;toast(e.message,'err');}}
     finally{exportingUnpriced=false;if(root.isConnected)button.disabled=creating||!selected.size;}
   };

@@ -14,6 +14,7 @@ Kodda yeniden üretilen iki açık:
 ## Düzeltme
 
 - Dosya adında müşteri, şantiye, başlangıç/bitiş ve her ihraca özgü harfli kimlik var. Dosya adları güvenli karakter/UTF8 uzunluk sınırından geçirilir; aynı müşteri/dönem için tekrar bile ayrı ad alır.
+- Müşteri ve şantiye ayrı etiketlenir; şantiye seçimi boşken seçili işlerin tek ve doğrulanmış şantiyesi varsa adı gösterilir. Birden fazla şantiye tek yere atanmaz; satırlar ayrı kalır. Müşteri kaydı şantiye adına çevrilmez.
 - Müşteri/şantiye adı ve ilişki ihraca ait güncel tek kayıt görüntüsünden alınır. Başka müşterinin satırı, şantiye veya tarih kapsamı, silinmiş/değişmiş iş, yinelenen kaynak ve belirsiz miktar/birim reddedilir.
 - Hazırlık başlangıcında ve PDF font/işleme beklemeleri bittikten sonra kaynak, seçim, ekran ve filtreler tekrar denetlenir. Eski ekranın PDF'si yeni seçimde indirilemez. İki tık tek ihracat başlatır.
 - Fiyatsız çalışma fiyat/KDV bilinmese de yapılabilir. PDF yalnız iş/tarih/şantiye/araç/miktar/birim taşır. İş sayısı görünür; ayrı araçların satırları birleştirilmez. Girilmiş kesirli miktar zorla iki haneye yuvarlanmaz. İç not, teknik kayıt kimliği veya fiyatlar müşteriye verilmez.
