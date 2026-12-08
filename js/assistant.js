@@ -227,7 +227,9 @@ export async function screen(ctx) {
     catch (e) { if(generation===filesGeneration){attachmentError=e.message;picker.value="";showThumbs();toast(attachmentError,"err");}return; }
     finally { if(generation===filesGeneration){filesPending=false;fileControls(false);} }
     showThumbs();
+    return true;
   };
+  ctx.replaceDriverPhotos = picker => selectFiles(picker, false);
   photosIn.addEventListener("change",()=>selectFiles(photosIn,false));
   const addPhotos=qs("[data-addphotos]",root);addPhotos.addEventListener("change",()=>selectFiles(addPhotos,true));
   // A file picker can change while asynchronous startup is still mounting handlers.
@@ -907,21 +909,25 @@ function render(ctx, out, v, d, { message, files, ms }) {
     };
     const dp = qs("[data-drvph]", out);
     if (!dp) return;
-    dp.addEventListener("change", () => {
+    dp.addEventListener("change", async () => {
       if (!dp.files.length) return;
-      const root = ctx.root, inp = qs("[data-photos]", root);
+      const root = ctx.root, m = qs("[data-msg]", root), ask = qs("[data-ask]", root);
+      if (ask.disabled || (m.value.trim() && m.value !== message)) {
+        dp.value = "";
+        return toast("Önce aynı şoför mesajını açın ve devam eden okumanın tamamlanmasını bekleyin.", "err");
+      }
+      const originalText = m.value;
+      dp.disabled = true;
       try {
-        const dt = new DataTransfer();
-        for (const f of dp.files) dt.items.add(f);
-        inp.files = dt.files;
-        inp.dispatchEvent(new Event("change"));
-      } catch { return toast("Fotoğraf eklenemedi; yukarıdaki fotoğraf kutusundan seçip tekrar gönderin", "err"); }
-      const m = qs("[data-msg]", root);
-      if (!m.value.trim()) m.value = message;
-      const rf = qs("[data-refine]", root);
-      if (rf) rf.checked = false;
-      root.scrollTo?.(0, 0);
-      qs("[data-ask]", root).click();
+        const prepared = await ctx.replaceDriverPhotos(dp);
+        if (!prepared || !dp.isConnected || m.value !== originalText || ask.disabled) return;
+        m.value = message;
+        const rf = qs("[data-refine]", root); if (rf) rf.checked = false;
+        root.scrollTo?.(0, 0);
+        ask.click();
+      } finally {
+        if (dp.isConnected) dp.disabled = false;
+      }
     });
   }, 0);
   const live = (s) => (d[s] || []).filter(isActive);

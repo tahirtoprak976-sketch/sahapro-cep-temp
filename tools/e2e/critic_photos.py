@@ -17,7 +17,9 @@ with sync_playwright() as p:
  packets=pg.evaluate(r'''async()=>{const db=await import('./js/db.js'),D=await import('./js/driver-core.js'),C=await import('./js/core.js'),S=await import('./js/security.js');const d=await db.dumpAll(),v=d.vehicles[0].id,p=d.personnel[0].id;const customer=await db.saveNew('customers',{name:'Critic TEST'},'TEST'),l=await S.newDriverLink({pid:p,name:d.personnel[0].name}),cfg={...D.driverConfig(await db.dumpAll(),{personnel_id:p,vehicle_id:v}),...l.forDriver},date=C.todayStr();const w=(id,ph)=>({id,date,vid:v,cid:customer.id,wt:'Hafriyat Nakliye',q:1,u:'Sefer',ph});const badLink=await S.newDriverLink({pid:p,name:d.personnel[0].name});await S.revokeLink(badLink.link.lid);return {extra:await D.driverMessage([w('extra',1)],cfg),zero:await D.driverMessage([w('zero',0)],cfg),missing:await D.driverMessage([w('missing',2)],cfg),twenty:await D.driverMessage([w('ten-a',10),w('ten-b',10)],cfg),mixed:await D.driverMessage([w('mixed',1)],cfg)+'\n'+await D.driverMessage([w('rejected',1)],{...cfg,...badLink.forDriver})}}''')
  def open_packet(text,n):
   pg.goto(U+'index.html#/akilli-asistan');pg.reload();pg.wait_for_selector('[data-msg]');pg.fill('[data-msg]',text)
-  if n:pg.set_input_files('[data-photos]',photos(n))
+  if n:
+   pg.set_input_files('[data-photos]',photos(n))
+   pg.wait_for_function("count => document.querySelectorAll('[data-thumbs] img').length === count",arg=n)
   pg.click('[data-ask]');pg.wait_for_selector('[data-kind=work]')
  def row_count(id):return pg.evaluate("async(id)=>(await(await import('./js/db.js')).listActive('work_records')).filter(x=>x.driver_entry_id===id).length",id)
  open_packet(packets['extra'],2)
