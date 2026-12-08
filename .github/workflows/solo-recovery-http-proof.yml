@@ -1,0 +1,47 @@
+name: SOLO recovery HTTP SQL proof
+on:
+  push:
+    branches: [test/solo-recovery-http164]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  http-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    services:
+      pg:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: TEST-only-central-151
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CENTRAL_TEST_DB_URL: postgresql://postgres:TEST-only-central-151@pg:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: apt-get update && apt-get install -y --no-install-recommends postgresql-client
+      - name: Create disposable roles
+        run: |
+          psql "$CENTRAL_TEST_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role bypassrls;
+          create schema solo_access;
+          create table solo_access.devices(channel uuid primary key,token_hash text not null,enabled boolean not null default true,expires_at timestamptz not null);
+          grant usage on schema solo_access to service_role;
+          grant select on solo_access.devices to service_role;
+          SQL
+      - name: Apply tested migrations locally
+        run: |
+          for f in supabase/migrations/20261129175926_central_shadow_bootstrap.sql supabase/migrations/20261129184442_backup_intake.sql supabase/migrations/20261129192327_live_mirror.sql supabase/migrations/20261129192757_live_mirror_confirmation.sql infrastructure/solo-mcp/recovery-grant.draft.sql; do
+            psql "$CENTRAL_TEST_DB_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Real HTTP handler with real PostgreSQL RPCs
+        run: node tools/central-mirror-http-proof.mjs
