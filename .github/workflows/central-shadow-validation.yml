@@ -96,6 +96,12 @@ jobs:
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f infrastructure/solo-mcp/recovery-grant.draft.sql
           node tools/central-mirror-recovery-proof.mjs /tmp/TEST-recovery-proof.sql
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-recovery-proof.sql
+      - name: Test exact Edge HTTP entrypoint with disposable PostgreSQL RPC bridge
+        env:
+          SOLO_HTTP_PG_TEST: '1'
+        run: |
+          node tools/central-mirror-http-pg-proof.mjs
+          git diff --exit-code
       - name: Verify mobile upload and existing cached worker compatibility
         run: |
           python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/TEST-intake-http.log 2>&1 &
