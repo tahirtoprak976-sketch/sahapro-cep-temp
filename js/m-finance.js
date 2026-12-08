@@ -858,7 +858,7 @@ async function hakedisNew(ctx) {
   let exportingUnpriced=false;
   qs('[data-unpriced]',root).onclick=async()=>{
     if(exportingUnpriced)return;
-    const val=collectForm(root),items=structuredClone([...selected.values()].map(i=>({...i,vehicle_id:listedWorkSources.get(i.work_record_id)?.vehicle_id||null}))),version=fetchVersion,button=qs('[data-unpriced]',root),result=qs('[data-unpriced-result]',root);
+    const val=collectForm(root),items=structuredClone([...selected.values()].map(i=>({...i,vehicle_id:listedWorkSources.get(i.work_record_id)?.vehicle_id||null,work_text:listedWorkSources.get(i.work_record_id)?.work_text}))),version=fetchVersion,button=qs('[data-unpriced]',root),result=qs('[data-unpriced-result]',root);
     const scopeKey=v=>JSON.stringify([v.customer_id,v.site_id||'',v.date_from,v.date_to]),selectedKey=JSON.stringify([...selected.keys()].sort());
     exportingUnpriced=true;button.disabled=true;result.textContent='Fiyatsız mutabakat hazırlanıyor…';
     try{const {exportUnpricedReconciliation}=await import('./unpriced-reconciliation.js');const made=await exportUnpricedReconciliation({db,selection:val,items,isCurrent:()=>root.isConnected&&version===fetchVersion&&listedScope===scopeKey(val)&&JSON.stringify([...selected.keys()].sort())===selectedKey&&scopeKey(collectForm(root))===scopeKey(val)});if(root.isConnected)result.textContent=`${made.customer} · ${made.site} · ${made.count} iş için fiyatsız mutabakat hazırlandı. Dosya: ${made.filename}`;}
@@ -941,7 +941,7 @@ async function hakedisNew(ctx) {
         <div class="row">
           <input type="checkbox" data-chk="${w.id}" style="width:24px;height:24px;flex:none" ${price ? "" : ""}>
           <div class="grow">
-            <div class="strong small">${trDate(w.date)} · ${esc(w.work_type || "İş")} · ${fmtNum(w.quantity)} ${esc(w.unit || "")}</div>
+            <div class="strong small">${trDate(w.date)} · ${esc(w.work_type || w.work_text || "İş")} · ${fmtNum(w.quantity)} ${esc(w.unit || "")}</div>
             <div class="tiny muted">${esc(names.vehicles[w.vehicle_id] || "—")} · ${esc(names.sites[w.site_id] || names.customers[w.customer_id] || "")}</div>
           </div>
           <div style="width:96px">

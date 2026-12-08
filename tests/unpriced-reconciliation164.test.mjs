@@ -17,3 +17,5 @@ assert.throws(()=>unpricedReconciliationSpec({...made.h,items:[{...made.h.items[
 console.log('unpriced reconciliation164 PASS: exact customer/site/period/source, no money or notes, quantities/vehicles preserved, immutable saved snapshots and source drift guards');
 
 const legacy={...made.h,items:[{...made.h.items[0],work_type:undefined,work_text:'TEST Legacy Public Description'}]};assert(JSON.stringify(unpricedReconciliationSpec(legacy,made.names)).includes('TEST Legacy Public Description'));const legacyClaim={id:'TEST_LEGACY',...legacy},legacyData={...data,hakedis:[legacyClaim]};assert.equal(prepareUnpricedReconciliation(legacyData,legacyClaim,legacyClaim.items,{claimId:legacyClaim.id,expectedClaim:legacyClaim}).h.items[0].work_type,'TEST Legacy Public Description');
+
+const legacyWorks=structuredClone(data);delete legacyWorks.work_records[0].work_type;legacyWorks.work_records[0].work_text='TEST Legacy Public Description';const legacyItems=legacyWorks.work_records.map(w=>({...w,work_record_id:w.id}));assert.equal(prepareUnpricedReconciliation(legacyWorks,selection,legacyItems).h.items[0].work_type,'TEST Legacy Public Description');
