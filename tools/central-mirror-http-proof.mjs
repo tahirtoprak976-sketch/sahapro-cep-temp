@@ -32,6 +32,8 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http
 async function request(action,data={},bearer=token,ch=channel){const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+bearer,'Content-Type':'application/json',Origin:'https://tahirtoprak976-sketch.github.io'},body:JSON.stringify({channel:ch,action,data})});return {status:r.status,body:await r.json()};}
 async function call(action,data){const r=await request(action,data);assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.ok,true);return r.body.result;}
 try{
+ const preflight=await fetch(url,{method:'OPTIONS',headers:{Origin:'https://tahirtoprak976-sketch.github.io'}});assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),'https://tahirtoprak976-sketch.github.io');
+ assert.equal((await fetch(url,{method:'GET'})).status,405);
  assert.equal((await request('status',{},'A'.repeat(43))).status,401);
  assert.equal((await request('status',{},token,randomUUID())).status,401);
  assert.equal((await request('issue_recovery_grant',{})).status,400);
