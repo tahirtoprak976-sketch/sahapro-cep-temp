@@ -1,3 +1,4 @@
+import {unpricedReconciliationSpec} from './unpriced-reconciliation.js';
 import {claimNetItems} from './hakedis-vat.js';
 // Every module delegates to one offline document engine.
 import { fmtTL, fmtNum, trDate, daySummary } from "./core.js";
@@ -135,7 +136,7 @@ export async function quotePdf(t, names, tot) {
   return exportDocument(commercialSpec(t, names, tot));
 }
 export function hakedisSpec(h, names, {unpriced=false,account=null}={}) {
-  if(unpriced)return {template:"work",title:"İş / Miktar Mutabakatı",audience:"customer",filename:"SAHAPRO_Mutabakat.pdf",orientation:"landscape",sections:[{pairs:[["Müşteri",name(names,"customers",h.customer_id)],["Şantiye",name(names,"sites",h.site_id)],["Dönem",trDate(h.date_from)+" — "+trDate(h.date_to)]]},{headers:["Tarih","İş / Şantiye","Araç","Miktar","Birim"],widths:[15,40,20,12,13],rows:customerWorkLines(h.items||[]).map(i=>[trDate(i.date),[i.site_name,i.work_type,i.material].filter(Boolean).join(" · "),i.vehicle_name,fmtNum(i.quantity),i.unit])},{text:"Yalnız yapılan iş ve miktar mutabakatıdır; fiyat onayı veya cari borç kaydı değildir."}],signatures:["İşveren Kontrolü","Yüklenici"]};
+  if(unpriced)return unpricedReconciliationSpec(h,names);
   const row = (i) => [
     trDate(i.date),
     [i.site_name, i.work_type, i.material].filter(Boolean).join(" · "),

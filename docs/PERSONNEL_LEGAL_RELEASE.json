@@ -1,11 +1,11 @@
 {
-  "version": "3.10.60",
+  "version": "3.10.61",
   "schema": 8,
-  "purpose": "DRAFT ONLY: readonly litre statements separate opening/period/current balances; explicitly reviewed receipt-only packets with persistent external sources. Preserve schema8, old records, freight guards and TL/VAT policy. No production deployment authorized.",
+  "purpose": "Unpriced reconciliation: bind exact customer/site/period and selected source rows; read-only fresh export and distinct customer/period PDF filenames. Preserve claim snapshots, VAT policy, schema8 and all existing records.",
   "files": {
     "js/app.js": "9ca3a13a7b44311837d1396f0356ae0ea4a9c3f11cccf819a0ff7ae5f9a657ca",
     "js/backup.js": "bb8b90d7d8254712ccbe8f7154e67bb0d4a286ccdc0330a7f368ca8029e26129",
-    "js/core.js": "e9bb11c6c3b80a7c53ea8b39b6b4475f8ffffa46de7577692fb70417a031856a",
+    "js/core.js": "ee46840174c01313a22dc81f88c425dc1e609250db0dd6133ce0e4030f439dff",
     "js/db.js": "a01eb51ec67d1952b50c3139ba1ff1f4724fe6439ebeaf7be6432f5a5238c6fa",
     "js/enterprise-db.js": "eefff4ec939f19a9ea01b97388d42a8e2bd3276d1150e4519ffe157094a671c9",
     "js/leave-core.js": "58cb46d63c75bdf5ac74370542d03bf1d3cd91738f8baef54777a41f426bf52b",
@@ -24,7 +24,7 @@
     "js/personnel-legal/workflow.js": "a164e16bae686f93cfa1dc7d442670792a1f1c8fb1bd3d7151eb0689cdb6e905",
     "kilavuz/izin-puantaj.html": "5699e62652a1c42baef2994cc540c366e9b0ee272b9d7e61f8dcb2ef1040c885",
     "kilavuz/izin-puantaj.pdf": "f6071f60c1996362089faceb3ad7897ea1042626b8bb0627312313a1c8692890",
-    "sw.js": "0285bd1cc75d2b29f63736fd11df698c15ba0374c888ec2e5a69f26d79e61a42",
+    "sw.js": "9b0becec9590ce7c6eeb365c8f5af69527a786c155ebe1c8cccff87a7d0bcdb3",
     "js/assistant.js": "cef05c7eaffd649f8f873f5bcec692a1fe2bddacf71e5f239a31194f1567b623",
     "js/m-ops.js": "2dd4c3fd2d11da928dbf7a01af7aaae6afb3b7223d631f3e394d7a0d2c4cfe69",
     "js/maint-core.js": "976597a125d20233ec3c21ab4e9b5012d5ad68618f14e83f94b5363ee82b2325",
@@ -73,7 +73,7 @@
     "js/pro.js": "c38ce5a97fadba051eaff9e687ac0bddb1b12fa3151a7c4ea774122f570f5371",
     "js/fleet-desk-core.js": "fba241c853ee60c9ff400bd1daa5f590b33062daf1d1d159be50d71421715eac",
     "js/fleet-desk-ui.js": "866bb798dca78b22c8071366712e0d3d2ab6f2f410a6d40bb2ae76b6551c7c15",
-    "js/m-finance.js": "47f97de064844883d7dde8db1c643e2f881f77047851f9ff4ddc35108412121b",
+    "js/m-finance.js": "ebecf9dfa5ae078cff67f452cb7d6f3fc20f93f805355294a2facca35bd0cdca",
     "js/commercial-desk-core.js": "3271a410619892a9081b3e89efd4f81f38323f9a8992af80fedc180c9ac31f69",
     "js/commercial-desk-ui.js": "213e3a4c5b36ddfd2f971c742f5518bba18ba45d5aedd4584d835a634f1137e6",
     "js/paid-work-core.js": "1d7ad9260f80d491e9f2ec422343d4ec828e2ba2c9137726a299d44cbd92e846",
@@ -145,6 +145,8 @@
     "js/fuel-audit.js": "f5ea2cd87d512ddc190896de9c3831b957e6b235e97eb76a7e2d267639a8594c",
     "js/fuel-pay.js": "b0f7835e937ee3cce7915505aef5b371093ee76196fa3a4024ec7d1c91f39fba",
     "js/safe-form-save.js": "cd7a8462e5910012b6b411b1f30d27a1909c5233a24868221874e6d8dea796a2",
-    "js/today.js": "71b5f035336bb1dbb52c38074268bf9effcbda63a9488ec1276af62a5b823486"
+    "js/today.js": "71b5f035336bb1dbb52c38074268bf9effcbda63a9488ec1276af62a5b823486",
+    "js/unpriced-reconciliation.js": "485223b23dff823a0242443b7d13615e9f4332a9a88af91afa676f43222839d3",
+    "js/pdf.js": "c4fd111a1fbb4ae8bee07ca706ce55ce8aa0dfb2857d84976cbcfd5453a7acc0"
   }
 }

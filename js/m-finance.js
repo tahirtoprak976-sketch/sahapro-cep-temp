@@ -818,7 +818,7 @@ async function hakedisNew(ctx) {
     first: await db.metaGet("crane_first_hour"),
     next: await db.metaGet("crane_next_hour"),
   };
-  let selected = new Map(), creating = false, fetchVersion = 0; // work_id → {unit_price, kdv_rate}
+  let selected = new Map(), listedWorkSources = new Map(), listedScope = null, creating = false, fetchVersion = 0; // work_id → {unit_price, kdv_rate}
 
   root.innerHTML =
     appbar("+ Hakediş", "İşleri seç · fiyatlar snapshot olarak kopyalanır") +
@@ -850,14 +850,26 @@ async function hakedisNew(ctx) {
     <button class="btn block" data-ready-select hidden>Listelenen hazır işleri seç</button>
     <div data-rows></div>
     <div data-total></div>
+    <p class="small muted">Fiyatsız mutabakat fiyat veya KDV gerektirmez; müşteri, tarih ve miktar doğrulanır. Hakediş ya da cari kayıt oluşturmaz.</p>
     <p data-hakedis-error role="alert" hidden></p>
-    <div class="actionbar hakedis-actions"><button class="btn" data-unpriced disabled>Fiyatsız Mutabakat PDF</button><button class="btn primary" data-create disabled>Hakediş Oluştur</button></div>`;
+    <div class="actionbar hakedis-actions"><button class="btn" data-unpriced disabled>Fiyatsız Mutabakat PDF</button><button class="btn primary" data-create disabled>Hakediş Oluştur</button></div><p data-unpriced-result role="status" style="overflow-wrap:anywhere"></p>`;
 
   const rowsEl = qs("[data-rows]", root);
-  qs('[data-unpriced]',root).onclick=async()=>{try{const val=collectForm(root),items=[...selected.values()];if(!items.length||items.some(i=>!(i.quantity>0)||!i.unit||!validDate(i.date)))throw Error('Mutabakat için iş, geçerli tarih ve miktar seçin.');await (await import('./pdf.js')).hakedisPdf({customer_id:val.customer_id,site_id:val.site_id,date_from:val.date_from,date_to:val.date_to,status:'İş / miktar mutabakatı',items},names,{unpriced:true});}catch(e){toast(e.message,'err');}};
+  let exportingUnpriced=false;
+  qs('[data-unpriced]',root).onclick=async()=>{
+    if(exportingUnpriced)return;
+    const val=collectForm(root),items=structuredClone([...selected.values()].map(i=>({...i,vehicle_id:listedWorkSources.get(i.work_record_id)?.vehicle_id||null}))),version=fetchVersion,button=qs('[data-unpriced]',root),result=qs('[data-unpriced-result]',root);
+    const scopeKey=v=>JSON.stringify([v.customer_id,v.site_id||'',v.date_from,v.date_to]),selectedKey=JSON.stringify([...selected.keys()].sort());
+    exportingUnpriced=true;button.disabled=true;result.textContent='Fiyatsız mutabakat hazırlanıyor…';
+    try{const {exportUnpricedReconciliation}=await import('./unpriced-reconciliation.js');const made=await exportUnpricedReconciliation({db,selection:val,items,isCurrent:()=>root.isConnected&&version===fetchVersion&&listedScope===scopeKey(val)&&JSON.stringify([...selected.keys()].sort())===selectedKey&&scopeKey(collectForm(root))===scopeKey(val)});if(root.isConnected)result.textContent=`${made.customer} · ${made.count} iş için fiyatsız mutabakat hazırlandı. Dosya: ${made.filename}`;}
+    catch(e){if(root.isConnected){result.textContent=e.message;toast(e.message,'err');}}
+    finally{exportingUnpriced=false;if(root.isConnected)button.disabled=creating||!selected.size;}
+  };
   const invalidate = () => {
       fetchVersion++;
+      const status=qs('[data-unpriced-result]',root);if(status)status.textContent='';
       selected.clear();
+      listedWorkSources.clear();listedScope=null;
       rowsEl.innerHTML = "";
       qs("[data-total]", root).innerHTML = "";
       qs("[data-hakedis-error]", root).hidden = true;
@@ -867,12 +879,16 @@ async function hakedisNew(ctx) {
   };
   for (const key of ["customer_id", "site_id", "date_from", "date_to"]) {
     qs("[name=" + key + "]", root).addEventListener("change", invalidate);
+    qs("[name=" + key + "]", root).addEventListener("input", invalidate);
   }
   qs('[data-ready-only]',root).onchange=invalidate;
   qs('[data-ready-select]',root).onclick=()=>{for(const c of qsa('[data-chk]',rowsEl))c.checked=true;rowsEl.dispatchEvent(new Event('change',{bubbles:true}));};
   qs("[data-fetch]", root).addEventListener("click", async () => {
     const version=++fetchVersion;
+    const status=qs('[data-unpriced-result]',root);if(status)status.textContent='';
+    qs('[data-unpriced]',root).disabled=true;
     selected.clear();
+    listedWorkSources.clear();listedScope=null;
     rowsEl.innerHTML='';qs('[data-ready-select]',root).hidden=true;
     qs("[data-create]", root).disabled = true;
     qs("[data-total]", root).innerHTML = "";
@@ -900,6 +916,8 @@ async function hakedisNew(ctx) {
           !inActiveHak.has(w.id) && (!readyIds || readyIds.has(w.id)),
       )
       .sort((a, b) => (a.date < b.date ? -1 : 1));
+    listedWorkSources=new Map(list.map(w=>[w.id,structuredClone(w)]));
+    listedScope=JSON.stringify([val.customer_id,val.site_id||'',val.date_from,val.date_to]);
     if (!list.length) {
       rowsEl.innerHTML = emptyState(
         "⚒",
@@ -999,7 +1017,7 @@ async function hakedisNew(ctx) {
         : tot
         ? `<div class="card">${kv("Kalem", String(selected.size))}${kv("Ara Toplam", fmtTL(tot.subtotal) + " ₺")}${kv("KDV", fmtTL(tot.kdv) + " ₺")}${kv("GENEL TOPLAM", fmtTL(tot.grand) + " ₺")}</div>`
         : "";
-      qs('[data-unpriced]',root).disabled=creating||!selected.size;
+      qs('[data-unpriced]',root).disabled=creating||exportingUnpriced||!selected.size;
       qs("[data-create]", root).disabled = creating || !selected.size || !!incomplete;
     };
     qs('[data-claim-vat]',root).onchange=upd;
@@ -1136,7 +1154,13 @@ async function hakedisDetail(ctx, id) {
     const collected=-customerLedgerMovements(d,h.customer_id).filter(m=>m.type==='Tahsilat').reduce((sum,m)=>sum+Number(m.amount),0);
     await pdf.hakedisPdf(h, names,{account:{collected,balance:customerBalances(d).bal[h.customer_id]||0}});
   });
-  qs('[data-unpriced]',root).onclick=async()=>{await (await import('./pdf.js')).hakedisPdf(h,names,{unpriced:true});};
+  let exportingUnpriced=false;
+  qs('[data-unpriced]',root).onclick=async()=>{
+    if(exportingUnpriced)return;exportingUnpriced=true;const button=qs('[data-unpriced]',root);button.disabled=true;
+    try{const {exportUnpricedReconciliation}=await import('./unpriced-reconciliation.js');await exportUnpricedReconciliation({db,selection:h,items:h.items||[],claimId:h.id,expectedClaim:h,isCurrent:()=>root.isConnected});}
+    catch(e){if(root.isConnected)toast(e.message,'err');}
+    finally{exportingUnpriced=false;if(root.isConnected)button.disabled=false;}
+  };
   const fin = qs("[data-final]", root);
   let finalizing = false;
   if (fin)

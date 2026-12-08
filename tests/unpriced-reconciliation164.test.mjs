@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {prepareUnpricedReconciliation,unpricedReconciliationSpec} from '../js/unpriced-reconciliation.js';
+const data={customers:[{id:'TEST_C',name:'TEST Cedar Project'},{id:'TEST_D',name:'TEST Design Office'}],sites:[{id:'TEST_S',name:'TEST Building B4',customer_id:'TEST_C'},{id:'TEST_DS',name:'TEST Office',customer_id:'TEST_D'}],vehicles:[{id:'TEST_V1',name:'TEST Truck One'},{id:'TEST_V2',name:'TEST Truck Two'}],work_records:[1,2].map(i=>({id:'TEST_W'+i,customer_id:'TEST_C',site_id:'TEST_S',vehicle_id:'TEST_V'+i,date:'2026-12-04',work_type:'TEST Transport',quantity:i===1?1.125:2,unit:'Sefer',material:'TEST Gravel',price_snapshot:{amount:987654,unit_price:456789},internal_note:'TEST_PRIVATE'})),hakedis:[]};
+const selection={customer_id:'TEST_C',site_id:'TEST_S',date_from:'2026-12-01',date_to:'2026-12-08'},items=data.work_records.map(w=>({...w,work_record_id:w.id})),before=JSON.stringify(data);
+const made=prepareUnpricedReconciliation(data,selection,items),spec=unpricedReconciliationSpec(made.h,made.names),text=JSON.stringify(spec);
+assert.equal(spec.sections[1].rows.length,2,'Never merge distinct vehicle rows or lose their identities');assert.equal(spec.sections[1].rows[0][3],'1,125');assert(text.includes('TEST Cedar Project')&&text.includes('TEST Building B4'));assert(!text.includes('TEST Design Office'));assert.doesNotMatch(text,/987654|456789|TEST_PRIVATE|TEST_W1|TEST_W2/);assert.equal(JSON.stringify(data),before);
+assert.throws(()=>prepareUnpricedReconciliation(data,{...selection,customer_id:'TEST_D',site_id:''},items),/müşterisi uyuşmuyor/);
+assert.throws(()=>prepareUnpricedReconciliation(data,{...selection,site_id:'TEST_DS'},items),/müşteriye ait değil/);
+assert.throws(()=>prepareUnpricedReconciliation(data,{...selection,date_from:'2026-12-05'},items),/tarih/);
+assert.throws(()=>prepareUnpricedReconciliation(data,selection,[items[0],items[0]]),/iki kez/);
+for(const patch of [{quantity:3},{customer_id:'TEST_D'},{vehicle_id:'TEST_V2'},{date:'2026-12-03'},{deleted_at:'TEST deleted'}]){const changed=structuredClone(data);Object.assign(changed.work_records[0],patch);assert.throws(()=>prepareUnpricedReconciliation(changed,selection,items),/değişti|bulunamıyor/);}
+const missing=structuredClone(data);missing.customers=[];assert.throws(()=>prepareUnpricedReconciliation(missing,selection,items),/müşterisi/);
+const claim={id:'TEST_H',...selection,items:structuredClone(items)};const saved={...data,hakedis:[claim]};const original=JSON.stringify(saved);assert.equal(prepareUnpricedReconciliation(saved,claim,claim.items,{claimId:claim.id,expectedClaim:claim}).h.items.length,2);assert.equal(JSON.stringify(saved),original);
+const altered=structuredClone(saved);altered.hakedis[0].items[0].quantity=99;assert.throws(()=>prepareUnpricedReconciliation(altered,claim,claim.items,{claimId:claim.id,expectedClaim:claim}),/dökümü değişti/);
+assert.throws(()=>unpricedReconciliationSpec({...made.h,items:[{...made.h.items[0],quantity:null}]},made.names),/miktar/);
+console.log('unpriced reconciliation164 PASS: exact customer/site/period/source, no money or notes, quantities/vehicles preserved, immutable saved snapshots and source drift guards');
