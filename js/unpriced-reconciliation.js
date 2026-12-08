@@ -4,7 +4,7 @@ import {validDate} from './driver-delivery.js';
 import {hakedisNumber} from './hakedis-validation.js';
 const fail=message=>{throw Object.assign(Error(message),{code:'RECONCILIATION_REVIEW'});};
 const scope=s=>({customer_id:s.customer_id||'',site_id:s.site_id||'',date_from:s.date_from,date_to:s.date_to});
-const fields=i=>({work_record_id:i.work_record_id,date:i.date,customer_id:i.customer_id||'',site_id:i.site_id||'',vehicle_id:i.vehicle_id||'',quantity:hakedisNumber(i.quantity),unit:i.unit,work_type:i.work_type||'',material:i.material||''});
+const fields=i=>({work_record_id:i.work_record_id,date:i.date,customer_id:i.customer_id||'',site_id:i.site_id||'',vehicle_id:i.vehicle_id||'',quantity:hakedisNumber(i.quantity),unit:i.unit,work_type:i.work_type||i.work_text||'',material:i.material||''});
 const namesOf=d=>Object.fromEntries(['customers','sites','vehicles'].map(store=>[store,Object.fromEntries((d[store]||[]).filter(isActive).map(r=>[r.id,r.name]))]));
 function validate(h,names){
  if(!h.customer_id||!names.customers?.[h.customer_id])fail('Mutabakat müşterisi doğrulanamadı. Müşteriyi yeniden seçin.');
@@ -61,7 +61,7 @@ export function unpricedReconciliationSpec(h,names){
  const onlySite=sites.size===1?[...sites.values()][0]:'';
  const site=names.sites?.[h.site_id]||onlySite||(sites.size>1?'Birden çok şantiye · iş satırlarında':'Şantiye belirtilmemiş');
  const fileSite=names.sites?.[h.site_id]||onlySite||(sites.size>1?'Coklu_Santiye':'Santiye_Belirtilmemis');
- return {template:'work',title:'İş / Miktar Mutabakatı',audience:'customer',filename:`SAHAPRO_Mutabakat_${safe(customer)}_${safe(fileSite)}_${h.date_from}_${h.date_to}_${token}.pdf`,orientation:'landscape',sections:[{pairs:[['Müşteri',customer],['Şantiye',site],['Dönem',trDate(h.date_from)+' — '+trDate(h.date_to)],['İş sayısı',String(h.items.length)]]},{headers:['Tarih','İş / Şantiye','Araç','Miktar','Birim'],widths:[15,40,20,12,13],rows:h.items.map(i=>[trDate(i.date),[i.site_name,i.work_type,i.material].filter(Boolean).join(' · '),i.vehicle_name||'—',hakedisNumber(i.quantity).toLocaleString('tr-TR',{maximumFractionDigits:20}),i.unit])},{text:'Yalnız yapılan iş ve miktar mutabakatıdır; fiyat onayı veya cari borç kaydı değildir.'}],signatures:['İşveren Kontrolü','Yüklenici']};
+ return {template:'work',title:'İş / Miktar Mutabakatı',audience:'customer',filename:`SAHAPRO_Mutabakat_${safe(customer)}_${safe(fileSite)}_${h.date_from}_${h.date_to}_${token}.pdf`,orientation:'landscape',sections:[{pairs:[['Müşteri',customer],['Şantiye',site],['Dönem',trDate(h.date_from)+' — '+trDate(h.date_to)],['İş sayısı',String(h.items.length)]]},{headers:['Tarih','İş / Şantiye','Araç','Miktar','Birim'],widths:[15,40,20,12,13],rows:h.items.map(i=>[trDate(i.date),[i.site_name,i.work_type||i.work_text,i.material].filter(Boolean).join(' · '),i.vehicle_name||'—',hakedisNumber(i.quantity).toLocaleString('tr-TR',{maximumFractionDigits:20}),i.unit])},{text:'Yalnız yapılan iş ve miktar mutabakatıdır; fiyat onayı veya cari borç kaydı değildir.'}],signatures:['İşveren Kontrolü','Yüklenici']};
 }
 export async function exportUnpricedReconciliation({db,selection,items,isCurrent,claimId=null,expectedClaim=null}){
  const {buildDocument}=await import('./document-engine.js'),{downloadBlob}=await import('./ui.js');

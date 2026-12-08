@@ -15,3 +15,5 @@ const claim={id:'TEST_H',...selection,items:structuredClone(items)};const saved=
 const altered=structuredClone(saved);altered.hakedis[0].items[0].quantity=99;assert.throws(()=>prepareUnpricedReconciliation(altered,claim,claim.items,{claimId:claim.id,expectedClaim:claim}),/dökümü değişti/);
 assert.throws(()=>unpricedReconciliationSpec({...made.h,items:[{...made.h.items[0],quantity:null}]},made.names),/miktar/);
 console.log('unpriced reconciliation164 PASS: exact customer/site/period/source, no money or notes, quantities/vehicles preserved, immutable saved snapshots and source drift guards');
+
+const legacy={...made.h,items:[{...made.h.items[0],work_type:undefined,work_text:'TEST Legacy Public Description'}]};assert(JSON.stringify(unpricedReconciliationSpec(legacy,made.names)).includes('TEST Legacy Public Description'));const legacyClaim={id:'TEST_LEGACY',...legacy},legacyData={...data,hakedis:[legacyClaim]};assert.equal(prepareUnpricedReconciliation(legacyData,legacyClaim,legacyClaim.items,{claimId:legacyClaim.id,expectedClaim:legacyClaim}).h.items[0].work_type,'TEST Legacy Public Description');
