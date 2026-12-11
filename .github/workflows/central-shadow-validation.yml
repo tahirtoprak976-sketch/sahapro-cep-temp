@@ -113,7 +113,7 @@ jobs:
           /tmp/intake152-venv/bin/python tools/e2e/fuel_barter154.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python -m pip install Pillow==13.0.0
           /tmp/intake152-venv/bin/python tools/e2e/upgrade_mirror153.py --source-root .
-      - name: Assemble and test isolated v3.10.61 recovery candidate
+      - name: Assemble and test isolated v3.10.62 recovery candidate
         run: |
           set -euo pipefail
           candidate=/tmp/TEST-solo-recovery-${GITHUB_RUN_ID}
@@ -126,6 +126,6 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" || true; git worktree remove --force "$candidate"' EXIT
           /tmp/intake152-venv/bin/python tools/e2e/recovery_integrated162.py http://127.0.0.1:8898/
-          /tmp/intake152-venv/bin/python "$candidate/tools/e2e/upgrade_assistant159.py" --source-root "$candidate" --baseline-ref b8a49a2eb69e4d0175acde52097944762571ccf5 --baseline-version 'SAHAPRO SOLO v3.10.60' --artifacts /tmp/TEST-recovery-upgrade
+          /tmp/intake152-venv/bin/python "$candidate/tools/e2e/upgrade_assistant159.py" --source-root "$candidate" --baseline-ref c94e541c69402b453f942c103852cbc38d8bfa32 --baseline-version 'SAHAPRO SOLO v3.10.61' --artifacts /tmp/TEST-recovery-upgrade
       - name: Prove the application and source files were not rewritten during tests
         run: git diff --exit-code

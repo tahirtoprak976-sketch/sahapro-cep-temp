@@ -68,3 +68,6 @@ The ordinary runner now shares the journal. It persists the exact run intent aft
 
 ## Rebased release candidate v3.10.61
 All three CI suites passed on e991b568affbe744a8989c6eedfc42ff3ad7c2b6 before PR #332 was merged into production v3.10.60. Rebased onto b8a49a2eb69e4d0175acde52097944762571ccf5, preserving published fuel-statement, delivery, finance and manual-unit logic. Version and cache pins changed; candidate retests required. The old stage-recovery-release.mjs is historical evidence only, not an applicable release script. No production migration, deployment or grant.
+
+## v3.10.62 recovery candidate — integration with published unpriced reconciliation
+Candidate incorporates exact published v3.10.61 baseline c94e541c69402b453f942c103852cbc38d8bfa32 and preserves its unpriced PDF identity, customer/site/period scope and source-row protections. All prior recovery code, fuel statement/delivery, finance and schema8 protections remain. Unique combined worker cache contains both module graphs. CI must rerun on the exact committed candidate, including installed v3.10.61 upgrade and unpriced regressions. No production deployment, migration, grant or live phone recovery authorized. Hosted Supabase transport, operator approval and real phone readback remain gates.
