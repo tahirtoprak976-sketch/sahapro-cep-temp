@@ -1982,3 +1982,68 @@ jobs:
             /tmp/solo-tests.sha256
           if-no-files-found: warn
           retention-days: 3
+
+  recovered-legacy-regression:
+    # Separate job: do not consume or extend the existing 50-minute release gate.
+    runs-on: ubuntu-latest
+    container: node:24-bookworm
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      PYTHONUNBUFFERED: '1'
+      CHROMIUM_PATH: /usr/bin/chromium
+    steps:
+      - name: Check out the exact branch commit without saved credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Trust only the isolated checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install the same synthetic browser runtime as the release gate
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends chromium python3-venv fonts-liberation fonts-dejavu-core
+          python3 -m venv /tmp/solo-legacy-venv
+          /tmp/solo-legacy-venv/bin/python -m pip install --disable-pip-version-check playwright==1.62.0 reportlab==4.4.9 pypdf==6.10.0 Pillow==12.3.0
+      - name: Run every recovered legacy case and the unresolved-field confirmation UI
+        run: |
+          set -euo pipefail
+          sha256sum js/*.js sw.js tests/*.test.mjs tests/*.py tools/e2e/*.py tools/e2e/support/*.py tools/run-legacy-regressions.py > /tmp/solo-legacy-source.sha256
+          python3 -u - > /tmp/solo-legacy-http.log 2>&1 <<'PYCODE' &
+          from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+          class TestServer(ThreadingHTTPServer):
+              request_queue_size=256
+          TestServer(('127.0.0.1',8841),SimpleHTTPRequestHandler).serve_forever()
+          PYCODE
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          python3 - <<'PYCODE'
+          import time, urllib.request
+          for attempt in range(40):
+              try:
+                  urllib.request.urlopen('http://localhost:8841/index.html',timeout=1).close()
+                  break
+              except OSError:
+                  if attempt==39: raise
+                  time.sleep(.25)
+          PYCODE
+          /tmp/solo-legacy-venv/bin/python tools/run-legacy-regressions.py --report /tmp/solo-legacy-regressions/results.json
+          /tmp/solo-legacy-venv/bin/python tools/e2e/assistant_unknown_confirmation166.py http://localhost:8841/ 2>&1 | tee /tmp/solo-legacy-regressions/confirmation166.log
+          sha256sum --check /tmp/solo-legacy-source.sha256
+          git diff --exit-code -- js sw.js tests tools
+      - name: Retain complete synthetic results, including failures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: solo-recovered-legacy-${{ github.sha }}
+          path: |
+            /tmp/solo-legacy-regressions/
+            /tmp/solo-legacy-http.log
+            /tmp/solo-legacy-source.sha256
+          if-no-files-found: warn
+          retention-days: 3

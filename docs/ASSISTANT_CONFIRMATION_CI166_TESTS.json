@@ -1,0 +1,1587 @@
+{
+  "status": "PARTIAL",
+  "parent": "7ffb389672fe3f0dc4e868a77c8ff1b0c9138726",
+  "parentCi": {
+    "run": 48164107995,
+    "conclusion": "success",
+    "verifiedOn": "2026-12-11"
+  },
+  "baselineProof": {
+    "baseline": "7ffb389672fe3f0dc4e868a77c8ff1b0c9138726",
+    "isolatedModule": "js/assistant-confidence-ui.js",
+    "moduleSha256": "33fd61db576246dc810a9cb1043336647a95f680b18a7f70ef51f544bedd304a",
+    "sameTestSha256": "a233e4c07b13b55abf7d908c00b076163c7cc2c2d1e7a36b49c657c89325973d",
+    "baselineExit": 1,
+    "failsAtManualCardTargetCount": true,
+    "otherModules": "candidate bytes; only the original confidence UI module is restored",
+    "realGemini": false
+  },
+  "baselineOutput": "{\"scenario\": \"shared_material\", \"businessWrites\": 0, \"newCustomers\": 0, \"persistedRules\": 0, \"answerApiRequests\": 0, \"realGemini\": false, \"cards\": 6, \"pageErrors\": []}\nTraceback (most recent call last):\n  File \"/workspace/solo-phase2/tools/e2e/assistant_unknown_confirmation166.py\", line 49, in <module>\n    assert ('1 kart' if scenario=='manual_material_preserved' else '2 kart') in question.inner_text()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n",
+  "confirmation": [
+    {
+      "scenario": "shared_material",
+      "businessWrites": 0,
+      "newCustomers": 0,
+      "persistedRules": 0,
+      "answerApiRequests": 0,
+      "realGemini": false,
+      "cards": 6,
+      "pageErrors": []
+    },
+    {
+      "scenario": "manual_material_preserved",
+      "businessWrites": 0,
+      "newCustomers": 0,
+      "persistedRules": 0,
+      "answerApiRequests": 0,
+      "realGemini": false,
+      "cards": 6,
+      "pageErrors": []
+    }
+  ],
+  "legacy": [
+    {
+      "file": "bos_sonuc.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 38.987,
+      "log": "/tmp/phase5/sealed16/bos_sonuc.log",
+      "output": "  ✓ boş Gemini yanıtı açıkça söyleniyor (0 satır)\n  ✓ yerel okuma yıkım işini (tarih, müşteri, şantiye) ve eksik miktarı gösteriyor\n  ✓ 160 L yakıt satırı, eksik araç ve kaynak doğrulama notuyla\n  ✓ kayıt yazılmadı, 'bulunamadı' denmedi\n  ✓ WhatsApp biçimli yeni metin, düzeltme kutusu işaretliyken de yeni mesaj olarak gitti\n  ✓ iş formu tarih, müşteri, şantiye, iş türü dolu; miktar boş (['2026-09-05', '608c7b31-eed6-40e4-b95a-352f87d75375', 'cd6a0afb-78d0-4e33-bf18-c3bb9929648c', 'Yıkım', ''])\n  ✓ yakıt formu: 160 L, tarih dolu, kaynak boş (['160', '2026-09-05', ''])\n  ✓ kaynak seçilmeden yakıt kaydedilmedi\n  ✓ mesajdaki müşteri, mazot kuralı olmasa da listede seçilebilir (['— müşteriyi seçin —', 'Mustafa Bey'])\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "cfcb6c28075152b7e6b6657b2cc56e1523a6799a5001098542a5839476836818"
+    },
+    {
+      "file": "critic_photos.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 35.651,
+      "log": "/tmp/phase5/sealed16/critic_photos.log",
+      "output": "PASS extra photos never assigned; cancel writes nothing; explicit fileless confirmation saves without attachments\nPASS zero-photo packet never absorbs unrelated image; explicit removal rebuilds original message\nPASS missing bundle repaired by selecting exact two files, then both link to correct work\nPASS delayed photo repair preserves changed source, never auto-reads or saves stale work\nPASS mixed valid/revoked message does not attach rejected-origin image despite matching accepted count\nPASS 20-file driver packet imports all files, ten per correct work with exact file names\nPASS actual service-worker share-target retains 20 files and visibly blocks 21-file partial input\nPASS >20 picker selection visibly blocks processing; no Gemini calls or uncaught errors\n",
+      "logSha256": "670b40bb8d58c0923f8ea8e7f70be01f762550122a90e5fa8a906af9bdb4dfbd"
+    },
+    {
+      "file": "denetim.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 235.45,
+      "log": "/tmp/phase5/sealed16/denetim.log",
+      "output": "Kurulum: 2026-12-11\n1) Toplu ön denetim + düzeltme + tekrar Kaydet\n     ilk Kaydet: iş 0 gider 0 | seçiliydi 2\n  ✓ ön denetim: silinen araçla iş/gider yazılmadı (0, 0)\n  ✓ tekrar Kaydet aynı işi ikinci kez yazmadı (0)\n  ✓ ön denetim reddinde iki kontrol kartı da korundu\n  ✓ araç düzeltildi: aynı önizlemeden tek iş ve tek gider kaydedildi\n2) KDV %0\n  ✓ ayarlarda varsayılan KDV 0 kaydedildi (0)\n  ✓ boş KDV kaydedilmedi, sessizce 20 olmadı (0)\n  ✓ asistan elle fiyat: KDV %0 korundu (0)\n3) Fiyat kuralı güncelleme (eski kural KDV dahil)\n  ✓ kural tek ve 'KDV hariç 4000' oldu ([[4000, False, 20]])\n5) Gemini onay metni\n  ✓ onay metni müşteri listesi ve bakiyelerin de gittiğini söylüyor\n6) İnternetsiz\n  ✓ internetsiz iş kaydı yazıldı (veritabanı yerel)\n  ✓ internetsiz iş formu açıldı\n7) Şoför kodu doğrulama\n  ✓ unsigned: paket reddedildi, kart hiç oluşmadı ([])\n  ✓ unsigned: reddedilen paket Gemini'ye gitmedi\n  ✓ unsigned: 'yeni imzalı bağlantı' yolu gösterildi\n  ✓ unsigned: kayıt fonksiyonu doğrudan çağrılınca da yazılmadı (UNVERIFIED_DRIVER)\n  ✓ unsigned: doğrulanmamış şoför yakıtı da yazılmadı (UNVERIFIED_DRIVER)\n  ✓ unknown: paket reddedildi, kart hiç oluşmadı ([])\n  ✓ unknown: reddedilen paket Gemini'ye gitmedi\n  ✓ unknown: 'yeni imzalı bağlantı' yolu gösterildi\n  ✓ unknown: kayıt fonksiyonu doğrudan çağrılınca da yazılmadı (UNVERIFIED_DRIVER)\n  ✓ unknown: doğrulanmamış şoför yakıtı da yazılmadı (UNVERIFIED_DRIVER)\n  ✓ imzalı paket: kart işaretli geldi ([True])\n  ✓ şoför kaydı kimliği sonradan değiştirilemez (engellendi)\n  ✓ iptal edilmiş bağlantı: kod ve mesajdaki yazı işlenmedi, kart yok ([])\n8) İmzalı fiş sonradan değişti\n  ✓ imzalı şoför işi kaydedildi\n  ✓ imzalanan içerik saklandı (4)\n  ✓ PDF imzalanan miktarı (4) gösteriyor, sonradan yazılan 6'yı değil\n  ✓ PDF'de imzalanmamış miktar yok\n  ✓ iş detayında 'imzadan sonra değişti' uyarısı\n  ✓ Veri Sağlığı imza sonrası değişikliği gösteriyor\n  ✓ eski imzalı iş: 'imza anındaki içerik doğrulanamıyor' bildirildi\n  ✓ eski imzalı iş: 'İmzalı fiş PDF' düğmesi yok (eski imza + güncel içerik basılamaz)\n  ✓ eski imzalı iş: revizyon (yeniden imza) fişi yolu var\n9) Yedek gizli bilgiler\n  ✓ şifresiz yedekte şoför bağlantı anahtarı yok ({'pl': False, 'en': True, 'pin': False, 'leak': False, 'gk': False})\n  ✓ şifreli yedekte şoför bağlantıları var (yeni telefonda imzalar doğrulanır)\n  ✓ PIN özeti ve Gemini anahtarı hiçbir yedekte yok\n10) İşlem kimliği\n  ✓ ilk kayıt yazıldı (1)\n  ✓ aynı mesaj tekrar: 'bu satır zaten kaydedildi' soruldu\n  ✓ aynı mesaj tekrar: iş yeniden oluşturulmadı (1)\n  ✓ eksik fotoğraf mevcut işe eklendi (1)\n  ✓ üçüncü kez: iş ve fotoğraf tek (1, 1)\n  ✓ aynı kimlik + farklı içerik: çakışma, yazılmadı (1)\n  ✓ kullanıcı 'ayrı kayıt' derse yazılır (2)\n  ✓ iki sekme aynı anda: iş bir kez yazıldı (1)\n11) Gemini yerel sınır\n  ✓ sayaç gerçek ağ isteği sayısıyla aynı (12 / 12)\n  ✓ sınır doluyken istek gönderilmedi ve söylendi (0)\n  ✓ sınır doluyken imzalı şoför kaydı yerelde işlendi (Gemini'siz)\n12) Eşzamanlı düzenleme\n  ✓ eski sekme yeni değişikliği ezmedi (miktar 7)\n  ✓ çakışmada karşılaştırma + yenileme sunuldu\n  ✓ aynı form iki kez onaylanamadı (['fulfilled', 'rejected:STALE'])\n  ✓ alan düzeyinde: farklı alanlar korunur, aynı alan ezilmez (['not A', 'not B', 'STALE', 'not A'])\n13) Alan bağımlılığı\n  ✓ miktar ve fiyat ayrı sekmelerde: birleşti, tutar yeniden hesaplandı ([5, 1500, 7500], [5, 1500, 7500])\n  ✓ müşteri ↔ şantiye bağlı: otomatik birleştirilmedi (STALE)\n  ✓ miktar ↔ birim bağlı: otomatik birleştirilmedi (STALE)\n  ✓ bağımsız notlar birleşti (BİRLEŞTİ)\n14) İki benzer gerçek iş\n  ✓ aynı satır iki kez yazılmış mesaj: iki ayrı iş (2)\n  ✓ aynı mesaj yeniden gönderildi: yine iki iş (tekrar yazılmadı) (2)\n\nsayfa hataları: []\n  ✓ sayfa hatası yok\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "9fde3c86c13d74ce8bd1a9318de9adfcc672ed4b34b191238ce264d495032d98"
+    },
+    {
+      "file": "field_stream.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 8.656,
+      "log": "/tmp/phase5/sealed16/field_stream.log",
+      "output": "PASS mobile stream: mixed records, pagination, units, filters, reload, detail route, invalid/empty date, XSS, offline, zero writes\n",
+      "logSha256": "37f19e40c987b9fdc2996f9065cf24dd29cdb22f2dbcee2a4b6e202f411ce562"
+    },
+    {
+      "file": "gorunum.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 29.62,
+      "log": "/tmp/phase5/sealed16/gorunum.log",
+      "output": "  ✓ günlük özet ve asistan girişleri ilk ekranda ({'x': 14, 'y': 166.734375, 'width': 332, 'height': 401.109375})\n  ✓ güncel ana sayfanın üç işlem girişi var\n  ✓ ana ekran açılışı yapay zekâ çağrısı yapmadı\n  ✓ yüzen asistan düğmesi yok (içeriği örtmez)\n  ✓ alt menüde ASİSTAN, 360 px'te taşma yok ({'t': 'ANA SAYFA İŞLER ASİSTAN FİŞLER FİNANS DAHA FAZLA', 'out': 0, 'sw': 360, 'w': 360})\n  ✓ anahtar yokken metin asistana taşındı, istek gitmedi\n  ✓ anahtar varken de ana ekran açılışı istek yapmadı\n  ✓ 'Asistana gönder' tek istek (1)\n  ✓ en yeni tarih üstte, sayılar doğru (['16 Ekim 2026 · Cuma | 25 iş', '15 Ekim 2026 · Perşembe | 10 iş'])\n  ✓ müşteri adı üst satırda, miktar ve birim görünüyor\n  ✓ devamında grup bölünmeden; tarihsiz en altta (['14 Ekim 2026 · Çarşamba | 1 iş', 'Tarih belirtilmemiş | 1 iş'])\n  ✓ aramada tarih grupları korunuyor\n  ✓ en alttaki iş sabit düğmenin/menünün üstünde görünüyor ({'lastBottom': 265, 'barTop': 678})\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "95aeb3e3364b65b413c878f88e97852421521f3370668439c5d62bc8d983c808"
+    },
+    {
+      "file": "geri_donus.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 39.646,
+      "log": "/tmp/phase5/sealed16/geri_donus.log",
+      "output": "1) v3.9.05 ile veri: SAHAPRO SOLO v3.10.59\n     yedek parçası: 1\n     unsupported old binary: Güncelle → güncelle\n     unsupported old binary: yüklenen sürüm SAHAPRO SOLO v3.9.04 · önbellekler ['sahapro-solo-v3-20261017-denetim-1']\n  ✓ real historical assets loaded\n  ✓ old DB API refuses schema8 instead of lowering its version\n  ✓ old binary rejects every newer-schema backup part; no conversion or writes\n     return to supported candidate: Güncelle → güncelle\n     return to supported candidate: yüklenen sürüm SAHAPRO SOLO v3.10.59 · önbellekler ['sahapro-solo-v3-20261206-manual-units-161-batch-intelligence162-hybrid163-driver164-reselect165-confirm166']\n  ✓ candidate restored through real service worker update\n  ✓ all records/meta/drafts/original attachments unchanged across refused downgrade and return\n  ✓ unverified driver ID still rejected without business writes\n  ✓ owned write receipt survives return; undo removes only its own TEST card\n  ✓ no uncaught browser errors: []\n\nSONUÇ: BAŞARILI · geri dönüş bedeli: 0 madde\n",
+      "logSha256": "c5c93619db0db0f795c273db25742ee2de7b4af818edbee9576e1e601b4e7244"
+    },
+    {
+      "file": "is_pano.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 16.859,
+      "log": "/tmp/phase5/sealed16/is_pano.log",
+      "output": "  ✓ üç sekme; Özet açık\n  ✓ tahmini kâr = gelir − gider ('TAHMİNİ KÂR (KDV HARİÇ)\\n172.183 ₺\\n▲ Kârda · %51\\nGelir 336.000 ₺ − gider 163.817 ₺ · gelir tahmini\\nTahsilat\\n60.')\n  ✓ tahsilat ilerlemesi tahmini hakedişe göre\n  ✓ göstergeler: 42 sefer, 56 saat, 7 gün (['42 Sefer', '420 m³ tahmini', '56 Makine saati', '7 Çalışılan gün'])\n  ✓ gelir–gider tablosu kalemleriyle; şantiye gideri 2.400\n  ✓ işçilik = 7 gün × (3.000 yevmiye + 52.000/26) (35.000)\n  ✓ günlük grafikte güne dokununca değer\n  ✓ araç tablosu (2 araç, mazot L ve TL)\n  ✓ 360 px taşma yok ({'sw': 360, 'w': 360})\n  ✓ Sefer ve m³ sekmesi\n  ✓ Sözleşme sekmesi: anlaşma ve ölçüm\n  ✓ seçili sekme yenileyince korunuyor\n  ✓ iş listesinde tahmini kâr\n  ✓ pano hiçbir kayıt yazmadı\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "0206d91a0d0fab72fdc1da373cb9ba2a7b025d243b0d25fcb8634560f03e53a6"
+    },
+    {
+      "file": "research_integrity.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 12.63,
+      "log": "/tmp/phase5/sealed16/research_integrity.log",
+      "output": "REPRODUCED old separate-read mixture: {'before': 'RESEARCH-0', 'after': 'RESEARCH-1', 'mixed': True}\nPASS 30 concurrent snapshot/write interleavings: records, photos and settings agree\nPASS full/partitioned backup remains fixed during later writes; excluded PDF is disclosed\nPASS encrypted snapshot restores consistent records and original file to separate browser\nPASS changed edit form survives worker activation/update cancel; original record unchanged\nPASS actual assistant preview and photo survive worker activation and canceled update\nPASS active backup blocks reload without discarding preview\nPASS explicit discard confirmation permits deliberate reload\nPASS duplicate backup blocked; canceled share retains old timestamp and releases busy lock\nPASS completed share records handoff, never claims external delivery; status refresh reflects actual method\nPASS real offline archive ZIP contains every file with unique paths and manifest; archive does not advance restore-backup timestamp\nPASS storage coverage/status panel on mobile widths; no AI requests/page errors\n",
+      "logSha256": "c5cbf759d43279c9ca36e45b09114c7ee69ec47f53eec759461a76c96e512dfe"
+    },
+    {
+      "file": "review_consistency.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 29.479,
+      "log": "/tmp/phase5/sealed16/review_consistency.log",
+      "output": "PASS home/list/cari/overview agree on two missing prices; zero/locked/finalized/fuel/internal jobs protected; no writes\nPASS home opens the resumable PDF; deleted targets remain pending, wrong-kind links require review; no AI or business writes\nPASS stale group containing a draft claim is rejected atomically; deliberate zero, new job, linked job and audit remain unchanged\nPASS fresh unlinked job gets exactly 201 only after explicit confirmation; all other records unchanged\nPASS correctly completed rows clear the home task and PDF queue together; no browser errors or external AI calls\n",
+      "logSha256": "55c93cba054800139c87b26e23e82d9e9abdbb7d3004b632de8fbe8960b06004"
+    },
+    {
+      "file": "sim.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 473.686,
+      "log": "/tmp/phase5/sealed16/sim.log",
+      "output": "Kurulum: bugün 2026-12-11 · şoförler ['TEST Operatör 0', 'TEST Operatör 1', 'TEST Operatör 2']\n  ✓ TEST Operatör 0: şoför uygulaması açıldı\n  ✓ TEST Operatör 1: şoför uygulaması açıldı\n  ✓ TEST Operatör 2: şoför uygulaması açıldı\nGün 2026-12-08\n     şoför telefonunda gönderilmemiş: ['w:B1001', 'w:B1002', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 0: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 0: patron işledi (3 kart) → ✓ Kaydedildi: 2 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 0: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1003', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 1: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 1: patron işledi (2 kart) → ✓ Kaydedildi: 1 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 1: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1004', 'w:B1005', 'w:B1006', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 2: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 2: patron işledi (4 kart) → ✓ Kaydedildi: 3 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 2: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\nGün 2026-12-09\n     şoför telefonunda gönderilmemiş: ['w:B1007', 'w:B1008', 'w:B1009', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 0: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 0: patron işledi (4 kart) → ✓ Kaydedildi: 3 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 0: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1010', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 1: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 1: patron işledi (2 kart) → ✓ Kaydedildi: 1 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 1: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1011', 'w:B1012', 'w:B1013'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 2: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 2: patron işledi (3 kart) → ✓ Kaydedildi: 3 iş. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  İş kaydın\n  ✓ TEST Operatör 2: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\nGün 2026-12-10\n     şoför telefonunda gönderilmemiş: ['w:B1014'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 0: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 0: patron işledi (1 kart) → ✓ Kaydedildi: 1 iş. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  İş kaydın\n  ✓ TEST Operatör 0: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1015', 'w:B1016', 'w:B1017', 'f:'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 1: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 1: patron işledi (4 kart) → ✓ Kaydedildi: 3 iş, 1 yakıt. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  \n  ✓ TEST Operatör 1: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n     şoför telefonunda gönderilmemiş: ['w:B1018'] → gönderimden sonra kalan 0 | toast: [\"Paylaşım ekranı açıldı — WhatsApp'ta gönderildiğini kontrol edin. Gitmediyse tekrar paylaşın.\"]\n  ✓ TEST Operatör 2: Patrona gönder → mesaj + 1 fotoğraf\n  ✓ TEST Operatör 2: patron işledi (1 kart) → ✓ Kaydedildi: 1 iş. Kayıt sonucu  Doğrulanan kayıtları açıp inceleyebilirsiniz.  İş kaydın\n  ✓ TEST Operatör 2: aynı mesaj tekrar yapıştırıldı → çift kayıt yok (0 kart seçiliydi)\n  ✓ iş sayısı: beklenen 18, kayıtta 18\n  ✓ yakıt kaydı: beklenen 6, kayıtta 6\n  ✓ depo stoku 4160 L = 5000 − 840\n  ✓ iş fişi fotoğrafları kayda bağlandı (9)\n  ✓ TEST annual plan explicitly approved; no unsigned signed archive\n  ✓ unapproved TEST annual request remains draft, never an approved leave\n  ✓ onaysız formun günleri puantaja yazılmadı\n  ✓ mazot faturası: KDV dahil 90,19 ₺/L, fotoğraf bağlı ([90.19, 450950, 1])\n  ✓ Soner gider+arıza gönderdi (2 fotoğraf)\n  ✓ patron gider + arızayı kaydetti → ✓ Kaydedildi: 1 gider, 1 arıza/bakım. Kayıt sonucu  Doğrulanan kayıtları açıp in\n  ✓ gider: Soner cebinden, iade bekliyor, fiş bağlı ([True, 'Bekliyor', 1])\n  ✓ arıza: Soner cebinden, iade bekliyor, fotoğraf bağlı ([True, 'Bekliyor', 1])\n  ✓ puantajda Soner'in cebinden ödediği masraflar iade olarak görünüyor\n  ✓ Soner'in 2026-12 maaşı kapatıldı (tahakkuk 1)\n  ✓ yanlış iş kaydedildi\n  ✓ geri alındı → iş sayısı eski haline döndü (18 / 18)\n  ✓ geri alınan şoför kaydı yeniden yapıştırılınca tekrar alınabiliyor\n  ✓ fiyat kuralı tüm şoför işlerine uygulandı (19/19)\n  ✓ tahsilat kartı finansal onay için işaretsiz geldi\n  ✓ tahsilat kasaya ve cariye birer kez yazıldı ([1, 25000, 1, -25000])\n  ✓ hakediş kesinleşti: 12 iş, 151200 ₺ cariye bir kez yazıldı\n  ✓ eLogo faturası: müşteri bulundu, faturasız işlerin toplamı faturayla tutuyor\n  ✓ eLogo: 7/7 iş faturalandı, belge 1 kez kaydedildi\n  ✓ döküm hesabı: yatırılan 100000 − düşen 0 = kalan 100000 (0 döküm)\n  ✓ WhatsApp dışa aktarımı okundu: 1 gün, sohbet ('tamam 👍') atlandı\n  ✓ WhatsApp toplu: şoför işi kaydedildi\n  ✓ aynı sohbet tekrar seçildiğinde işlenmiş gün çıkmıyor\n  ✓ iki sekme aynı mesajı aynı anda kaydetti → iş 1 kez yazıldı (1)\n  ✓ Veri Sağlığı: 0 hata, 0 uyarı\n  ✓ şifreli yedek yeni telefona geri yüklendi (ok)\n  ✓ geri yükleme birebir (kayıt ve dosya sayıları, dosya baytları) \n  ✓ yeni telefonda Veri Sağlığı: 0 hata []\n  ✓ sayfa hataları: []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "0ffd144317a60eeab58a60ffa2cfdc1df283b5750c3d26bfa50c3319c1bb62a8"
+    },
+    {
+      "file": "ses.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 34.657,
+      "log": "/tmp/phase5/sealed16/ses.log",
+      "output": "  ✓ ilk ses kaydında veri aktarımı açıkça yazıyor\n  ✓ Vazgeç → kayıt başlamadı\n  ✓ onaydan sonra kayıt başladı (⏹ Kaydı bitir)\n  ✓ ikinci kayıtta açıklama tekrar sorulmuyor\n  ✓ duyulan komut öneri olarak geldi; kendiliğinden açılmadı\n  ✓ öneriye dokununca müşteri kartı açıldı\n  ✓ cevap kendiliğinden sesli okunmadı\n  ✓ '🔊 Sesli oku'ya dokununca okundu (['Hak edilen 0 L · alınan 0 L · kalan mazot alacağı 0 L. Dönem: tüm zamanlar, bugün itibarıyla. Kaynak: işlerdeki litre hakkı ve \"müşteri verdi\" yakıt / depo girişleri. TL bakiyeye dahil değildir.'])\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "ffc723f86d42c23eaeca6d341060b0f835bad5a6c28de79c3240f6612bf49d35"
+    },
+    {
+      "file": "t105.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 12.288,
+      "log": "/tmp/phase5/sealed16/t105.log",
+      "output": "önce: ['Kayıt · dosya · bağlantı denetimi', '2 hata']\nsonra: ['Kayıt · dosya · bağlantı denetimi', 'Her şey tutarlı']\nERR []\n",
+      "logSha256": "38a81ec3a36167bfa6c645c74ff2a04542ebdc92aac2819b8ecd26cb0b7247cf"
+    },
+    {
+      "file": "ultimate.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 17.231,
+      "log": "/tmp/phase5/sealed16/ultimate.log",
+      "output": "PASS period metrics, separate units, payroll-inclusive cost, fuel-only accounting, PDF pending and escaped names\nPASS chart-to-source links, missing-price inspector, invalid range hides stale metrics, refresh writes no entity/audit\nPASS explicitly zero-priced and fuel-only works excluded from missing-price list\nPASS searchable task guide, unsent examples, local answer without Gemini, cancel preserves draft\nPASS file attachments never silently enter local example; explicit clear; offline answer with no data writes\nPASS failed read shows no false zero metrics; retry recovers actual records\nPASS 320/360/768/1280 widths without page overflow; no page errors or Gemini calls\n",
+      "logSha256": "43b0a8ef7807cbca51b7a2c5c2ba2c171fcadd9355707ffa36261366e9491fc4"
+    },
+    {
+      "file": "ultimate_offline.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 6.373,
+      "log": "/tmp/phase5/sealed16/ultimate_offline.log",
+      "output": "PASS real SW install + fully offline document reload: overview, new modules, guide and local answer; no page errors\n",
+      "logSha256": "8790f2ba815382b0fbef352643fe5eaa7e915f6a59d2405e57e280fcfaa45883"
+    },
+    {
+      "file": "yedek_matris.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 32.01,
+      "log": "/tmp/phase5/sealed16/yedek_matris.log",
+      "output": "set A parça: 6 · set B parça: 6\n  ✓ küçük parça bütçesiyle çok parçalı set üretildi\n  ✓ doğru sırayla: set tamamlandı, 12 ek (12)\n     ara durum (1. parçadan sonra): Yedek seti TAMAMLANMADI: 1/6 parça yüklendi; eksik parça: 2, 3, 4, 5, 6. 5 kaydın eki bekleniyor.\n  ✓ ara parçada 'tamamlandı' denmedi\n  ✓ aynı parça tekrar: hiçbir şey değişmedi\n  ✓ 2. parça önce: reddedildi, 1. parça istendi\n  ✓ yanlış setin parçası reddedildi (Bu, bir yedek setinin 2/6. parçası; bu setin 1. parçası bu telefonda yüklenmemiş)\n  ✓ eksik parça: Veri Sağlığı 'tamamlanmadı' hatası (['Yedek geri yüklemesi tamamlanmadı: 2/6 parça | Eksik parça: 2, 4, 5, 6 · eki bekleyen kayıt: 5 · yedek tarihi 2026-12-11'])\n  ✓ bozuk parça (flip): reddedildi, hiçbir şey yazılmadı (Yedek şifresi yanlış)\n  ✓ bozuk parça (dropatt): reddedildi, hiçbir şey yazılmadı (Parça eksik ya da bozuk: 2 ek olmalı, 1 var)\n  ✓ bozuk parça (trunc): reddedildi, hiçbir şey yazılmadı (Ek bozuk (f50.pdf): 334682 bayt olmalı, 334677 geldi)\n  ✓ yeniden açılıştan sonra eksik parça yüklendi → set tamamlandı (12 ek)\n  ✓ iki sekme aynı parça: bir kez uygulandı ([False, 'Bu parça az önce başka bir ekranda yükle'])\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "0024fc8ec8a663f7583492ad1b408a3a48218dee5816bb2c7f3df366e687ec9e"
+    },
+    {
+      "file": "yonetim.py",
+      "exit": 0,
+      "failedChecks": false,
+      "pass": true,
+      "seconds": 22.087,
+      "log": "/tmp/phase5/sealed16/yonetim.log",
+      "output": "  ✓ dikkat isteyen işler: neden ve sonraki adımla\n  ✓ ana sayfa kayıt yazmadı / AI çağırmadı\n  ✓ 14 günlük grafik; bugün2 iş (11.12.2026 → 11.12.2026: 2 iş)\n  ✓ dönem birimleri ayrı; saat ile sefer toplanmadı\n  ✓ bugünün çubuğu iki doğru kaynak işi açtı\n  ✓ 360px taşma yok\n  ✓ hak1575 L / alınan525 L / kalan1050 L; TL’den ayrı\n  ✓ müşterisiz iş kaynağı açıldı (1 iş)\n  ✓ mazot sorusu kayıtlardan cevaplandı\n  ✓ bugün araçlar: birimler ayrı (TEST Kamyonet: 2 iş (4 saat, 21 sefer). Birimler ayrı sayıldı.\nRakamı uygulama k)\n  ✓ cevaplar Gemini'ye gitmedi, kayıt değişmedi\n  ✓ sayfa hatası yok []\n\nSONUÇ: BAŞARILI\n",
+      "logSha256": "046e50597b512de16905d4892d1d11292bfdde886b4ab042be2080986b2a32cf"
+    }
+  ],
+  "node": [
+    {
+      "file": "tests/ai-assist.test.mjs",
+      "exit": 0,
+      "seconds": 1.594
+    },
+    {
+      "file": "tests/ai-gemini.test.mjs",
+      "exit": 0,
+      "seconds": 0.791
+    },
+    {
+      "file": "tests/ai-trust.test.mjs",
+      "exit": 0,
+      "seconds": 0.287
+    },
+    {
+      "file": "tests/anlama.test.mjs",
+      "exit": 0,
+      "seconds": 1.427
+    },
+    {
+      "file": "tests/approved-batch150.test.mjs",
+      "exit": 0,
+      "seconds": 0.734
+    },
+    {
+      "file": "tests/approved-ledger150.test.mjs",
+      "exit": 0,
+      "seconds": 0.59
+    },
+    {
+      "file": "tests/approved-operations142.test.mjs",
+      "exit": 0,
+      "seconds": 0.58
+    },
+    {
+      "file": "tests/assistant-actions.test.mjs",
+      "exit": 0,
+      "seconds": 0.772
+    },
+    {
+      "file": "tests/assistant-agent-provider.test.mjs",
+      "exit": 0,
+      "seconds": 0.943
+    },
+    {
+      "file": "tests/assistant-agent.test.mjs",
+      "exit": 0,
+      "seconds": 0.597
+    },
+    {
+      "file": "tests/assistant-audit123.test.mjs",
+      "exit": 0,
+      "seconds": 0.774
+    },
+    {
+      "file": "tests/assistant-audit80.test.mjs",
+      "exit": 0,
+      "seconds": 1.58
+    },
+    {
+      "file": "tests/assistant-batch.test.mjs",
+      "exit": 0,
+      "seconds": 0.202
+    },
+    {
+      "file": "tests/assistant-capacity94.test.mjs",
+      "exit": 0,
+      "seconds": 0.324
+    },
+    {
+      "file": "tests/assistant-confidence100.test.mjs",
+      "exit": 0,
+      "seconds": 1.609
+    },
+    {
+      "file": "tests/assistant-context111.test.mjs",
+      "exit": 0,
+      "seconds": 1.112
+    },
+    {
+      "file": "tests/assistant-conversation.test.mjs",
+      "exit": 0,
+      "seconds": 0.293
+    },
+    {
+      "file": "tests/assistant-customer.test.mjs",
+      "exit": 0,
+      "seconds": 0.16
+    },
+    {
+      "file": "tests/assistant-daily-gold159.test.mjs",
+      "exit": 0,
+      "seconds": 0.529
+    },
+    {
+      "file": "tests/assistant-docs.test.mjs",
+      "exit": 0,
+      "seconds": 0.392
+    },
+    {
+      "file": "tests/assistant-document124.test.mjs",
+      "exit": 0,
+      "seconds": 0.212
+    },
+    {
+      "file": "tests/assistant-economy159.test.mjs",
+      "exit": 0,
+      "seconds": 0.322
+    },
+    {
+      "file": "tests/assistant-fallback.test.mjs",
+      "exit": 0,
+      "seconds": 0.605
+    },
+    {
+      "file": "tests/assistant-finance99.test.mjs",
+      "exit": 0,
+      "seconds": 0.367
+    },
+    {
+      "file": "tests/assistant-fixture-name-guard.test.mjs",
+      "exit": 0,
+      "seconds": 0.776
+    },
+    {
+      "file": "tests/assistant-gold.test.mjs",
+      "exit": 0,
+      "seconds": 0.439
+    },
+    {
+      "file": "tests/assistant-hub110.test.mjs",
+      "exit": 0,
+      "seconds": 0.38
+    },
+    {
+      "file": "tests/assistant-hybrid162.test.mjs",
+      "exit": 0,
+      "seconds": 8.511
+    },
+    {
+      "file": "tests/assistant-independent161.test.mjs",
+      "exit": 0,
+      "seconds": 0.286
+    },
+    {
+      "file": "tests/assistant-integrity149.test.mjs",
+      "exit": 0,
+      "seconds": 0.389
+    },
+    {
+      "file": "tests/assistant-large-batch98.test.mjs",
+      "exit": 0,
+      "seconds": 8.791
+    },
+    {
+      "file": "tests/assistant-large-task98.test.mjs",
+      "exit": 0,
+      "seconds": 0.399
+    },
+    {
+      "file": "tests/assistant-measure-alignment.test.mjs",
+      "exit": 0,
+      "seconds": 0.131
+    },
+    {
+      "file": "tests/assistant-mobile112.test.mjs",
+      "exit": 0,
+      "seconds": 0.032
+    },
+    {
+      "file": "tests/assistant-operations.test.mjs",
+      "exit": 0,
+      "seconds": 0.149
+    },
+    {
+      "file": "tests/assistant-photo-date-source-regression.test.mjs",
+      "exit": 0,
+      "seconds": 0.238
+    },
+    {
+      "file": "tests/assistant-question-identity.test.mjs",
+      "exit": 0,
+      "seconds": 0.216
+    },
+    {
+      "file": "tests/assistant-real-messages.test.mjs",
+      "exit": 0,
+      "seconds": 1.778
+    },
+    {
+      "file": "tests/assistant-real-source-regression.test.mjs",
+      "exit": 0,
+      "seconds": 0.88
+    },
+    {
+      "file": "tests/assistant-resilience113.test.mjs",
+      "exit": 0,
+      "seconds": 0.585
+    },
+    {
+      "file": "tests/assistant-review3981.test.mjs",
+      "exit": 0,
+      "seconds": 0.144
+    },
+    {
+      "file": "tests/assistant-rules.test.mjs",
+      "exit": 0,
+      "seconds": 0.549
+    },
+    {
+      "file": "tests/assistant-source-integrity161.test.mjs",
+      "exit": 0,
+      "seconds": 1.616
+    },
+    {
+      "file": "tests/assistant-source-vehicle-type.test.mjs",
+      "exit": 0,
+      "seconds": 0.056
+    },
+    {
+      "file": "tests/assistant-task-center.test.mjs",
+      "exit": 0,
+      "seconds": 0.221
+    },
+    {
+      "file": "tests/assistant-task-files-empty.test.mjs",
+      "exit": 0,
+      "seconds": 0.06
+    },
+    {
+      "file": "tests/assistant-task.test.mjs",
+      "exit": 0,
+      "seconds": 0.376
+    },
+    {
+      "file": "tests/assistant-turn.test.mjs",
+      "exit": 0,
+      "seconds": 0.089
+    },
+    {
+      "file": "tests/assistant-workflow.test.mjs",
+      "exit": 0,
+      "seconds": 0.179
+    },
+    {
+      "file": "tests/assistant-workspace.test.mjs",
+      "exit": 0,
+      "seconds": 0.111
+    },
+    {
+      "file": "tests/assistant-workspace109.test.mjs",
+      "exit": 0,
+      "seconds": 0.09
+    },
+    {
+      "file": "tests/assistant.test.mjs",
+      "exit": 0,
+      "seconds": 0.555
+    },
+    {
+      "file": "tests/attachment-safety.test.mjs",
+      "exit": 0,
+      "seconds": 0.294
+    },
+    {
+      "file": "tests/attention.test.mjs",
+      "exit": 0,
+      "seconds": 0.264
+    },
+    {
+      "file": "tests/backup-crypt.test.mjs",
+      "exit": 0,
+      "seconds": 7.488
+    },
+    {
+      "file": "tests/backup-intake152.test.mjs",
+      "exit": 0,
+      "seconds": 0.587
+    },
+    {
+      "file": "tests/backup-parts.test.mjs",
+      "exit": 0,
+      "seconds": 1.491
+    },
+    {
+      "file": "tests/brief.test.mjs",
+      "exit": 0,
+      "seconds": 0.157
+    },
+    {
+      "file": "tests/bulk-entry.test.mjs",
+      "exit": 0,
+      "seconds": 0.265
+    },
+    {
+      "file": "tests/bulk-pricing153.test.mjs",
+      "exit": 0,
+      "seconds": 0.094
+    },
+    {
+      "file": "tests/bulk-vehicle156.test.mjs",
+      "exit": 0,
+      "seconds": 0.077
+    },
+    {
+      "file": "tests/business-overview.test.mjs",
+      "exit": 0,
+      "seconds": 0.082
+    },
+    {
+      "file": "tests/business-priorities.test.mjs",
+      "exit": 0,
+      "seconds": 0.085
+    },
+    {
+      "file": "tests/cari-vat.test.mjs",
+      "exit": 0,
+      "seconds": 0.053
+    },
+    {
+      "file": "tests/cashflow.test.mjs",
+      "exit": 0,
+      "seconds": 0.063
+    },
+    {
+      "file": "tests/central-mirror153.test.mjs",
+      "exit": 0,
+      "seconds": 0.096
+    },
+    {
+      "file": "tests/central-shadow-cli151.test.mjs",
+      "exit": 0,
+      "seconds": 0.317
+    },
+    {
+      "file": "tests/central-shadow151.test.mjs",
+      "exit": 0,
+      "seconds": 0.227
+    },
+    {
+      "file": "tests/collect.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/command-dates.test.mjs",
+      "exit": 0,
+      "seconds": 0.071
+    },
+    {
+      "file": "tests/command-router.test.mjs",
+      "exit": 0,
+      "seconds": 0.101
+    },
+    {
+      "file": "tests/command-selection.test.mjs",
+      "exit": 0,
+      "seconds": 0.098
+    },
+    {
+      "file": "tests/commercial-desk130.test.mjs",
+      "exit": 0,
+      "seconds": 0.077
+    },
+    {
+      "file": "tests/contract-extra-rates.test.mjs",
+      "exit": 0,
+      "seconds": 0.055
+    },
+    {
+      "file": "tests/contract-personal-expense139.test.mjs",
+      "exit": 0,
+      "seconds": 0.326
+    },
+    {
+      "file": "tests/contract-read.test.mjs",
+      "exit": 0,
+      "seconds": 0.076
+    },
+    {
+      "file": "tests/cost-review145.test.mjs",
+      "exit": 0,
+      "seconds": 0.09
+    },
+    {
+      "file": "tests/costs.test.mjs",
+      "exit": 0,
+      "seconds": 0.051
+    },
+    {
+      "file": "tests/customer-ambiguity.test.mjs",
+      "exit": 0,
+      "seconds": 0.174
+    },
+    {
+      "file": "tests/customer-desk.test.mjs",
+      "exit": 0,
+      "seconds": 0.067
+    },
+    {
+      "file": "tests/customer-directory.test.mjs",
+      "exit": 0,
+      "seconds": 0.054
+    },
+    {
+      "file": "tests/customer-followup148.test.mjs",
+      "exit": 0,
+      "seconds": 0.076
+    },
+    {
+      "file": "tests/customer-fuel-chart.test.mjs",
+      "exit": 0,
+      "seconds": 0.072
+    },
+    {
+      "file": "tests/customer-fuel.test.mjs",
+      "exit": 0,
+      "seconds": 0.121
+    },
+    {
+      "file": "tests/customer-open-item-privacy.test.mjs",
+      "exit": 0,
+      "seconds": 0.062
+    },
+    {
+      "file": "tests/customer-paid-contract126.test.mjs",
+      "exit": 0,
+      "seconds": 0.077
+    },
+    {
+      "file": "tests/customer-paid-fuel126.test.mjs",
+      "exit": 0,
+      "seconds": 0.07
+    },
+    {
+      "file": "tests/customer-panel.test.mjs",
+      "exit": 0,
+      "seconds": 0.075
+    },
+    {
+      "file": "tests/customer-performance.test.mjs",
+      "exit": 0,
+      "seconds": 0.145
+    },
+    {
+      "file": "tests/customer-report.test.mjs",
+      "exit": 0,
+      "seconds": 0.07
+    },
+    {
+      "file": "tests/customer-sites144.test.mjs",
+      "exit": 0,
+      "seconds": 0.062
+    },
+    {
+      "file": "tests/customer-workspace134.test.mjs",
+      "exit": 0,
+      "seconds": 0.091
+    },
+    {
+      "file": "tests/daily-review126.test.mjs",
+      "exit": 0,
+      "seconds": 0.096
+    },
+    {
+      "file": "tests/date-groups.test.mjs",
+      "exit": 0,
+      "seconds": 0.048
+    },
+    {
+      "file": "tests/day-close.test.mjs",
+      "exit": 0,
+      "seconds": 0.12
+    },
+    {
+      "file": "tests/day-summary.test.mjs",
+      "exit": 0,
+      "seconds": 0.121
+    },
+    {
+      "file": "tests/deal-chain.test.mjs",
+      "exit": 0,
+      "seconds": 0.032
+    },
+    {
+      "file": "tests/digital-slip-work.test.mjs",
+      "exit": 0,
+      "seconds": 0.035
+    },
+    {
+      "file": "tests/doc-dedupe.test.mjs",
+      "exit": 0,
+      "seconds": 0.06
+    },
+    {
+      "file": "tests/doc-owner-info.test.mjs",
+      "exit": 0,
+      "seconds": 0.053
+    },
+    {
+      "file": "tests/doc-vehicle.test.mjs",
+      "exit": 0,
+      "seconds": 0.059
+    },
+    {
+      "file": "tests/document-link.test.mjs",
+      "exit": 0,
+      "seconds": 0.185
+    },
+    {
+      "file": "tests/driver-bundle.test.mjs",
+      "exit": 0,
+      "seconds": 0.15
+    },
+    {
+      "file": "tests/driver-cash-context.test.mjs",
+      "exit": 0,
+      "seconds": 0.048
+    },
+    {
+      "file": "tests/driver-customer-cash.test.mjs",
+      "exit": 0,
+      "seconds": 0.155
+    },
+    {
+      "file": "tests/driver-delivery.test.mjs",
+      "exit": 0,
+      "seconds": 0.097
+    },
+    {
+      "file": "tests/driver-group-share.test.mjs",
+      "exit": 0,
+      "seconds": 0.039
+    },
+    {
+      "file": "tests/driver-maintenance-photos163.test.mjs",
+      "exit": 0,
+      "seconds": 0.146
+    },
+    {
+      "file": "tests/driver-pdf-transfer.test.mjs",
+      "exit": 0,
+      "seconds": 0.073
+    },
+    {
+      "file": "tests/driver-sig.test.mjs",
+      "exit": 0,
+      "seconds": 0.095
+    },
+    {
+      "file": "tests/driver-transfer.test.mjs",
+      "exit": 0,
+      "seconds": 0.032
+    },
+    {
+      "file": "tests/driver-trust.test.mjs",
+      "exit": 0,
+      "seconds": 0.108
+    },
+    {
+      "file": "tests/driver.test.mjs",
+      "exit": 0,
+      "seconds": 0.187
+    },
+    {
+      "file": "tests/dump-account.test.mjs",
+      "exit": 0,
+      "seconds": 0.067
+    },
+    {
+      "file": "tests/dump-cost-advice.test.mjs",
+      "exit": 0,
+      "seconds": 0.122
+    },
+    {
+      "file": "tests/dump-cost-reliability.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/dump-estimate-db.test.mjs",
+      "exit": 0,
+      "seconds": 0.075
+    },
+    {
+      "file": "tests/dump-fees.test.mjs",
+      "exit": 0,
+      "seconds": 0.059
+    },
+    {
+      "file": "tests/dump-invoice.test.mjs",
+      "exit": 0,
+      "seconds": 0.041
+    },
+    {
+      "file": "tests/dump-ledger.test.mjs",
+      "exit": 0,
+      "seconds": 0.062
+    },
+    {
+      "file": "tests/entry-context.test.mjs",
+      "exit": 0,
+      "seconds": 0.052
+    },
+    {
+      "file": "tests/esnaf.test.mjs",
+      "exit": 0,
+      "seconds": 0.09
+    },
+    {
+      "file": "tests/executive-decisions107.test.mjs",
+      "exit": 0,
+      "seconds": 0.089
+    },
+    {
+      "file": "tests/expense-vat-payment140.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/expert.test.mjs",
+      "exit": 0,
+      "seconds": 0.102
+    },
+    {
+      "file": "tests/field-stream.test.mjs",
+      "exit": 0,
+      "seconds": 0.045
+    },
+    {
+      "file": "tests/finance-action137.test.mjs",
+      "exit": 0,
+      "seconds": 0.305
+    },
+    {
+      "file": "tests/finance-audit79.test.mjs",
+      "exit": 0,
+      "seconds": 0.142
+    },
+    {
+      "file": "tests/finance-chart.test.mjs",
+      "exit": 0,
+      "seconds": 0.057
+    },
+    {
+      "file": "tests/finance-scope-clarity.test.mjs",
+      "exit": 0,
+      "seconds": 0.061
+    },
+    {
+      "file": "tests/finance-workspace106.test.mjs",
+      "exit": 0,
+      "seconds": 0.062
+    },
+    {
+      "file": "tests/finance-write-guards.test.mjs",
+      "exit": 0,
+      "seconds": 0.181
+    },
+    {
+      "file": "tests/financial-result-completeness.test.mjs",
+      "exit": 0,
+      "seconds": 0.073
+    },
+    {
+      "file": "tests/fleet-desk129.test.mjs",
+      "exit": 0,
+      "seconds": 0.071
+    },
+    {
+      "file": "tests/fleet-document-countdown.test.mjs",
+      "exit": 0,
+      "seconds": 0.048
+    },
+    {
+      "file": "tests/fleet-entry135.test.mjs",
+      "exit": 0,
+      "seconds": 0.053
+    },
+    {
+      "file": "tests/fuel-audit.test.mjs",
+      "exit": 0,
+      "seconds": 0.061
+    },
+    {
+      "file": "tests/fuel-barter-work-only160.test.mjs",
+      "exit": 0,
+      "seconds": 0.099
+    },
+    {
+      "file": "tests/fuel-barter154.test.mjs",
+      "exit": 0,
+      "seconds": 0.101
+    },
+    {
+      "file": "tests/gemini-busy-recovery122.test.mjs",
+      "exit": 0,
+      "seconds": 0.115
+    },
+    {
+      "file": "tests/gemini-long.test.mjs",
+      "exit": 0,
+      "seconds": 0.042
+    },
+    {
+      "file": "tests/gemini-schema-fallback.test.mjs",
+      "exit": 0,
+      "seconds": 0.041
+    },
+    {
+      "file": "tests/gold-accuracy.test.mjs",
+      "exit": 0,
+      "seconds": 1.489
+    },
+    {
+      "file": "tests/hakedis-finance.test.mjs",
+      "exit": 0,
+      "seconds": 0.305
+    },
+    {
+      "file": "tests/hakedis-preparation.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/hakedis-validation.test.mjs",
+      "exit": 0,
+      "seconds": 0.051
+    },
+    {
+      "file": "tests/hakedis-vat105.test.mjs",
+      "exit": 0,
+      "seconds": 0.08
+    },
+    {
+      "file": "tests/haul.test.mjs",
+      "exit": 0,
+      "seconds": 0.031
+    },
+    {
+      "file": "tests/historical-fuel-reporting.test.mjs",
+      "exit": 0,
+      "seconds": 0.143
+    },
+    {
+      "file": "tests/historical-fuel-ui.test.mjs",
+      "exit": 0,
+      "seconds": 0.048
+    },
+    {
+      "file": "tests/historical-fuel.test.mjs",
+      "exit": 0,
+      "seconds": 0.103
+    },
+    {
+      "file": "tests/history-review-notes.test.mjs",
+      "exit": 0,
+      "seconds": 0.145
+    },
+    {
+      "file": "tests/home-finance158.test.mjs",
+      "exit": 0,
+      "seconds": 0.068
+    },
+    {
+      "file": "tests/included-loading146.test.mjs",
+      "exit": 0,
+      "seconds": 0.075
+    },
+    {
+      "file": "tests/integrity-audit.test.mjs",
+      "exit": 0,
+      "seconds": 0.073
+    },
+    {
+      "file": "tests/integrity-release84.test.mjs",
+      "exit": 0,
+      "seconds": 0.034
+    },
+    {
+      "file": "tests/integrity-review88.test.mjs",
+      "exit": 0,
+      "seconds": 0.081
+    },
+    {
+      "file": "tests/integrity.test.mjs",
+      "exit": 0,
+      "seconds": 0.113
+    },
+    {
+      "file": "tests/invoice-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.053
+    },
+    {
+      "file": "tests/invoice-import.test.mjs",
+      "exit": 0,
+      "seconds": 0.054
+    },
+    {
+      "file": "tests/jcb-regression.test.mjs",
+      "exit": 0,
+      "seconds": 0.453
+    },
+    {
+      "file": "tests/job-cost.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/job.test.mjs",
+      "exit": 0,
+      "seconds": 0.051
+    },
+    {
+      "file": "tests/kabul-122.test.mjs",
+      "exit": 0,
+      "seconds": 0.206
+    },
+    {
+      "file": "tests/leave-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.04
+    },
+    {
+      "file": "tests/legacy-regression-ci166.test.mjs",
+      "exit": 0,
+      "seconds": 0.174
+    },
+    {
+      "file": "tests/list-workspace132.test.mjs",
+      "exit": 0,
+      "seconds": 0.028
+    },
+    {
+      "file": "tests/live-access-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.054
+    },
+    {
+      "file": "tests/maint.test.mjs",
+      "exit": 0,
+      "seconds": 0.048
+    },
+    {
+      "file": "tests/maintenance-expense-history.test.mjs",
+      "exit": 0,
+      "seconds": 0.066
+    },
+    {
+      "file": "tests/maintenance-review116.test.mjs",
+      "exit": 0,
+      "seconds": 0.053
+    },
+    {
+      "file": "tests/manual-work-units160.test.mjs",
+      "exit": 0,
+      "seconds": 0.059
+    },
+    {
+      "file": "tests/merge-cards.test.mjs",
+      "exit": 0,
+      "seconds": 0.04
+    },
+    {
+      "file": "tests/merge-dump-sites.test.mjs",
+      "exit": 0,
+      "seconds": 0.05
+    },
+    {
+      "file": "tests/merge-sites.test.mjs",
+      "exit": 0,
+      "seconds": 0.044
+    },
+    {
+      "file": "tests/merge.test.mjs",
+      "exit": 0,
+      "seconds": 0.039
+    },
+    {
+      "file": "tests/message-pack5.test.mjs",
+      "exit": 0,
+      "seconds": 0.213
+    },
+    {
+      "file": "tests/message-parsing-fixes.test.mjs",
+      "exit": 0,
+      "seconds": 0.194
+    },
+    {
+      "file": "tests/navigation-section.test.mjs",
+      "exit": 0,
+      "seconds": 0.035
+    },
+    {
+      "file": "tests/ocr-checks.test.mjs",
+      "exit": 0,
+      "seconds": 0.031
+    },
+    {
+      "file": "tests/odeme-fiyat.test.mjs",
+      "exit": 0,
+      "seconds": 0.181
+    },
+    {
+      "file": "tests/offline-owner-gold.test.mjs",
+      "exit": 0,
+      "seconds": 0.905
+    },
+    {
+      "file": "tests/offline-whatsapp-dates.test.mjs",
+      "exit": 0,
+      "seconds": 0.215
+    },
+    {
+      "file": "tests/operation-desk.test.mjs",
+      "exit": 0,
+      "seconds": 0.086
+    },
+    {
+      "file": "tests/operation-history.test.mjs",
+      "exit": 0,
+      "seconds": 0.047
+    },
+    {
+      "file": "tests/optional-vat-policy105.test.mjs",
+      "exit": 0,
+      "seconds": 0.047
+    },
+    {
+      "file": "tests/paid-work-contract130.test.mjs",
+      "exit": 0,
+      "seconds": 0.083
+    },
+    {
+      "file": "tests/paid-work-review130.test.mjs",
+      "exit": 0,
+      "seconds": 0.071
+    },
+    {
+      "file": "tests/part-document.test.mjs",
+      "exit": 0,
+      "seconds": 0.069
+    },
+    {
+      "file": "tests/parts-ledgers.test.mjs",
+      "exit": 0,
+      "seconds": 0.123
+    },
+    {
+      "file": "tests/parts-purchase-history.test.mjs",
+      "exit": 0,
+      "seconds": 0.05
+    },
+    {
+      "file": "tests/payment-agenda.test.mjs",
+      "exit": 0,
+      "seconds": 0.099
+    },
+    {
+      "file": "tests/payroll.test.mjs",
+      "exit": 0,
+      "seconds": 0.283
+    },
+    {
+      "file": "tests/pdf-history.test.mjs",
+      "exit": 0,
+      "seconds": 0.165
+    },
+    {
+      "file": "tests/pdf-workflow.test.mjs",
+      "exit": 0,
+      "seconds": 0.105
+    },
+    {
+      "file": "tests/personnel-legal-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.101
+    },
+    {
+      "file": "tests/personnel-legal-decision.test.mjs",
+      "exit": 0,
+      "seconds": 0.23
+    },
+    {
+      "file": "tests/personnel-legal-migration.test.mjs",
+      "exit": 0,
+      "seconds": 0.03
+    },
+    {
+      "file": "tests/personnel-legal-workflow.test.mjs",
+      "exit": 0,
+      "seconds": 0.05
+    },
+    {
+      "file": "tests/personnel-workspace136.test.mjs",
+      "exit": 0,
+      "seconds": 0.034
+    },
+    {
+      "file": "tests/phone-preview-publish.test.mjs",
+      "exit": 0,
+      "seconds": 2.125
+    },
+    {
+      "file": "tests/price-application95.test.mjs",
+      "exit": 0,
+      "seconds": 0.11
+    },
+    {
+      "file": "tests/price-completion.test.mjs",
+      "exit": 0,
+      "seconds": 0.147
+    },
+    {
+      "file": "tests/price-health.test.mjs",
+      "exit": 0,
+      "seconds": 0.052
+    },
+    {
+      "file": "tests/price-rule.test.mjs",
+      "exit": 0,
+      "seconds": 0.081
+    },
+    {
+      "file": "tests/price-scope93.test.mjs",
+      "exit": 0,
+      "seconds": 0.092
+    },
+    {
+      "file": "tests/public-bootstrap-privacy.test.mjs",
+      "exit": 0,
+      "seconds": 0.034
+    },
+    {
+      "file": "tests/quote.test.mjs",
+      "exit": 0,
+      "seconds": 0.066
+    },
+    {
+      "file": "tests/receipt-detail.test.mjs",
+      "exit": 0,
+      "seconds": 0.045
+    },
+    {
+      "file": "tests/record-notes.test.mjs",
+      "exit": 0,
+      "seconds": 0.088
+    },
+    {
+      "file": "tests/redteam-incomplete-cost.test.mjs",
+      "exit": 0,
+      "seconds": 0.14
+    },
+    {
+      "file": "tests/redteam-inputs.test.mjs",
+      "exit": 0,
+      "seconds": 0.253
+    },
+    {
+      "file": "tests/remote-actions-contract125.test.mjs",
+      "exit": 0,
+      "seconds": 0.078
+    },
+    {
+      "file": "tests/remote-actions125.test.mjs",
+      "exit": 0,
+      "seconds": 0.086
+    },
+    {
+      "file": "tests/remote-approved-publication.test.mjs",
+      "exit": 0,
+      "seconds": 0.077
+    },
+    {
+      "file": "tests/remote-approved118.test.mjs",
+      "exit": 0,
+      "seconds": 0.178
+    },
+    {
+      "file": "tests/remote-negative120.test.mjs",
+      "exit": 0,
+      "seconds": 0.108
+    },
+    {
+      "file": "tests/rental-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.041
+    },
+    {
+      "file": "tests/report-clarity.test.mjs",
+      "exit": 0,
+      "seconds": 0.098
+    },
+    {
+      "file": "tests/report-clarity142.test.mjs",
+      "exit": 0,
+      "seconds": 0.074
+    },
+    {
+      "file": "tests/report-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.089
+    },
+    {
+      "file": "tests/research-integrity.test.mjs",
+      "exit": 0,
+      "seconds": 0.306
+    },
+    {
+      "file": "tests/restore-fresh.test.mjs",
+      "exit": 0,
+      "seconds": 0.081
+    },
+    {
+      "file": "tests/review-consistency.test.mjs",
+      "exit": 0,
+      "seconds": 0.068
+    },
+    {
+      "file": "tests/safe-form-save.test.mjs",
+      "exit": 0,
+      "seconds": 0.044
+    },
+    {
+      "file": "tests/secure-transfer-publication.test.mjs",
+      "exit": 0,
+      "seconds": 0.05
+    },
+    {
+      "file": "tests/secure-transfer.test.mjs",
+      "exit": 0,
+      "seconds": 0.131
+    },
+    {
+      "file": "tests/security-core.test.mjs",
+      "exit": 0,
+      "seconds": 0.191
+    },
+    {
+      "file": "tests/slip-read.test.mjs",
+      "exit": 0,
+      "seconds": 0.057
+    },
+    {
+      "file": "tests/slip-signed.test.mjs",
+      "exit": 0,
+      "seconds": 0.046
+    },
+    {
+      "file": "tests/solo-access-handler.test.mjs",
+      "exit": 0,
+      "seconds": 0.08
+    },
+    {
+      "file": "tests/statement.test.mjs",
+      "exit": 0,
+      "seconds": 0.049
+    },
+    {
+      "file": "tests/sw-assets.test.mjs",
+      "exit": 0,
+      "seconds": 0.034
+    },
+    {
+      "file": "tests/syntax.test.mjs",
+      "exit": 0,
+      "seconds": 12.571
+    },
+    {
+      "file": "tests/system-review108.test.mjs",
+      "exit": 0,
+      "seconds": 0.08
+    },
+    {
+      "file": "tests/tank-cost.test.mjs",
+      "exit": 0,
+      "seconds": 0.126
+    },
+    {
+      "file": "tests/tank-detail-report.test.mjs",
+      "exit": 0,
+      "seconds": 0.064
+    },
+    {
+      "file": "tests/tank-match.test.mjs",
+      "exit": 0,
+      "seconds": 0.028
+    },
+    {
+      "file": "tests/ticket-match.test.mjs",
+      "exit": 0,
+      "seconds": 0.111
+    },
+    {
+      "file": "tests/ticket-recovery.test.mjs",
+      "exit": 0,
+      "seconds": 0.059
+    },
+    {
+      "file": "tests/today.test.mjs",
+      "exit": 0,
+      "seconds": 0.099
+    },
+    {
+      "file": "tests/tonnage-scope.test.mjs",
+      "exit": 0,
+      "seconds": 0.097
+    },
+    {
+      "file": "tests/undo.test.mjs",
+      "exit": 0,
+      "seconds": 0.034
+    },
+    {
+      "file": "tests/vat-contract.test.mjs",
+      "exit": 0,
+      "seconds": 0.079
+    },
+    {
+      "file": "tests/vehicle-price-audit97.test.mjs",
+      "exit": 0,
+      "seconds": 0.097
+    },
+    {
+      "file": "tests/vehicle-price96.test.mjs",
+      "exit": 0,
+      "seconds": 0.094
+    },
+    {
+      "file": "tests/vehicle-taxonomy97.test.mjs",
+      "exit": 0,
+      "seconds": 0.09
+    },
+    {
+      "file": "tests/wa-bulk.test.mjs",
+      "exit": 0,
+      "seconds": 0.084
+    },
+    {
+      "file": "tests/weekly-finance140.test.mjs",
+      "exit": 0,
+      "seconds": 0.081
+    },
+    {
+      "file": "tests/whatsapp-source-blocks161.test.mjs",
+      "exit": 0,
+      "seconds": 0.055
+    },
+    {
+      "file": "tests/work-day-review.test.mjs",
+      "exit": 0,
+      "seconds": 0.171
+    },
+    {
+      "file": "tests/work-entry.test.mjs",
+      "exit": 0,
+      "seconds": 0.049
+    },
+    {
+      "file": "tests/work-explorer.test.mjs",
+      "exit": 0,
+      "seconds": 0.052
+    },
+    {
+      "file": "tests/work-file.test.mjs",
+      "exit": 0,
+      "seconds": 0.045
+    },
+    {
+      "file": "tests/work-fuel-preview.test.mjs",
+      "exit": 0,
+      "seconds": 0.044
+    },
+    {
+      "file": "tests/work-repeat.test.mjs",
+      "exit": 0,
+      "seconds": 0.039
+    },
+    {
+      "file": "tests/workflow-release-guards.test.mjs",
+      "exit": 0,
+      "seconds": 0.278
+    },
+    {
+      "file": "tests/yard.test.mjs",
+      "exit": 0,
+      "seconds": 0.148
+    }
+  ],
+  "relatedUi": [
+    {
+      "file": "assistant_context111.py",
+      "exit": 0,
+      "seconds": 15.28,
+      "output": "{\"sharedSourceDateQuestion\": true, \"manualFieldPreserved\": true, \"onlyExplicitTargetsUpdated\": true, \"dateConflictInitiallyUnchecked\": true, \"noBusinessWrites\": true, \"cannedModelCalls\": 2, \"pageErrors\": []}\n"
+    },
+    {
+      "file": "assistant_questions101.py",
+      "exit": 0,
+      "seconds": 50.42,
+      "output": "PASS r10\nPASS r19\nPASS r00_tumu\nPASS invalid-date\nPASS relative-day\nPASS editable business settings and freeform preservation\n"
+    },
+    {
+      "file": "assistant_confidence100.py",
+      "exit": 0,
+      "seconds": 100.79,
+      "output": "[{\"scenario\": \"same-day\", \"passed\": true}, {\"scenario\": \"site-owner\", \"passed\": true}, {\"scenario\": \"alias-certain\", \"passed\": true}, {\"scenario\": \"ambiguous\", \"passed\": true}, {\"scenario\": \"unknown-quantity\", \"passed\": true}, {\"scenario\": \"wrong-unit\", \"passed\": true}, {\"scenario\": \"registered-price\", \"passed\": true}, {\"scenario\": \"credit-unknown\", \"passed\": true}, {\"scenario\": \"local-edits\", \"passed\": true}, {\"scenario\": \"missing-quantity\", \"passed\": true}, {\"scenario\": \"date-conflict\", \"passed\": true}, {\"scenario\": \"relative-conflict\", \"passed\": true}, {\"scenario\": \"header-conflict\", \"passed\": true}, {\"scenario\": \"photo-date-fuel\", \"passed\": true}, {\"scenario\": \"photo-date-expense\", \"passed\": true}, {\"scenario\": \"tank-credit-unknown\", \"passed\": true}]\n"
+    },
+    {
+      "file": "assistant_source_integrity161.py",
+      "exit": 0,
+      "seconds": 6.39,
+      "output": "{\"test\": \"source161\", \"cards\": 2, \"mock_api_requests\": 0, \"seconds\": 0.9, \"source_dates_preserved\": true, \"business_unchanged\": true, \"realGemini\": false}\n"
+    }
+  ],
+  "upgrade": {
+    "old_version": "SAHAPRO SOLO v3.10.59",
+    "new_version": "SAHAPRO SOLO v3.10.59",
+    "schema": 8,
+    "exact_preservation": true,
+    "offline": true,
+    "worker": "sahapro-solo-v3-20261206-manual-units-161-batch-intelligence162-hybrid163-driver164-reselect165-confirm166",
+    "errors": []
+  },
+  "metrics": {
+    "frozen": {
+      "messages": 1,
+      "expectedCards": 38,
+      "actualCards": 38,
+      "readyCorrect": 15,
+      "unnecessaryQuestions": 12,
+      "missedQuestions": 0,
+      "wrongFields": 3,
+      "missingCards": 0,
+      "extraCards": 0,
+      "silentWrong": 0
+    },
+    "offline": {
+      "messages": 1,
+      "expectedCards": 38,
+      "actualCards": 38,
+      "readyCorrect": 26,
+      "unnecessaryQuestions": 1,
+      "missedQuestions": 0,
+      "wrongFields": 3,
+      "missingCards": 0,
+      "extraCards": 0,
+      "silentWrong": 0
+    }
+  },
+  "changedTrackedFiles": [
+    ".github/workflows/import-review-notes-ci.yml",
+    "docs/ASSISTANT_BATCH_INTELLIGENCE_PHASE2.md",
+    "docs/PERSONNEL_LEGAL_RELEASE.json",
+    "js/assistant-confidence-ui.js",
+    "sw.js",
+    "tools/e2e/upgrade_hybrid162.py"
+  ],
+  "sourceFingerprint": {
+    "sha256": "4fac4b6c48ce4000be5b60d3f60b0838db8989d66bfcf0d7fbbe27b065cccfe1",
+    "files": 781
+  },
+  "sourceUnchangedAfterSuite": true,
+  "realGemini": false,
+  "physicalAndroid": false,
+  "ownerDataAccess": false,
+  "newHeadCi": "pending; PR body links exact delivery SHA and run",
+  "deliveryFiles": [
+    ".github/workflows/import-review-notes-ci.yml",
+    "docs/ASSISTANT_BATCH_INTELLIGENCE_PHASE2.md",
+    "docs/ASSISTANT_CONFIRMATION_CI166.md",
+    "docs/ASSISTANT_CONFIRMATION_CI166_TESTS.json",
+    "docs/PERSONNEL_LEGAL_RELEASE.json",
+    "js/assistant-confidence-ui.js",
+    "sw.js",
+    "tests/legacy-regression-ci166.test.mjs",
+    "tests/legacy-regression-runner166.py",
+    "tools/e2e/assistant_unknown_confirmation166.py",
+    "tools/e2e/upgrade_hybrid162.py"
+  ]
+}

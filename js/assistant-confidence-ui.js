@@ -31,7 +31,13 @@ export function mountConfidenceInputs(out,v){
    if(el.name==='date'){r.dateUnsure=false;r.calendarConflict=false;r.dateConflict=false;}
    if(el.name==='supplier'&&el.value)r.credit=true;
    if(el.name==='pay'&&el.value)r.credit=false;
-   if(r.fieldConfidence[field])r.fieldConfidence[field]={value:el.value||null,level:el.value?CONFIDENCE.CERTAIN:CONFIDENCE.UNKNOWN,reason:el.value?'Sizin açık düzeltmeniz':'Alan boş',source:'user'};if(r.fieldConfidence[field])badge(el,field,r.fieldConfidence[field]);
+   if(el.name==='material'&&card.dataset.kind==='work'&&(r.sourceNeedsMaterial||r.unit==='Sefer')){
+    const value=el.value.trim();
+    r.sourceNeedsMaterial=!value;
+    r.fieldConfidence.material={value:value||null,level:value?CONFIDENCE.CERTAIN:CONFIDENCE.UNKNOWN,reason:value?'Sizin açık düzeltmeniz':'Malzeme boş',source:'user'};
+   }
+   const value=field==='material'?el.value.trim():el.value;
+   if(r.fieldConfidence[field])r.fieldConfidence[field]={value:value||null,level:value?CONFIDENCE.CERTAIN:CONFIDENCE.UNKNOWN,reason:value?'Sizin açık düzeltmeniz':'Alan boş',source:'user'};if(r.fieldConfidence[field])badge(el,field,r.fieldConfidence[field]);
    // Never leave a registered-price label attached to a changed price context.
    if(['customer','site','vehicle','work_type','unit','date','material','unit_price'].includes(el.name)){
     delete r.fieldConfidence.effective_unit_price;card.querySelector('[data-confidence-price]')?.remove();
