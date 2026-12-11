@@ -4,6 +4,7 @@ name: SOLO data preservation validation
 on:
   push:
     branches:
+      - feat/solo-mcp-safe-foundation-20261206
       - fix/unpriced-reconciliation164
       - feat/fuel-statement162
       - fix/manual-work-units160

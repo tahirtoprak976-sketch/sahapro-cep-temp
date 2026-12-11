@@ -1,0 +1,64 @@
+diff --git a/js/central-mirror-runner.js b/js/central-mirror-runner.js
+--- a/js/central-mirror-runner.js
++++ b/js/central-mirror-runner.js
+@@ -1,4 +1,4 @@
+-import{MIRROR_URL,prepareMirror,revisionVerdict,publishMirror}from'./central-mirror-core.js';
++import{MIRROR_URL,prepareMirror,revisionVerdict,publishMirror,mirrorDiagnostic}from'./central-mirror-core.js';
+ import{getLiveAccess}from'./secure-transfer-db.js';
+ import{remoteAuthority}from'./remote-approved-db.js';
+ import{isSessionUnlocked}from'./security.js';
+@@ -16,19 +16,20 @@ export async function checkCentralMirror(){
+  try{return await navigator.locks.request('sahapro-central-mirror',{ifAvailable:true},async lock=>{
+   if(!lock)return;const config=await getLiveAccess(),authority=await remoteAuthority();if(!config?.enabled||authority?.channel!==config.channel||!ready())return;
+   const still=async()=>{const c=await getLiveAccess();return ready()&&c?.enabled&&c.channel===config.channel&&c.token===config.token&&(await remoteAuthority())?.channel===config.channel;};
+-  const call=async(action,data)=>{if(!await still())throw Error('Eşitleme duraklatıldı');return mirrorTransport(config,action,data);};
++  let phase='status';
++  const call=async(action,data)=>{phase=action;if(!await still())throw Error('Eşitleme duraklatıldı');return mirrorTransport(config,action,data);};
+   const release=startActivity('central-mirror');
+   try{
+-   const head=await call('status',{});if(!head.enabled)return;
+-   const plan=await prepareMirror(await db.readSnapshot({attachments:true,meta:true,drafts:false}));if(!await still())return;
+-   const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);
++   const head=await call('status',{});if(!head.enabled){await db.metaSet('central_mirror_status_v1',mirrorDiagnostic('disabled'));window.dispatchEvent(new Event('sp-central-mirror'));return;}
++   phase='snapshot';const snapshot=await db.readSnapshot({attachments:true,meta:true,drafts:false});phase='prepare';const plan=await prepareMirror(snapshot);if(!await still())return;
++   phase='revision';const local=await db.metaGet('central_mirror_cursor_v1');const verdict=revisionVerdict(head,local?.channel===config.channel?local:null,plan.hash);
+    const receipt=verdict==='same'?await call('confirm',{revision:head.revision,sha256:plan.hash,captured_at:plan.captured_at}):await publishMirror(plan,head,call,{check:ready});
+-   if(verdict==='same'&&receipt.revision!==head.revision||receipt.source_sha256!==plan.hash||receipt.record_count!==plan.manifest.records.length||receipt.file_count!==plan.manifest.files.length)throw Error('Merkezi doğrulama makbuzu uyuşmuyor');
++   phase='receipt';if(verdict==='same'&&receipt.revision!==head.revision||receipt.source_sha256!==plan.hash||receipt.record_count!==plan.manifest.records.length||receipt.file_count!==plan.manifest.files.length)throw Error('Merkezi doğrulama makbuzu uyuşmuyor');
+    if(!await still())return;
+-   await db.metaSet('central_mirror_cursor_v1',{channel:config.channel,revision:receipt.revision,source_sha256:receipt.source_sha256});
++   phase='local_cursor';await db.metaSet('central_mirror_cursor_v1',{channel:config.channel,revision:receipt.revision,source_sha256:receipt.source_sha256});
+    await db.metaSet('central_mirror_status_v1',{state:'verified',at:new Date().toISOString(),captured_at:receipt.captured_at,revision:receipt.revision,records:receipt.record_count,files:receipt.file_count});
+    window.dispatchEvent(new Event('sp-central-mirror'));return receipt;
+-  }catch(e){await db.metaSet('central_mirror_status_v1',{state:'waiting',at:new Date().toISOString(),message:String(e.message).slice(0,250)});window.dispatchEvent(new Event('sp-central-mirror'));throw e;}finally{release();}
++  }catch(e){await db.metaSet('central_mirror_status_v1',mirrorDiagnostic(phase,e));window.dispatchEvent(new Event('sp-central-mirror'));throw e;}finally{release();}
+  });}finally{running=false;}
+ }
+ export function startCentralMirror(){if(started)return;started=true;let timer;const tick=()=>checkCentralMirror().catch(()=>{});const changed=()=>{clearTimeout(timer);timer=setTimeout(tick,4000);};setInterval(tick,60000);window.addEventListener('online',changed);window.addEventListener('sp-records-committed',changed);document.addEventListener('visibilitychange',changed);setTimeout(tick,8000);}
+diff --git a/js/central-mirror-core.js b/js/central-mirror-core.js
+--- a/js/central-mirror-core.js
++++ b/js/central-mirror-core.js
+@@ -34,3 +34,11 @@ export async function publishMirror(plan,head,call,{id=crypto.randomUUID(),check
+  for(const fileId of begin.files){const blob=plan.blobs.get(fileId);if(!blob)throw Error('Kaynakta olmayan dosya istendi');for(let part=0;part<Math.max(1,Math.ceil(blob.size/196608));part++){const bytes=new Uint8Array(await blob.slice(part*196608,(part+1)*196608).arrayBuffer());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));await send('file',{id,file_id:fileId,part,base64:btoa(s),sha256:await digest(bytes)});}onProgress();}
+  const result=await send('finish',{id});if(result.source_sha256!==plan.hash||result.revision!==head.revision+1||result.record_count!==plan.manifest.records.length||result.file_count!==plan.manifest.files.length)throw Error('Merkezi kayıt makbuzu uyuşmadı');return result;
+ }
++
++ // Fixed diagnostic fields only; no token, device ID, record content or raw exceptions.
++ export function mirrorDiagnostic(phase,error,at=new Date().toISOString()){
++  const phases=['status','snapshot','prepare','revision','begin','records','file','finish','confirm','receipt','local_cursor','disabled'];
++  const p=phases.includes(phase)?phase:'unknown';
++  const labels={status:'Sunucu durumu',snapshot:'Telefon görüntüsü',prepare:'Kayıt/dosya doğrulama',revision:'Revizyon kontrolü',begin:'Aktarım başlangıcı',records:'Kayıt aktarımı',file:'Dosya aktarımı',finish:'Atomik yayın',confirm:'Güncellik doğrulaması',receipt:'Makbuz kontrolü',local_cursor:'Yerel makbuz',disabled:'Merkez kapalı',unknown:'Bilinmeyen aşama'};
++  return {state:'waiting',at,phase:p,message:'Merkezi kopya bekliyor: '+labels[p]+'. Telefon kayıtları korunuyor.'};
++ }
+diff --git a/js/live-access-ui.js b/js/live-access-ui.js
+--- a/js/live-access-ui.js
++++ b/js/live-access-ui.js
+@@ -26,7 +26,7 @@ export async function mountLiveAccess(host){
+    }catch(e){qs('[data-live-status]',panel).textContent=e.message;}finally{busy=false;if(button.isConnected)button.disabled=false;}
+   });
+   qs('[data-live-stop]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{if(!await reauth('Canlı paylaşımı kapat'))return;await stopLiveAccess();await render();}finally{busy=false;}});
+-  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();await checkCentralMirror();qs('[data-live-status]',panel).textContent='Kontrol tamamlandı; açık form veya kilit varsa talepler bekler.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
++  qs('[data-live-check]',panel)?.addEventListener('click',async()=>{if(busy)return;busy=true;try{await checkLiveAccess();const receipt=await checkCentralMirror();qs('[data-live-status]',panel).textContent=receipt?'Merkezi kopya bu kontrolde doğrulandı.':'Bu kontrolde yeni merkezi doğrulama makbuzu alınmadı; bağlantı, açık form veya oturum durumu incelenmeli.';}catch(e){qs('[data-live-status]',panel).textContent=esc(e.message);}finally{busy=false;}});
+  }
+  const onMirror=async()=>{if(!panel.isConnected)return;const s=await db.metaGet('central_mirror_status_v1'),el=qs('[data-central-copy]',panel);if(el)el.textContent=s?.state==='verified'?'Merkezi kopya doğrulandı · '+new Date(s.at).toLocaleString('tr-TR'):s?.message||'Merkezi kopya kontrolü bekleniyor.';};
+  window.addEventListener('sp-central-mirror',onMirror);const observer=new MutationObserver(()=>{if(!panel.isConnected){window.removeEventListener('sp-central-mirror',onMirror);observer.disconnect();}});observer.observe(document.body,{childList:true,subtree:true});

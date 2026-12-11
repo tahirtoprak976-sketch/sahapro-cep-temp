@@ -20,13 +20,19 @@ on:
       - 'tools/central-mirror*.mjs'
       - 'tools/e2e/*mirror153.py'
       - 'tests/central-mirror153.test.mjs'
+      - 'infrastructure/solo-mcp/**'
+      - 'tests/central-mirror-mcp.test.mjs'
+      - 'tools/e2e/recovery_journal.py'
+      - 'tools/e2e/recovery_integrated162.py'
+      - 'tools/stage-recovery-release.mjs'
+      - 'js/live-access-ui.js'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   synthetic-shadow:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     services:
       pg:
@@ -51,7 +57,7 @@ jobs:
       - name: Trust only this checked-out repository inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Native backup and private operator tests
-        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/fuel-barter154.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
+        run: node --test tests/central-shadow151.test.mjs tests/central-shadow-cli151.test.mjs tests/backup-crypt.test.mjs tests/backup-parts.test.mjs tests/restore-fresh.test.mjs tests/backup-intake152.test.mjs tests/central-mirror153.test.mjs tests/central-mirror-mcp.test.mjs tests/fuel-barter154.test.mjs tests/live-access-core.test.mjs tests/remote-approved118.test.mjs tests/public-bootstrap-privacy.test.mjs tests/historical-fuel-reporting.test.mjs
       - name: Install SQL client for the disposable test database
         run: |
           apt-get update
@@ -85,6 +91,17 @@ jobs:
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-intake-proof.sql
           node tools/central-mirror-proof.mjs /tmp/TEST-mirror-proof.sql
           psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-mirror-proof.sql
+      - name: Test draft recovery grant on disposable PostgreSQL only
+        run: |
+          psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f infrastructure/solo-mcp/recovery-grant.draft.sql
+          node tools/central-mirror-recovery-proof.mjs /tmp/TEST-recovery-proof.sql
+          psql "$CENTRAL_TEST_DB_URL" --set ON_ERROR_STOP=1 -f /tmp/TEST-recovery-proof.sql
+      - name: Test exact Edge HTTP entrypoint with disposable PostgreSQL RPC bridge
+        env:
+          SOLO_HTTP_PG_TEST: '1'
+        run: |
+          node tools/central-mirror-http-pg-proof.mjs
+          git diff --exit-code
       - name: Verify mobile upload and existing cached worker compatibility
         run: |
           python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/TEST-intake-http.log 2>&1 &
@@ -92,8 +109,23 @@ jobs:
           trap 'kill "$server_pid" || true' EXIT
           /tmp/intake152-venv/bin/python tools/e2e/backup_intake152.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python tools/e2e/central_mirror153.py http://127.0.0.1:8899/
+          /tmp/intake152-venv/bin/python tools/e2e/recovery_journal.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python tools/e2e/fuel_barter154.py http://127.0.0.1:8899/
           /tmp/intake152-venv/bin/python -m pip install Pillow==13.0.0
           /tmp/intake152-venv/bin/python tools/e2e/upgrade_mirror153.py --source-root .
+      - name: Assemble and test isolated v3.10.62 recovery candidate
+        run: |
+          set -euo pipefail
+          candidate=/tmp/TEST-solo-recovery-${GITHUB_RUN_ID}
+          git worktree add --detach "$candidate" HEAD
+          trap 'git worktree remove --force "$candidate"' EXIT
+          # The tested candidate is now committed in this PR; never rewrite it.
+          git -C "$candidate" diff --exit-code
+          (cd "$candidate" && node tests/phone-preview-publish.test.mjs && node tests/historical-fuel-reporting.test.mjs)
+          python3 -m http.server 8898 --bind 127.0.0.1 --directory "$candidate" >/tmp/TEST-recovery-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true; git worktree remove --force "$candidate"' EXIT
+          /tmp/intake152-venv/bin/python tools/e2e/recovery_integrated162.py http://127.0.0.1:8898/
+          /tmp/intake152-venv/bin/python "$candidate/tools/e2e/upgrade_assistant159.py" --source-root "$candidate" --baseline-ref c94e541c69402b453f942c103852cbc38d8bfa32 --baseline-version 'SAHAPRO SOLO v3.10.61' --artifacts /tmp/TEST-recovery-upgrade
       - name: Prove the application and source files were not rewritten during tests
         run: git diff --exit-code
