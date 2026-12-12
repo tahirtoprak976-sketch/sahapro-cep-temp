@@ -1,8 +1,8 @@
 import {legalDate,annualEntitlement,chargeableLeaveDays,validateLeave} from './core.js';
 import {legalCalendar} from './calendar.js';
 export const active=r=>r&&!r.deleted_at&&r.active!==false;
-export const effectiveLeave=r=>active(r)&&r.planDurumu!=='taslak';
-export const kindName={yillik:'Yıllık izin',mazeret:'Mazeret izni',rapor:'Rapor',ucretsiz:'Ücretsiz izin',yol:'Yol izni'};
+export const effectiveLeave=r=>active(r)&&!['taslak','ret','iptal'].includes(r.planDurumu);
+export const kindName={yillik:'Yıllık izin',mazeret:'Mazeret izni',rapor:'Rapor',ucretsiz:'Ücretsiz izin',yol:'Yol izni',diger:'Diğer izin'};
 export const addDay=(day,n=1)=>{const d=new Date(legalDate(day)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 export const error=(code,message)=>{throw Object.assign(Error(message),{code})};
 // Explicit opening per service year avoids assigning historical usage to invented years.
@@ -37,6 +37,10 @@ export function personWork(data){
 }
 export function prepareLeave(data,fields,{mode='draft',today,current=null}={}){
  const person=(data.personnel||[]).find(p=>p.id===fields.personelId&&active(p));if(!person)error('PERSONNEL','Personel seçin');
+ if(current&&(['ret','iptal','donus'].includes(current.planDurumu)||current.personelId!==fields.personelId))error('LEAVE_STATE','Kapalı veya farklı personele ait izin değiştirilemez');
+ if(current&&effectiveLeave(current)&&mode==='draft')error('LEAVE_STATE','Onaylı izin taslağa dönemez. Gerekçeli iptal kullanın.');
+ if(mode!=='draft'&&(!effectiveLeave(current)||current.baslangicTarihi!==fields.baslangicTarihi||current.bitisTarihi!==fields.bitisTarihi)&&(data.shift_assignments||[]).some(s=>active(s)&&s.personnel_id===person.id&&s.status!=='İptal'&&s.date<=fields.bitisTarihi&&
+  (s.end&&s.start&&s.end<s.start&&s.end!=='00:00'?addDay(s.date):s.date)>=fields.baslangicTarihi))error('SHIFT','Görevlendirmeyle çakışıyor. Önce görev planını inceleyin.');
  const ledger=fields.izinTuru==='yillik'?leaveLedger(data,person,fields.baslangicTarihi,fields.id):[];
  const selected=ledger.find(y=>y.yearKey===fields.izinHakYili);
  const legacy=(data.personnel_events||[]).filter(r=>active(r)&&['İzin','Rapor'].includes(r.event_type)).map(r=>({id:r.id,personelId:r.personnel_id,baslangicTarihi:r.date,bitisTarihi:r.date}));
@@ -44,3 +48,12 @@ export function prepareLeave(data,fields,{mode='draft',today,current=null}={}){
  return {...out,hesapTakvimi:fields.izinTuru==='yillik'?chargeableLeaveDays(fields.baslangicTarihi,fields.bitisTarihi,{calendar:legalCalendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction'}).rows:null,kayitSekli:mode==='actual'?'fiili':'plan',planDurumu:mode==='draft'?'taslak':mode==='actual'?'fiili':'onayli',balanceSnapshot:fields.izinTuru==='yillik'?{carry:ledger.reduce((n,y)=>n+y.opening,0),earned:ledger.reduce((n,y)=>n+y.earned,0),priorUsed:ledger.reduce((n,y)=>n+y.used,0),thisLeave:out.dusulenIsGunu,remaining:ledger.reduce((n,y)=>n+y.availableDays,0)-out.dusulenIsGunu}:null};
 }
 export function leaveDaysView(row,person){if(Array.isArray(row.hesapTakvimi))return {days:row.hesapTakvimi.reduce((n,x)=>n+x.charged,0),rows:row.hesapTakvimi};return chargeableLeaveDays(row.baslangicTarihi,row.bitisTarihi,{calendar:legalCalendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction'});}
+
+export function leaveDecision(row,next,reason,today,updated_at){
+ const allowed={taslak:['ret'],onayli:['iptal','donus'],fiili:['donus']};
+ if(!active(row)||row.belgeDurumu!=='imza_bekliyor'||!allowed[row.planDurumu]?.includes(next))
+  error('LEAVE_STATE','Bu kayıt için karar verilemez');
+ if(next==='donus'&&legalDate(today)<row.isbasiTarihi)error('LEAVE_STATE','İşbaşı tarihi henüz gelmedi');
+ if(typeof reason!=='string'||!reason.trim()||reason.length>400)error('REASON','Karar gerekçesini girin (en fazla 400 karakter)');
+ return {...row,planDurumu:next,kararTarihi:today,kararGerekcesi:reason.trim(),rev:row.rev+1,updated_at};
+}

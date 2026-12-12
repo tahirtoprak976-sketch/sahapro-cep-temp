@@ -1,4 +1,5 @@
 import {todayStr} from '../core.js';
+import {leaveDecision} from './workflow.js';
 import {legalCalendar} from './calendar.js';
 // One per-connection transaction boundary: also covers batch, driver, assistant,
 // imports and enterprise writers. No global prototype patch or second database.
@@ -22,6 +23,7 @@ export function installPersonnelGuard(db){
   if(mode!=='readwrite'||!names.some(s=>protectedStores.includes(s)))return native(stores,mode,options);
   const readNames=new Set(['izin_kayitlari','puantaj_kayitlari','personnel_events','personnel','vehicles']);
   if(names.some(s=>legalStores.includes(s)||s==='personnel_events'))readNames.add('work_records');
+  if(names.includes('izin_kayitlari'))readNames.add('shift_assignments');
   if(names.some(s=>s==='documents'||s==='attachments'))readNames.add('documents');
   const tx=native([...new Set([...names,...readNames])],mode,options),objectStore=tx.objectStore.bind(tx),state={},pending=[],initialClosedPeriods=new Set();let left=readNames.size;
   const abort=e=>{errors.set(tx,e);tx.personnelFailure=e;try{tx.abort()}catch{}};
@@ -33,7 +35,7 @@ export function installPersonnelGuard(db){
    if(legalStores.includes(name)){
     const changed=!before||!unchanged(before,row);
     if(row&&changed&&name==='puantaj_kayitlari'&&initialClosedPeriods.has(row.personelId+':'+row.tarih.slice(0,7)))error('SIGNED_LOCK','İmzalı döneme yedekle de puantaj eklenemez/değiştirilemez');
-    if(row&&changed&&name==='izin_kayitlari'&&effectiveLeave(row))for(const key of initialClosedPeriods){const [pid,month]=key.split(':');if(pid===row.personelId&&row.baslangicTarihi.slice(0,7)<=month&&row.bitisTarihi.slice(0,7)>=month)error('SIGNED_LOCK','İmzalı puantaj döneminin izin/rapor bilgisi değiştirilemez');}
+    if(row&&changed&&name==='izin_kayitlari'&&(effectiveLeave(row)||effectiveLeave(before)))for(const key of initialClosedPeriods){const [pid,month]=key.split(':');if(pid===row.personelId&&row.baslangicTarihi.slice(0,7)<=month&&row.bitisTarihi.slice(0,7)>=month)error('SIGNED_LOCK','İmzalı puantaj döneminin izin/rapor bilgisi değiştirilemez');}
 
     if(before&&!unchanged(before,row))assertUnlocked(before);
     if(permission?.restore){
@@ -45,6 +47,11 @@ export function installPersonnelGuard(db){
     if(permission?.store!==name||!closing&&permission?.id!==(row?.id??before?.id))error('LEGAL_ROUTE','İzin/puantaj kaydı kendi doğrulanmış ekranından yapılmalı');
     if(before&&!closing&&before.rev!==permission.expectedRev)error('STALE','Kayıt başka sekmede değişti; yenileyin');
     if(operation==='delete'||!active(row))error('LEGAL_DELETE','İzin/puantaj kaydı silinmez; ayrı gerekçeli düzeltme gerekir');
+    if(name==='izin_kayitlari'&&permission.action==='decision'){
+     const expected=leaveDecision(before,row.planDurumu,row.kararGerekcesi,now,row.updated_at);
+     if(!unchanged(expected,row))error('LEAVE_STATE','İzin kararıyla diğer alanlar değiştirilemez');
+     return;
+    }
     if(name==='izin_kayitlari'&&permission.action!=='archive'){
      const expected=prepareLeave(state,row,{mode:permission.mode,today:now,current:before});
      for(const key of ['dusulenIsGunu','warnings','planDurumu','kayitSekli','balanceSnapshot','hesapTakvimi'])if(!unchanged(expected[key],row[key]))error('LEGAL_RECALC','İzin hesabı doğrulanamadı');
@@ -57,15 +64,20 @@ export function installPersonnelGuard(db){
     return;
    }
    if(name==='documents'){
+    if(row?.personnel_vault&&!permission?.restore&&(permission?.action!=='personnel_archive'||permission.id!==row.id))error('ARCHIVE_ROUTE','Özel belge işlemi özlük dosyasından yapılmalı');
+    if(before?.personnel_vault&&!unchanged(before,row))error('ARCHIVE_LOCK','Özlük arşivi değiştirilemez. Ayrı iptal kaydı oluşturun.');
     if(before?.legal_leave_ack&&!unchanged(before,row))error('SIGNED_LOCK','İmzalı kullanım mutabakatı değiştirilemez/silinemez');
     if(row?.legal_leave_ack&&!permission?.restore){
      const leave=(state.izin_kayitlari||[]).find(l=>l.id===row.legal_leave_id);
      if(permission?.action!=='acknowledge'||permission.id!==row.id||permission.sourceLeaveId!==leave?.id||leave?.belgeDurumu!=='imzali_arsiv'||leave.imzaliBelgeData?.documentPurpose!=='talep'||leave.bitisTarihi>now||row.legal_source_revision!==leave.rev||row.owner_id!==leave.personelId)error('ACK_ROUTE','Kullanım mutabakatı kendi doğrulanmış belge akışından arşivlenmeli');
     }
    }
+   if(name==='personnel'&&row?.employee_number&&row.employee_number!==before?.employee_number&&!row.deleted_at&&!permission?.restore&&state.personnel.some(p=>!p.deleted_at&&p.id!==row.id&&p.employee_number?.trim().toLocaleUpperCase('tr')===row.employee_number.trim().toLocaleUpperCase('tr')))error('EMP_NO','Personel numarası zaten kayıtlı');
    if(name==='personnel'&&before&&(!row||row.deleted_at)&&(state.izin_kayitlari||[]).concat(state.puantaj_kayitlari||[]).some(r=>r.personelId===before.id))error('PERSONNEL_HISTORY','İzin/puantaj geçmişi olan personel silinemez; kayıtları korunmalı');
    if(name==='personnel'&&before&&row&&['izinHesapAcilisi','iseGirisTarihi','dogumTarihi'].some(k=>!unchanged(before[k],row[k]))&&(state.izin_kayitlari||[]).some(r=>active(r)&&r.personelId===row.id))error('OPENING_LOCK','İzin kaydı bulunan personelin açılışı değiştirilmez; gerekçeli mutabakat gerekir');
+   if(name==='attachments'&&row?.kind==='personnel_encrypted'&&!permission?.restore&&(permission?.action!=='personnel_archive'||permission.aid!==row.id||permission.id!==row.record_id))error('ARCHIVE_ROUTE','Özel dosya ekleme yolu geçersiz');
    if(name==='attachments'&&before){
+    if(before.kind==='personnel_encrypted'&&(!permission?.restore||!unchanged(before,row)))error('ARCHIVE_LOCK','Şifreli özlük belgesi değiştirilemez');
     if((state.izin_kayitlari||[]).some(r=>r.imzaliBelgeData?.attachmentId===before.id)||(state.puantaj_kayitlari||[]).some(r=>r.imzaliBelgeData?.attachmentId===before.id)||(state.documents||[]).some(r=>r.legal_leave_ack&&r.imzaliBelgeData?.attachmentId===before.id))error('SIGNED_LOCK','İmzalı arşivin orijinal dosyası değiştirilemez/silinemez');
    }
    if(name==='payroll_entries'&&active(row)&&row.kind==='Kesinti'&&!permission?.restore&&!unchanged(before,row))error('DEDUCTION','Tek taraflı ceza/hasar kesintisi kapalıdır. Belgeli avansı Avans ekranında izleyin; uyuşmazlık mahsupları somut hukuki inceleme gerektirir');

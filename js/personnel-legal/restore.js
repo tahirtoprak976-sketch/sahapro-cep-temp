@@ -4,12 +4,25 @@ import {active,error} from './workflow.js';
 export async function validatePersonnelRestore(data,attachments,{pendingParts=false}={}){
  const people=new Set((data.personnel||[]).filter(p=>!p.deleted_at).map(p=>p.id));
  const originals=new Map(attachments.map(a=>[a.id,a]));
+ for(const r of (data.documents||[]).filter(x=>x.personnel_vault)){
+  if(r.owner_type!=='personnel'||!people.has(r.owner_id)||r.personnel_id!==r.owner_id)error('RESTORE_VAULT','Özlük dosyası sahibi geçersiz');
+  if(r.voids){
+   if(!r.void_reason?.trim()||!data.documents.some(x=>x.id===r.voids&&x.personnel_vault&&!x.voids&&x.owner_id===r.owner_id))error('RESTORE_VAULT','İptal kaynağı eksik');
+   continue;
+  }
+  const a=originals.get(r.vault_attachment);
+  if(!a&&pendingParts)continue;
+  if(!a?.blob||a.record_type!=='document'||a.record_id!==r.id||a.kind!=='personnel_encrypted'||await a.blob.slice(0,5).text()!=='SPBK1')error('RESTORE_VAULT','Şifreli özlük eki eksik veya hatalı');
+  const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await a.blob.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+  if(h!==r.vault_sha256)error('RESTORE_VAULT','Özlük eki özeti uyuşmuyor');
+ }
  const periods=new Map();for(const r of (data.puantaj_kayitlari||[]).filter(active)){const key=r.personelId+':'+String(r.tarih).slice(0,7),status=periods.get(key);if(status&&status!==r.donemKilitDurumu)error('RESTORE_LEGAL','Aynı dönemde açık ve imzalı kapalı kayıt birleştirilemez');periods.set(key,r.donemKilitDurumu);}
  for(const name of ['izin_kayitlari','puantaj_kayitlari'])for(const row of data[name]||[]){
   if(!row.id||!people.has(row.personelId))error('RESTORE_LEGAL','İzin/puantaj kaydının personeli eksik');
   if(name==='izin_kayitlari'){
+   if(['ret','iptal','donus'].includes(row.planDurumu)&&(!row.kararGerekcesi?.trim()||!row.kararTarihi||!['imza_bekliyor','imzali_arsiv'].includes(row.belgeDurumu)))error('RESTORE_LEGAL','İzin kararı eksik');
    legalDate(row.baslangicTarihi);legalDate(row.bitisTarihi);legalDate(row.isbasiTarihi);
-   if(!LEAVE_TYPES.includes(row.izinTuru)||row.bitisTarihi<row.baslangicTarihi||row.isbasiTarihi<=row.bitisTarihi||!['taslak','onayli','fiili'].includes(row.planDurumu)||!['imza_bekliyor','imzali_arsiv'].includes(row.belgeDurumu)||typeof row.dusulenIsGunu!=='number'||!Number.isFinite(row.dusulenIsGunu)||row.dusulenIsGunu<0)error('RESTORE_LEGAL','İzin yedeğinin tarih/tür/durum/gün hesabı geçersiz');
+   if(!LEAVE_TYPES.includes(row.izinTuru)||row.bitisTarihi<row.baslangicTarihi||row.isbasiTarihi<=row.bitisTarihi||!['taslak','onayli','fiili','ret','iptal','donus'].includes(row.planDurumu)||!['imza_bekliyor','imzali_arsiv'].includes(row.belgeDurumu)||typeof row.dusulenIsGunu!=='number'||!Number.isFinite(row.dusulenIsGunu)||row.dusulenIsGunu<0)error('RESTORE_LEGAL','İzin yedeğinin tarih/tür/durum/gün hesabı geçersiz');
    if(row.izinTuru==='yillik'&&(!Array.isArray(row.hesapTakvimi)||row.hesapTakvimi.reduce((n,x)=>n+x.charged,0)!==row.dusulenIsGunu))error('RESTORE_LEGAL','İzin yedeğinde gün dökümü yok veya tutarsız');
   }else{
    legalDate(row.tarih);const h=attendanceHours(row,{overnight:row.geceYarisiAsiyor,breakConfirmed:row.molaDogrulandi});

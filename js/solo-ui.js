@@ -512,6 +512,20 @@ async function form(ctx, d, store, title) {
     appbar(title, "Yeni kayıt") +
     `<form data-s-form>${fields}<button class="btn primary block" type="button" data-s-save>Kontrol Et ve Kaydet</button></form>`;
   contextBind(root, d);
+  if (['shift_assignments','custody_records'].includes(store)) {
+    const {readiness}=await import('./personnel-legal/centre.js');
+    const form=qs('[data-s-form]',root),warning=document.createElement('div');
+    warning.className='notice';
+    form.querySelector('[data-s-save]').before(warning);
+    const check=()=>{
+      const person=d.personnel.find(p=>p.id===form.elements.personnel_id.value);
+      warning.hidden=!person;
+      if (!person)return;
+      const issues=readiness(d,person,form.elements.date.value||core.todayStr()).filter(x=>x.state!=='Tarih geçerli');
+      warning.textContent='Göreve uygunluğu ve belgeleri doğrulayın. '+issues.map(x=>x.category+' · '+x.state).join(', ');
+    };
+    form.addEventListener('change',check);check();
+  }
   if (store === "custody_records") {
     const sync = () => {
       const type = qs("[name=owner_type]", root).value;
