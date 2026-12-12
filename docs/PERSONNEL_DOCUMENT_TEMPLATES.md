@@ -5,7 +5,7 @@ Her belge iç kullanım için imzasız taslaktır. İlk üretimde yeni numara ve
 |Kod|Belge|Kâğıt|Kaynak ve insan incelemesi|
 |---|---|---|---|
 |annual|Yıllık izin talep ve onay|A4|Seçilen talep, plan, hak yılı ve kayıt anı bakiyesi. Gerçek kullanım ayrı belgelenir.|
-|register|Yıllık izin kayıt belgesi|A4|Doğrulanmış açılış, hak yılı ve etkili izinler. Yönetmelik ekiyle satır satır karşılaştırılmalı.|
+|register|Yıllık izin kayıt belgesi|A4|Doğrulanmış açılış, hak yılı ve etkili izinler. Çalışılmayan günler, önceki hak, kıdem, yol ve fiilî dönüş elle teyit edilir. İşçi imzası için yalnız fiilî kayıt ve dönüş satırı ayrılır. Yönetmelik ekiyle satır satır karşılaştırılmalı.|
 |excuse|Mazeret izni|A4, 110|Mazeret, olay ve işbaşı, olay kanıtı ayrıca kontrol edilir.|
 |unpaid|Ücretsiz izin|A4|Talep ve tarih aralığı. Özgür irade ve hukuki neden aranır.|
 |advance|Avans|A4, 110|Tek defter satırı ve tek bağlı hesap hareketi.|

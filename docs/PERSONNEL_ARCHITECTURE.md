@@ -27,3 +27,9 @@ Personel → Ayrıntılı personel kartı aç ile ad, sicil ve görevi girin. Me
 sp_role tarayıcı seçimi, cihaz kilidi ve yeniden doğrulama kullanılır. Sunucu tabanlı rol yetkisi yoktur. Kilitli cihaz, ayrı kullanıcı profili ve şifreli tam yedek gerekir. Dosya gövdesi dışında mevcut personel alanları, ilişki, kategori, belge no, karar gerekçesi ve tarihleri yedek ve merkezi kopyada görülebilir. Eski ekler kendiliğinden şifrelenmez. İndirilen PDF cihazda açık kalır. Yönetici alıcıyı kontrol etmeli ve geçici indirmeleri kaldırmalıdır.
 
 Saklama kontrolü uyarı amaçlıdır. Hukuki sebep, erişim listesi, süre, dava nedeniyle saklama ve imha talimatı işletme tarafından belirlenmeden otomatik imha yapılmaz. İptal yasal imha sayılmaz. Bu adayda doğrulanmış KVKK uyumu, güvenli elektronik imza, yargısal delil garantisi veya eski sürüme güvenli geri dönüş iddiası yoktur. Yeni durumları tanımayan eski yazılımla aynı veritabanına yazmayın.
+
+## Eski sürümde okuma
+
+Ret ve iptal kararları geçmişte gerekçeyle görünür. Yalnız doğrulanan karar yazıcısı bu kayıtları active=false işaretler. Eski v3.10.61 hesaplayıcısı böylece kullanılmış izin saymaz. Dönüş kaydı kullanımı korur. İlk açılış kilidi ret ve iptal geçmişiyle de sürer. Eski sürümün geri yükleme doğrulayıcısı yeni durumları ve diğer izin türünü tanımaz. Yeni yedeği eski yazılıma geri yüklemeyin. Birlikte yazma ve düşürme onaylanmadı.
+
+Merkezi kopya, JSON nesne anahtarlarını sıralar. Özel belge bağlantısı da anahtarların sırasından bağımsız, içerik ve kapsam aynı kalacak biçimde doğrulanır.

@@ -10,6 +10,7 @@ import {
 } from "../js/personnel-legal/centre.js";
 import {
   leaveDecision,
+  leaveHistory,
   leaveLedger,
   effectiveLeave,
 } from "../js/personnel-legal/workflow.js";
@@ -54,6 +55,18 @@ const plan = {
 };
 const cancel = leaveDecision(plan, "iptal", "TEST", today, today);
 assert.equal(effectiveLeave(cancel), false);
+// Exact read filter deployed in v3.10.61. New decisions must still be visible as history.
+const oldCharged = r => !r.deleted_at && r.active !== false && r.planDurumu !== "taslak";
+const denied = leaveDecision({...plan, planDurumu:"taslak"}, "ret", "TEST", today, today);
+for (const row of [cancel, denied]) {
+  assert.equal(oldCharged(row), false);
+  assert.equal(leaveHistory(row), true);
+  assert.equal(leaveHistory({...row, deleted_at:today}), false);
+  assert.equal(effectiveLeave(row), false);
+  await assert.rejects(validatePersonnelRestore({personnel:[p], izin_kayitlari:[{...row, active:true}]}, []), /Ret veya iptal/);
+}
+const used = leaveDecision(plan, "donus", "TEST", plan.isbasiTarihi, today);
+assert.ok(oldCharged(used) && effectiveLeave(used));
 assert.throws(
   () => leaveDecision(plan, "donus", "TEST", today, today),
   /henüz/,

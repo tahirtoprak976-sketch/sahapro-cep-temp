@@ -20,6 +20,8 @@ export async function validatePersonnelRestore(data,attachments,{pendingParts=fa
  for(const name of ['izin_kayitlari','puantaj_kayitlari'])for(const row of data[name]||[]){
   if(!row.id||!people.has(row.personelId))error('RESTORE_LEGAL','İzin/puantaj kaydının personeli eksik');
   if(name==='izin_kayitlari'){
+   if(['ret','iptal'].includes(row.planDurumu)&&(row.active!==false||row.deleted_at||row.belgeDurumu!=='imza_bekliyor'))error('RESTORE_LEGAL','Ret veya iptal kararı etkin ya da imzalı olamaz');
+   if(row.planDurumu==='donus'&&!active(row))error('RESTORE_LEGAL','İşe dönüş kullanılmış izni geçersiz kılamaz');
    if(['ret','iptal','donus'].includes(row.planDurumu)&&(!row.kararGerekcesi?.trim()||!row.kararTarihi||!['imza_bekliyor','imzali_arsiv'].includes(row.belgeDurumu)))error('RESTORE_LEGAL','İzin kararı eksik');
    legalDate(row.baslangicTarihi);legalDate(row.bitisTarihi);legalDate(row.isbasiTarihi);
    if(!LEAVE_TYPES.includes(row.izinTuru)||row.bitisTarihi<row.baslangicTarihi||row.isbasiTarihi<=row.bitisTarihi||!['taslak','onayli','fiili','ret','iptal','donus'].includes(row.planDurumu)||!['imza_bekliyor','imzali_arsiv'].includes(row.belgeDurumu)||typeof row.dusulenIsGunu!=='number'||!Number.isFinite(row.dusulenIsGunu)||row.dusulenIsGunu<0)error('RESTORE_LEGAL','İzin yedeğinin tarih/tür/durum/gün hesabı geçersiz');

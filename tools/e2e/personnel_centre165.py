@@ -61,6 +61,8 @@ with sync_playwright() as playwright:
  assert(await available()==='4,20','cancel');
  const declined=await A.saveLeave(fields);
  await A.decideLeave(declined,'ret','TEST ret');
+ const closed=(await D.getAll('izin_kayitlari')).filter(r=>['ret','iptal'].includes(r.planDurumu));
+ assert(closed.length===2&&closed.every(r=>r.active===false&&!r.deleted_at&&W.leaveHistory(r)),'legacy read / decision history');
  const annual=await A.saveLeave(fields,{mode:'actual'});
  await A.decideLeave(annual,'donus','TEST döndü');
  const leave=(kind,from,to,back,extra={})=>A.saveLeave({personelId:pid,izinTuru:kind,baslangicTarihi:from,bitisTarihi:to,isbasiTarihi:back,...extra},{mode:'actual'});
@@ -157,6 +159,8 @@ with sync_playwright() as playwright:
    text=' '.join(' '.join(page.extract_text() for page in pdf.pages).split())
    assert 'TEST Şule Işık' in text and 'İMZASIZ' in text and 'TASLAK' in text and 'TEST Eski' not in text,(k,text[:400])
    assert all(abs(float(page.mediabox.width)-(595.28 if paper=='A4' else 311.81))<.2 for page in pdf.pages),k
+   if k=='register':assert all(s in text for s in ('Çalışılmayan günler','Askerlik','Fiilî dönüş','İşçi imzası'))
+   if k=='training':assert 'dış kurum' in text
    reports[f.name]={'pages':len(pdf.pages),'sha256':hashlib.sha256(f.read_bytes()).hexdigest()}
  assert len(reports)==25 and p.evaluate(snap)==before
  (out/'pdf.json').write_text(json.dumps(reports,indent=2))

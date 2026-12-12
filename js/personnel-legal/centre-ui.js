@@ -3,7 +3,7 @@ import { todayStr, uuid, fmtTL } from "../core.js";
 import { buildDocument } from "../document-engine.js";
 import { payrollFor } from "../payroll-core.js";
 import { saveShift, saveCustody, returnCustody } from "../solo-db.js";
-import { active, leaveLedger, kindName } from "./workflow.js";
+import { active, leaveHistory, leaveLedger, kindName } from "./workflow.js";
 import {
   types,
   decisions,
@@ -273,7 +273,7 @@ export function mountCentre(root, d, p, db) {
         text +
         "</p>" +
         d.izin_kayitlari
-          .filter((x) => active(x) && x.personelId === pid)
+          .filter((x) => leaveHistory(x) && x.personelId === pid)
           .map((x) =>
             row(
               kindName[x.izinTuru] + " · " + decisions[x.planDurumu],

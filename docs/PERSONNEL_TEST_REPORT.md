@@ -46,3 +46,8 @@
 |30|PASS|Yazıcı bağlanmadan PDF oluşturma ve arşiv, işletme verileri korunuyor. Fiziksel bağlantı kesintisi NOT TESTED.|
 
 Gerçek Android, HPRT MT810, Bluetooth, fiziksel rulo değişimi ve baskı, gerçek banka dekontu, mali müşavir ve iş hukuku uzmanı kabulü NOT TESTED. Kayıtlı parolaların, saklama ve erişim politikasının işletme tarafından doğrulanması gerekir. Gerçek veriye geçilmemelidir.
+
+## İkinci denetim
+
+- v3.10.61 effectiveLeave işlevi ilk adayın ret ve iptal kararlarını izin saydı. Düzeltilen kayıtta eski ve yeni hesaplayıcı için ret ve iptal false, işe dönüş true. Yükseltme yönü ve geçmiş korunuyor. Eski istemciye yeni yedek dönüşü desteklenmiyor.
+- Ek yerel sınamalarda 25 PDF seçeneği arayüzden çevrimdışı indirildi. Yanlış rol, kişi, parola, nakit avansa dekont ve aynı banka hareketine ikinci dekont reddedildi. Bağlantısız ortamda merkezi istemcinin aktarımı sahte alıcıyla denendi. Ayrı TEST alanına geri yüklenen ödeme ekinin arayüzden açılan içeriği aynıydı. Fiziksel donanım ve gerçek sunucu değerlendirmesine dahil edilmedi.

@@ -101,6 +101,7 @@ export const extraFields = {
   training: [
     "Konu ve içerik",
     "Eğitici adı ve unvanı",
+    "Eğitimi veren işyeri veya dış kurum",
     "Eğitim yeri",
     "Süre ve yöntem",
     "Katılım ve değerlendirme",
@@ -389,11 +390,17 @@ export function makePersonnelSpec(
       ]),
     );
     table(
+      "Çalışılmayan günler · belgelerden tamamlayın",
+      ["Hak yılı", "Hastalık", "Askerlik", "Zorunluluk", "Devamsızlık", "Hizmete ara", "Diğer"],
+      rows.map(y => [y.yearKey, "____", "____", "____", "____", "____", "____"]),
+    );
+    const annualRows = owned(d, "izin_kayitlari", p)
+      .filter(x => effectiveLeave(x) && x.izinTuru === "yillik")
+      .sort((a, b) => a.baslangicTarihi.localeCompare(b.baslangicTarihi));
+    table(
       "Yıllık izin dökümü",
       ["Hak yılı", "Başlangıç", "Bitiş", "İşbaşı", "Gün", "Durum"],
-      owned(d, "izin_kayitlari", p)
-        .filter((x) => effectiveLeave(x) && x.izinTuru === "yillik")
-        .map((x) => [
+      annualRows.map((x) => [
           x.izinHakYili,
           x.baslangicTarihi,
           x.bitisTarihi,
@@ -401,6 +408,16 @@ export function makePersonnelSpec(
           x.dusulenIsGunu,
           decisions[x.planDurumu],
         ]),
+    );
+    table(
+      "Fiilî kullanım teyidi · ilk hakta önceki tarih boş kalır",
+      ["Hak tarihi", "Önceki hak", "Kıdem", "İzin başlangıcı", "Yol izni", "Fiilî dönüş", "İşçi imzası"],
+      annualRows.filter(x => ["fiili","donus"].includes(x.planDurumu)).map(x => [
+        x.izinHakYili, "________", "____", x.baslangicTarihi, "____", "________", "________",
+      ]),
+    );
+    note(
+      "Boş alanlar sıfır sayılmaz. Kesintileri ve dönüşü belgeyle teyit edin. Plan için kullanım imzası alınmaz.",
     );
     note(
       "Onaylı planlar ayrılmış günlerdir. Geçmiş kullanım için açılış belgeleriyle karşılaştırın. Doğum tarihi " +

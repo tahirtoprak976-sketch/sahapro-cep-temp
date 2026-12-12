@@ -1,6 +1,6 @@
 import { encodeBackup, decodeBackup, backupKind } from "../backup-crypt.js";
 import { isSessionUnlocked, reauth, lockEnabled } from "../security.js";
-import { newRecord, uuid, todayStr, nowISO } from "../core.js";
+import { newRecord, uuid, todayStr, nowISO, stableStringify } from "../core.js";
 import { transaction } from "../enterprise-db.js";
 import { prepareAttachment } from "../attachment-safety.js";
 import { legalDate } from "./core.js";
@@ -188,7 +188,7 @@ export async function openArchive(db, id, pid, secret) {
     decoded.category !== row.category ||
     decoded.date !== row.date ||
     decoded.expiry !== row.expiry_date ||
-    JSON.stringify(decoded.linked) !== JSON.stringify(row.linked)
+    stableStringify(decoded.linked) !== stableStringify(row.linked)
   )
     throw Error("Belge kapsamı uyuşmuyor");
   requireOwner();

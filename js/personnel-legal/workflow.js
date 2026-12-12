@@ -1,6 +1,8 @@
 import {legalDate,annualEntitlement,chargeableLeaveDays,validateLeave} from './core.js';
 import {legalCalendar} from './calendar.js';
 export const active=r=>r&&!r.deleted_at&&r.active!==false;
+// Keep the decision in history, but make it ineligible for older clients that only know active and taslak.
+export const leaveHistory=r=>active(r)||!!(r&&!r.deleted_at&&['ret','iptal'].includes(r.planDurumu));
 export const effectiveLeave=r=>active(r)&&!['taslak','ret','iptal'].includes(r.planDurumu);
 export const kindName={yillik:'Yıllık izin',mazeret:'Mazeret izni',rapor:'Rapor',ucretsiz:'Ücretsiz izin',yol:'Yol izni',diger:'Diğer izin'};
 export const addDay=(day,n=1)=>{const d=new Date(legalDate(day)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -55,5 +57,5 @@ export function leaveDecision(row,next,reason,today,updated_at){
   error('LEAVE_STATE','Bu kayıt için karar verilemez');
  if(next==='donus'&&legalDate(today)<row.isbasiTarihi)error('LEAVE_STATE','İşbaşı tarihi henüz gelmedi');
  if(typeof reason!=='string'||!reason.trim()||reason.length>400)error('REASON','Karar gerekçesini girin (en fazla 400 karakter)');
- return {...row,planDurumu:next,kararTarihi:today,kararGerekcesi:reason.trim(),rev:row.rev+1,updated_at};
+ return {...row,...(next==='donus'?{}:{active:false}),planDurumu:next,kararTarihi:today,kararGerekcesi:reason.trim(),rev:row.rev+1,updated_at};
 }
