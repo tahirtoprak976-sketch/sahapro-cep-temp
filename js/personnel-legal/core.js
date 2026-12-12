@@ -1,7 +1,7 @@
 // Pure draft validation. Does not create records, deduct salary or claim that an
 // upload proves a wet signature. Call within the eventual shared write transaction.
 const active=r=>r&&!r.deleted_at&&r.active!==false&&r.iptal!==true;
-export const LEAVE_TYPES=['yillik','mazeret','rapor','ucretsiz','yol'];
+export const LEAVE_TYPES=['yillik','mazeret','rapor','ucretsiz','yol','diger'];
 const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
 export function legalDate(value){
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))fail('DATE','Geçerli tarih girin');
@@ -57,6 +57,13 @@ export function validateLeave(row,{person,calendar,weeklyRestDays,halfDayPolicy,
  if(!["approval","draft","actual"].includes(mode))fail("MODE","Kayıt amacı doğrulanmalı");
  if(mode==="actual"&&(!today||legalDate(today)<to))fail("FUTURE_ACTUAL","Gelecekteki izin kullanılmış olarak kaydedilemez");
  let days=0,warnings=[];
+ if(row.izinTuru==='mazeret'&&row.mazeretNedeni&&row.mazeretNedeni!=='diger'){
+  const event=legalDate(row.olayTarihi);
+  if(event>from)fail('EVENT','Olay tarihi izinden sonra olamaz');
+  const expected=excuseLeaveDays(row.mazeretNedeni,event).calendarDays;
+  if(add(from,expected-1)!==to)warnings.push('EXCUSE_REVIEW');
+ }
+ if(row.izinTuru==='yol'&&to>add(from,3))warnings.push('ROAD_REVIEW');
  if(row.izinTuru==='yillik'){
   if(!annualEntitlement(person,from).eligible)fail('TENURE','Bir yıl dolmadan yıllık ücretli izin girilemez');
   days=chargeableLeaveDays(from,to,{calendar,weeklyRestDays,halfDayPolicy}).days;
@@ -162,7 +169,7 @@ export function annualOvertime(rows,{personelId,year,coverageComplete=false}){
 
 export function newLeaveDraft(fields,{id,now}){
  if(!id||typeof now!=='string'||!Number.isFinite(Date.parse(now)))fail('IDENTITY','Kayıt kimliği ve oluşturma zamanı gerekli');
- const keys=['personelId','izinTuru','baslangicTarihi','bitisTarihi','isbasiTarihi','ikameOperatorId','makinePlakaId','santiyeAdi','izinHakYili'];
+ const keys=['personelId','izinTuru','baslangicTarihi','bitisTarihi','isbasiTarihi','ikameOperatorId','makinePlakaId','santiyeAdi','izinHakYili','mazeretNedeni','olayTarihi'];
  return {...Object.fromEntries(keys.map(k=>[k,fields[k]??null])),id,dusulenIsGunu:null,belgeDurumu:'imza_bekliyor',imzaliBelgeData:null,olusturmaTarihi:now};
 }
 export function newAttendanceDraft(fields,{id}){

@@ -176,6 +176,7 @@ export const FIELD_LABELS = {
   model: "Model",
   model_year: "Model yılı",
   chassis_no: "Şasi no",
+  employee_number:"Personel numarası", exit_date:"İşten çıkış", contract_week:"Sözleşme haftalık saati",
   identity_number: "TC kimlik no",
   tax_title: "Faturadaki ticari ünvan",
   tax_no: "VKN / TCKN",
@@ -262,6 +263,7 @@ const PRIVATE = new Set([
   "phone",
   "email",
   "salary",
+  "license_class","iseGirisTarihi","exit_date","contract_week","pay_type","fazlaMesaiMuvafakatTarihi","employee_number","birth_date","blood_type","dogumTarihi","izinHesapAcilisi","personnel_vault","daily_wage","overtime_rate",
   "identity_number",
   "note",
   "dump_area",
@@ -599,6 +601,7 @@ async function documentScreen(ctx) {
   }
   if (id) {
     const d = await db.get("documents", id);
+    if(d?.personnel_vault)throw Error("Özel belgeyi personelin özlük dosyasından açın.");
     if (!d) throw Error("Belge bulunamadı");
     const atts = await db.attachmentsFor("document", id),
       spec = recordSpec("documents", d, names);
@@ -626,7 +629,7 @@ async function documentScreen(ctx) {
     if(documentDetailCountdown(d))await mountDocumentCountdown(ctx,d.id);
     return true;
   }
-  const rows = filterRecords(await db.listActive("documents"), query);
+  const rows = filterRecords((await db.listActive("documents")).filter(r=>!r.personnel_vault), query);
   root.innerHTML =
     appbar("Belge Merkezi", "Dosyalar kendi sahiplerine bağlıdır") +
     `<div class="row"><button class="btn primary" data-go="#/belgeler/new">Yeni Belge</button><button class="btn" data-go="#/tara">Tara / OCR</button></div>` +
@@ -920,7 +923,7 @@ async function master(ctx) {
             "body_m3",
           ]
         : store === "personnel"
-          ? ["name", "role", "phone", "employment_date", "vehicle_id", "identity_number", "birth_date", "license_class", "blood_type"]
+          ? ["name","employee_number","role","phone","employment_date","exit_date","contract_week","vehicle_id","identity_number","birth_date","license_class",...(r.blood_type?["blood_type"]:[])]
           : store === "sites"
             ? ["name", "customer_id", "address", "location", "contact", "phone"]
             : store === "contractors"
@@ -1002,11 +1005,30 @@ async function master(ctx) {
         r.active === false ? "0" : "1",
         { empty: false },
       )}${fArea("Not", "note", r.note || "")}</form><div class="actionbar"><button class="btn primary" data-save>Kaydet</button></div>`;
+    if(store==='personnel'){
+      const form=qs('[data-form]',root);
+      const role=form.elements.role,licence=form.elements.license_class;
+      const visibility=()=>{
+        const group=licence.closest('.field');
+        if(group)group.hidden=!licence.value&&!/şoför|sürücü|operatör|vinç|kamyon/i.test(role.value.toLocaleLowerCase('tr'));
+      };
+      role.addEventListener('input',visibility);visibility();
+      form.elements.identity_number.setAttribute('autocomplete','off');
+      form.elements.identity_number.placeholder='Yalnız yasal ihtiyaç varsa';
+    }
     qs("[data-save]", root).onclick = async () => {
       try {
         const val = collectForm(qs("[data-form]", root));
         if (!val.name?.trim()) throw Error("Ad zorunlu");
         const fields = { ...val, active: val.active === "1" };
+        if(store==='personnel'){
+          fields.employee_number=val.employee_number?.trim()||null;
+          if(val.contract_week&&!(Number(val.contract_week)>0&&Number(val.contract_week)<=45))throw Error('Haftalık süreyi kontrol edin');
+          if(val.exit_date&&val.employment_date&&val.exit_date<val.employment_date)throw Error('Çıkış işe girişten önce olamaz');
+          if(val.birth_date&&val.employment_date&&val.birth_date>=val.employment_date)throw Error('Doğum tarihini kontrol edin');
+          if(val.exit_date&&val.exit_date<=core.todayStr()&&fields.active)throw Error('Çıkış tarihi geçmiş personeli pasif seçin');
+          if((r.iseGirisTarihi&&r.iseGirisTarihi!==val.employment_date&&val.employment_date!==r.employment_date)||(r.dogumTarihi&&r.dogumTarihi!==val.birth_date&&val.birth_date!==r.birth_date))throw Error('Doğrulanmış izin başlangıcı ile tarih çelişiyor. İzin açılışını inceleyin.');
+        }
         if(store==='vehicles')Object.assign(fields,rentalOwnerPatch(val.ownership,val.contractor_id,await db.listActive('contractors')));
         for (const k of ["fee", "load_ton", ...Object.keys(HAUL_NUM)]) if (k in fields) fields[k] = fields[k] === "" ? null : Number(fields[k]);
         const created =
@@ -1156,7 +1178,7 @@ async function card(ctx) {
       return;
     }
     let rows = (await db.listActive(s)).filter(
-      (x) => x[key] === id || (s === "documents" && x.owner_id === id),
+      (x) => !x.personnel_vault && (x[key] === id || (s === "documents" && x.owner_id === id)),
     );
     el.innerHTML = `<div class="section-title">${LABELS[s]} (${rows.length})</div><button class="btn sm" data-go="#/raporlar?store=${s}&${key}=${id}">Filtreli Rapor / PDF</button><div data-related></div>`;
     if (s === "price_book" && ["customers", "sites"].includes(store))
@@ -1348,7 +1370,7 @@ ${fSelect(
       ? "work_records"
       : f.store;
     const financialData = ['work_records','maintenance_records'].includes(sourceStore) ? await db.dumpAll() : null;
-    const records = (sourceStore==='maintenance_records'?maintenanceHistory(financialData).map(r=>({...r,amount:r.cost,gross_total:r.cost,grand_total:r.cost,total:r.cost,price_snapshot:null,status:r.history_unknown_status?'İş durumu belirtilmemiş':r.status})):financialData ? financialData.work_records.filter(core.isActive) : await db.listActive(sourceStore)).filter((r) =>
+    const records = (sourceStore==='maintenance_records'?maintenanceHistory(financialData).map(r=>({...r,amount:r.cost,gross_total:r.cost,grand_total:r.cost,total:r.cost,price_snapshot:null,status:r.history_unknown_status?'İş durumu belirtilmemiş':r.status})):financialData ? financialData.work_records.filter(core.isActive) : await db.listActive(sourceStore)).filter(r=>!r.personnel_vault).filter((r) =>
       f.store === "dump_work"
         ? r.dump_site_id || r.dump_area
         : f.store === "quarry_work"

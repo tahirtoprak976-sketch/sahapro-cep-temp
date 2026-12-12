@@ -1,5 +1,5 @@
 import {isCustomerPaidFuel} from './customer-paid-fuel.js';
-import {personnelTransactionError} from './personnel-legal/guard.js';
+import {personnelTransactionError,permitPersonnelWrite} from './personnel-legal/guard.js';
 import {matchingRequest} from './enterprise-retry.js';
 import {journalTransaction,rememberWrites} from './write-receipt.js';
 import {recordsCommitted} from "./record-refresh.js";
@@ -85,12 +85,13 @@ function audit(t, store, r, action) {
   );
 }
 // Tüm doğrulamalar ve okuma/yazma aynı IndexedDB transaction içinde: eşzamanlı çift kayıt engellenir.
-export async function transaction(stores, fn) {
+export async function transaction(stores, fn, vaultPermit=null) {
   const connection = await db.openDB();
   stores = [...new Set([...stores, "audit_log"])];
   return new Promise((resolve, reject) => {
-    const t = journalTransaction(connection.transaction(stores, "readwrite")),
+    const native = connection.transaction(stores, "readwrite"),t = journalTransaction(native),
       data = {};
+    if(vaultPermit?.action==='personnel_archive')permitPersonnelWrite(native,vaultPermit);
     let left = stores.filter((s) => s !== "audit_log").length,
       result,
       error;
@@ -677,6 +678,10 @@ export async function savePayroll(f, key = uuid()) {
         )
       )
         throw Error("Bu personel/dönem ücret tahakkuku var");
+      if (['Avans','Ücret Ödemesi'].includes(f.kind) && active(d.payroll_entries).some(x=>
+        x.personnel_id===f.personnel_id && x.kind===f.kind && x.period===f.period &&
+        x.date===f.date && toKurus(x.amount)===toKurus(money(f.amount))))
+        throw Error('Bu kişi ve dönem için aynı gün aynı tutarlı hareket var. Tekrar ödeme yapmadan önce defteri ve dekontu inceleyin.');
       if (f.kind === "Kesinti" && !f.note?.trim())
         throw Error("Kesinti gerekçesi zorunlu");
       const amount = money(f.amount),

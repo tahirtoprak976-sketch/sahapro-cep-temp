@@ -820,6 +820,12 @@ async function personnel(ctx) {
       });
     })
     .join("");
+  if(localStorage.getItem('sp_role')==='boss'){
+    const panel=document.createElement('section');
+    qs('[data-list]', root).before(panel);
+    (await import('./personnel-legal/centre-ui.js')).mountSummary(panel,await db.dumpAll());
+    panel.insertAdjacentHTML('beforeend','<a class="btn" href="#/personel/new">Ayrıntılı personel kartı aç</a>');
+  }
   qs("[data-padd]", root).addEventListener("click", async () => {
     const name = await promptDialog("Yeni Personel", "Ad Soyad");
     if (!name) return;

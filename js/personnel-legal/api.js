@@ -1,10 +1,11 @@
 import {newRecord,nowISO,uuid,todayStr} from '../core.js';
+import {leaveDecision} from './workflow.js';
 import {legalCalendar} from './calendar.js';
 import {prepareAttachment} from '../attachment-safety.js';
 import {newLeaveDraft,newAttendanceDraft,validateAttendance,validateSignedArchive,assertUnlocked,legalDate} from './core.js';
 import {active,effectiveLeave,prepareLeave,leaveLedger,error} from './workflow.js';
 import {permitPersonnelWrite,personnelTransactionError} from './guard.js';
-const readNames=['personnel','vehicles','work_records','personnel_events','izin_kayitlari','puantaj_kayitlari'];
+const readNames=['personnel','vehicles','work_records','shift_assignments','personnel_events','izin_kayitlari','puantaj_kayitlari'];
 async function write(store,id,expectedRev,action,callback){
  const db=await import('../db.js'),connection=await db.openDB();
  return new Promise((resolve,reject)=>{
@@ -44,7 +45,7 @@ async function original(file,recordType,recordId){
 export async function archiveLeave(row,file,{signaturesVerified=false,documentPurpose='talep'}={}){
  const attachment=await original(file,'izin_kaydi',row.id);
  return write('izin_kayitlari',row.id,row.rev,'archive',(data,current,tx)=>{
-  if(!current||current.planDurumu==='taslak')error('APPROVAL','Taslak imzalı arşive alınamaz; önce planı onaylayın veya fiilî kullanımı kaydedin');
+  if(!effectiveLeave(current))error('APPROVAL','Taslak imzalı arşive alınamaz; önce planı onaylayın veya fiilî kullanımı kaydedin');
   const archived=validateSignedArchive(current,{attachment:{id:attachment.id,owner_id:current.id,owner_type:'izin_kaydi',sha256:attachment.src_sha256,mime:attachment.type},signaturesVerified,documentPurpose,acknowledgedOn:todayStr()});
   tx.objectStore('attachments').add(attachment);return {...archived,rev:current.rev+1,updated_at:nowISO()};
  });
@@ -94,4 +95,8 @@ export async function archiveUsageAcknowledgement(row,file,{signaturesVerified=f
   }catch(e){failed=e;tx.abort()}};
   tx.oncomplete=()=>resolve(out);tx.onabort=tx.onerror=()=>reject(failed??personnelTransactionError(tx)??tx.error??Error('Mutabakat kaydedilemedi'));
  });
+}
+
+export function decideLeave(row,next,reason){
+ return write('izin_kayitlari',row.id,row.rev,'decision',(_,fresh)=>leaveDecision(fresh,next,reason,todayStr(),nowISO()));
 }
