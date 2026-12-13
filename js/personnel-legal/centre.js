@@ -99,7 +99,14 @@ export const extraFields = {
     "İzin ve diğer koşullar",
   ],
   training: [
+    "Eğitim türü (işe başlama, ilk temel, tekrar, diğer)",
     "Konu ve içerik",
+    "Genel konular ve süre",
+    "Sağlık konuları ve süre",
+    "Teknik konular ve süre",
+    "İşe ve işyerine özgü riskler ve süre",
+    "İşyerinin tehlike sınıfı",
+    "Eğitimin şekli (yüz yüze veya uzaktan) ve tarihleri",
     "Eğitici adı ve unvanı",
     "Eğitimi veren işyeri veya dış kurum",
     "Eğitim yeri",
@@ -588,7 +595,7 @@ export function makePersonnelSpec(
       "Yeniden inceleme": r.expiry_date,
     });
     note(
-      "Eğitici imzası ______________________. Katılım ve eğitim içeriği kaynak kayıtla doğrulanmalıdır.",
+      "İç takip taslağı. Katılım tutanağı ve başarı sonrası Ek-2 Temel Eğitim Belgesi ayrı tutulur. Bu çıktı tek başına yeterlilik belgesi değildir. İşe başlama eğitimi fiilî çalışmadan önce, uygulamalı ve yüz yüze en az iki saattir. Temel eğitim süresine eklenmez. Eğitici imzası ______________________. Çalışan ve işveren veya vekili ayrıca imzalar.",
     );
   }
   if (key === "defence")

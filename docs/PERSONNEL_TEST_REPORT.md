@@ -1,6 +1,6 @@
 # Kabul raporu · v3.10.62 adayı · 12.12.2026
 
-**Karar BLOCKED.** Taban c94e541c69402b453f942c103852cbc38d8bfa32, v3.10.61. Dal feat/personnel-centre165. Son SHA, karşılaştırma ve tamamlanan uzak koşular PR üzerinde izlenir. ANA ve canlı işletme verisine yazılmadı.
+**İlk denetim kararı BLOCKED. 13 Aralık ek kontrolleri aşağıda.** Taban c94e541c69402b453f942c103852cbc38d8bfa32, v3.10.61. Dal feat/personnel-centre165. Son SHA, karşılaştırma ve tamamlanan uzak koşular PR üzerinde izlenir. ANA ve canlı işletme verisine yazılmadı.
 
 ## Yöntem ve kanıt
 
@@ -51,3 +51,14 @@ Gerçek Android, HPRT MT810, Bluetooth, fiziksel rulo değişimi ve baskı, ger�
 
 - v3.10.61 effectiveLeave işlevi ilk adayın ret ve iptal kararlarını izin saydı. Düzeltilen kayıtta eski ve yeni hesaplayıcı için ret ve iptal false, işe dönüş true. Yükseltme yönü ve geçmiş korunuyor. Eski istemciye yeni yedek dönüşü desteklenmiyor.
 - Ek yerel sınamalarda 25 PDF seçeneği arayüzden çevrimdışı indirildi. Yanlış rol, kişi, parola, nakit avansa dekont ve aynı banka hareketine ikinci dekont reddedildi. Bağlantısız ortamda merkezi istemcinin aktarımı sahte alıcıyla denendi. Ayrı TEST alanına geri yüklenen ödeme ekinin arayüzden açılan içeriği aynıydı. Fiziksel donanım ve gerçek sunucu değerlendirmesine dahil edilmedi.
+
+## 13.12.2026 · Mali ve arşiv denetimi
+
+25b7eab üzerindeki bağımsız denetim, önceki 13–15 numaralı tek kanal testlerinin iki farklı giriş yolunu kapsamadığını gösterdi. Son kabul için aşağıdaki kontroller de gereklidir.
+
+- tools/e2e/personnel_audit165.py, 360 × 800 Chromium. Aynı 500 TL avans iki sırayla ve eşzamanlı girildiğinde tek yazım. Maaş 30.000 TL, banka ödemesi 29.500 TL, aylık ve defter bakiyesi 0. Nakit hareketi yok. Eksik banka ve değişen önizleme tahakkuk bırakmıyor. Bir saat araç işinde günlük ücret onaylanana kadar kapanış yok.
+- tests/personnel-audit165.test.mjs, geçersiz sahip, kopuk ödeme, ters banka hareketi, mükerrer dekont, kimlik içermeyen izin formu, yıl geçişi ve çakışan tatil.
+- tools/e2e/personnel_legal_ui.py mevcut imza ve çıktı doğrulamalarına ek olarak her dosya işleminde yönetici doğrulaması yapıyor.
+- tools/e2e/personnel_centre165.py eski tüm olumlu beklentileriyle birlikte kopuk ödeme bağlantılı yedeği yazmadan reddetmeli.
+- Tam son SHA için GitHub CI kayıtları ve PR üzerindeki kanıtlar esas alınır. Eski v3.10.61 istemcisine yeni durumlarla doğrudan dönüş desteklenmiyor. Kurtarma için güncel veri korumaları korunmalı.
+- Fiziksel Android, Bluetooth ve MT810 baskısı NOT TESTED. Yazıcı SDK bağlantısı bu yayında yok. Üretim verileri ve gerçek merkezi hesap kullanılmaz.

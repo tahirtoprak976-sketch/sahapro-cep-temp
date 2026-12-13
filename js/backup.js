@@ -1,6 +1,6 @@
 import {validateBarterRestore} from './fuel-barter-core.js';
 import {validatePaidFuelRestore} from './customer-paid-fuel.js';
-import {validatePersonnelRestore} from './personnel-legal/restore.js';
+import {validatePersonnelRestore,validateVaultLinks} from './personnel-legal/restore.js';
 import {permitPersonnelWrite,personnelTransactionError} from './personnel-legal/guard.js';
 import {validatePendingFuelData} from './historical-fuel.js';
 import {assertRecordEdit} from './db.js';
@@ -203,7 +203,7 @@ export function freshDeviceDrops(local, obj) {
   return out;
 }
 
-export async function restoreBackup(db, obj, replace = false) {
+export async function restoreBackup(db, obj, replace = false, {verifyPersonnel}={}) {
   const release = startActivity("restore");
   try {
   if (!obj || typeof obj !== 'object')
@@ -231,12 +231,13 @@ export async function restoreBackup(db, obj, replace = false) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const { base64, ...fields } = a;
     decoded.push({ ...fields, blob: new Blob([bytes], { type: a.type }) });
-    a.base64 = null; // çözülen metin hemen bırakılır (tepe bellek düşer)
+    if(a.kind!=="personnel_encrypted")a.base64 = null; // çözülen metin hemen bırakılır (tepe bellek düşer)
   }
   const legalData=Object.fromEntries(ENTITY_STORES.map(s=>{const rows=new Map((basis[s]||[]).map(r=>[r.id,r]));for(const r of obj.data[s]||[])if(!rows.has(r.id)||replace)rows.set(r.id,r);return [s,[...rows.values()]]}));
   validatePaidFuelRestore(basis,obj,replace,await db.getAll('meta'));
   validateBarterRestore(basis,obj,replace,await db.getAll('meta'));
   await validatePersonnelRestore(legalData,[...(await db.getAll("attachments")),...decoded],{pendingParts:!!obj.part});
+  if(verifyPersonnel)await verifyPersonnel(legalData,decoded);
   // Yeni telefon (henüz işletme kaydı yok): ilk açılışta oluşturulan başlangıç kartları, yedekteki aynı adlı kartların
   // yerine geçer. Yoksa araç / personel / döküm sahası / eşleştirme / fiyat ikişer olur.
   const drop = freshDeviceDrops(basis, obj);
@@ -253,6 +254,15 @@ export async function restoreBackup(db, obj, replace = false) {
       validateBarterRestore(fresh,obj,replace,paidMeta.result);
       assertRestoreBasis(basis,{...fresh,meta:paidMeta.result},obj,preview,replace,drop);
       validateRestoreLinks(fresh,obj,preview,replace);
+      if(legalData.documents.some(x=>x.personnel_vault)){
+        const merged={};
+        for(const name of ["documents","payroll_entries","bank_accounts","bank_movements","custody_records"]){
+          const rows=new Map(fresh[name].map(r=>[r.id,r]));
+          for(const row of obj.data[name]||[])if(replace||!rows.has(row.id))rows.set(row.id,row);
+          merged[name]=[...rows.values()];
+        }
+        validateVaultLinks(merged);
+      }
     }catch(e){error=e;t.abort();}};}
     for (const [s, ids] of Object.entries(drop)) for (const id of ids) t.objectStore(s).delete(id);
     for (const s of ENTITY_STORES) {

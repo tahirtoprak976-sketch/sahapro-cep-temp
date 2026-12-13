@@ -1,6 +1,6 @@
 # Hukuki inceleme · 12 Aralık 2026
 
-**Yayın kapısı BLOCKED.** Aşağıdaki çalışma yazılımın hangi kontrolleri yaptığını ve hangi konuların ayrıca doğrulanacağını gösterir. Resmî kurum kopyası eski olabilir. Son değişiklikleri içeren metinle eşleştirme ve kişiye özel hukuki değerlendirme yapılmadan belgeyi kesin işlem için kullanmayın.
+**12 Aralık ilk incelemesi. 13 Aralık güncellemesi aşağıda önceliklidir.** Aşağıdaki çalışma yazılımın hangi kontrolleri yaptığını ve hangi konuların ayrıca doğrulanacağını gösterir. Resmî kurum kopyası eski olabilir. Son değişiklikleri içeren metinle eşleştirme ve kişiye özel hukuki değerlendirme yapılmadan belgeyi kesin işlem için kullanmayın.
 
 ## Kontrol edilen resmî kurum belgeleri
 
@@ -71,3 +71,14 @@ Bu bölüm ilk incelemeyi tamamlar. Depodaki ilk incelemede babalık iznine ili�
 - İş ekipmanları yönetmeliği m.5–8, 10–11 · `8dd00fbf44446292681a027e54a949ca060678a93aea75143172c65a8b58911d`
 - Yapı işlerinde İSG yönetmeliği m.5–8 ve Ek 4 · `1bb01d426bbabc670e8a2d0f01d72fa944c722993339293f5729c49b281287f7`
 - Bankadan ödeme yönetmeliği m.10–11 · `90b2b19ed93dd5d5c3e95befe74fe1bdeef895062fc1a11e92a4e6090e95896b`
+
+## 13 Aralık 2026 · Önceki kaynak notlarını güncelleyen doğrulama
+
+| Resmî Gazete | Uygulama |
+|---|---|
+|[04.06.2025 · 32920 · m.4–5](https://www.resmigazete.gov.tr/eskiler/2025/06/20250604-9.htm)|1 Temmuz 2025'ten itibaren yönetmelik m.10 kapsamında Türkiye genelinde en az üç işçi. Puantaj ödemesi banka hesabı gerektirir. Kayıt sayısı tek başına hukuki kapsam tespiti sağlamaz. Banka dışı yasal istisna değerlendirmesi muhasebeye aittir.|
+|[02.04.2026 · 33212 · m.7, 13–14, 17, 24, 26–28 ve geçici m.1](https://www.resmigazete.gov.tr/eskiler/2026/04/20260402-2.htm)|2013 eğitim yönetmeliği kaldırıldı. Fiilî işe başlamadan önce en az iki saatlik uygulamalı ve yüz yüze işe başlama eğitimi temel eğitim süresinden ayrılır. Eğitici, çalışan ve işveren veya vekili imzalar. Eski eğitim belgeleri geçiş kurallarına göre incelenir.|
+|[Aynı yönetmeliğin Ek-2 formu, s.2](https://www.resmigazete.gov.tr/eskiler/2026/04/20260402-2-1.pdf)|Katılım tutanağı ile başarı sonrası temel eğitim belgesi ayrıdır. Üründeki eğitim formu konu, süre, yöntem, tehlike sınıfı ve eğitim verenler için iç takip taslağıdır. Ek-2 belgesinin yerine kullanılamaz.|
+|[01.05.2026 · 7578 m.16 ve 27](https://www.resmigazete.gov.tr/eskiler/2026/05/20260501-1.htm)|4857 ek m.2 babalık izni 1 Mayıs 2026 itibarıyla 10 gün.|
+
+2027 dinî tatil günleri [ODTÜ](https://oidb.metu.edu.tr/tr/odtu-ankara-ve-erdemli-kampusleri-2026-2027-akademik-takvim) ve [TOBB ETÜ](https://www.etu.edu.tr/tr/akademik-takvim) yayımlarından karşılaştırıldı. Diyanet bağlantısı HTTP 403 verdi. Akademik ara tatiller alınmadı. 2429 m.2 gereği 8 Mart ve 15 Mayıs arifeleri yarım, 9–11 Mart ve 16–19 Mayıs tam gündür. 19 Mayıs tek sayılır. Tarihsel hesaplarda kayıtlı gün dökümü korunur. 2028 henüz kapsama alınmadı.

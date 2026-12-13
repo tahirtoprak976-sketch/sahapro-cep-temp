@@ -1,5 +1,5 @@
 import {legalDate,annualEntitlement,chargeableLeaveDays,validateLeave} from './core.js';
-import {legalCalendar} from './calendar.js';
+import {legalCalendar,calendarOn} from './calendar.js';
 export const active=r=>r&&!r.deleted_at&&r.active!==false;
 // Keep the decision in history, but make it ineligible for older clients that only know active and taslak.
 export const leaveHistory=r=>active(r)||!!(r&&!r.deleted_at&&['ret','iptal'].includes(r.planDurumu));
@@ -46,8 +46,9 @@ export function prepareLeave(data,fields,{mode='draft',today,current=null}={}){
  const ledger=fields.izinTuru==='yillik'?leaveLedger(data,person,fields.baslangicTarihi,fields.id):[];
  const selected=ledger.find(y=>y.yearKey===fields.izinHakYili);
  const legacy=(data.personnel_events||[]).filter(r=>active(r)&&['İzin','Rapor'].includes(r.event_type)).map(r=>({id:r.id,personelId:r.personnel_id,baslangicTarihi:r.date,bitisTarihi:r.date}));
- const out=validateLeave(fields,{person,calendar:legalCalendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction',availableDays:ledger.reduce((n,y)=>n+y.availableDays,0),yearAllocation:selected?{...selected}:undefined,otherLeaves:[...(data.izin_kayitlari||[]).filter(effectiveLeave),...legacy],workRows:[...personWork(data),...(data.puantaj_kayitlari||[]).filter(active)],personnel:data.personnel||[],mode,today,current});
- return {...out,hesapTakvimi:fields.izinTuru==='yillik'?chargeableLeaveDays(fields.baslangicTarihi,fields.bitisTarihi,{calendar:legalCalendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction'}).rows:null,kayitSekli:mode==='actual'?'fiili':'plan',planDurumu:mode==='draft'?'taslak':mode==='actual'?'fiili':'onayli',balanceSnapshot:fields.izinTuru==='yillik'?{carry:ledger.reduce((n,y)=>n+y.opening,0),earned:ledger.reduce((n,y)=>n+y.earned,0),priorUsed:ledger.reduce((n,y)=>n+y.used,0),thisLeave:out.dusulenIsGunu,remaining:ledger.reduce((n,y)=>n+y.availableDays,0)-out.dusulenIsGunu}:null};
+ const calendar=calendarOn(today);
+ const out=validateLeave(fields,{person,calendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction',availableDays:ledger.reduce((n,y)=>n+y.availableDays,0),yearAllocation:selected?{...selected}:undefined,otherLeaves:[...(data.izin_kayitlari||[]).filter(effectiveLeave),...legacy],workRows:[...personWork(data),...(data.puantaj_kayitlari||[]).filter(active)],personnel:data.personnel||[],mode,today,current});
+ return {...out,hesapTakvimi:fields.izinTuru==='yillik'?chargeableLeaveDays(fields.baslangicTarihi,fields.bitisTarihi,{calendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction'}).rows:null,kayitSekli:mode==='actual'?'fiili':'plan',planDurumu:mode==='draft'?'taslak':mode==='actual'?'fiili':'onayli',balanceSnapshot:fields.izinTuru==='yillik'?{carry:ledger.reduce((n,y)=>n+y.opening,0),earned:ledger.reduce((n,y)=>n+y.earned,0),priorUsed:ledger.reduce((n,y)=>n+y.used,0),thisLeave:out.dusulenIsGunu,remaining:ledger.reduce((n,y)=>n+y.availableDays,0)-out.dusulenIsGunu}:null};
 }
 export function leaveDaysView(row,person){if(Array.isArray(row.hesapTakvimi))return {days:row.hesapTakvimi.reduce((n,x)=>n+x.charged,0),rows:row.hesapTakvimi};return chargeableLeaveDays(row.baslangicTarihi,row.bitisTarihi,{calendar:legalCalendar,weeklyRestDays:person.haftaTatiliGunleri??[0],halfDayPolicy:'fraction'});}
 

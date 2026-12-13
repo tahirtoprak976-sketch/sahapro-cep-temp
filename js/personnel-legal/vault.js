@@ -177,20 +177,7 @@ export async function openArchive(db, id, pid, secret) {
   const a = await db.get("attachments", row.vault_attachment);
   if (a?.record_id !== id || (await sha(a.blob)) !== row.vault_sha256)
     throw Error("Arşiv dosyası doğrulanamadı");
-  const bytes = new Uint8Array(await a.blob.arrayBuffer());
-  if (backupKind(bytes) !== "encrypted")
-    throw Error("Şifresiz dosya reddedildi");
-  const decoded = await decodeBackup(bytes, () => secret);
-  if (
-    decoded.pid !== pid ||
-    decoded.id !== id ||
-    decoded.docNo !== row.doc_no ||
-    decoded.category !== row.category ||
-    decoded.date !== row.date ||
-    decoded.expiry !== row.expiry_date ||
-    stableStringify(decoded.linked) !== stableStringify(row.linked)
-  )
-    throw Error("Belge kapsamı uyuşmuyor");
+  const decoded = await verifyVaultPayload(row,a,secret);
   requireOwner();
   if ((await db.getAll("documents")).some((x) => x.voids === id))
     throw Error("Belge iptal edildi");
@@ -231,4 +218,44 @@ export async function cancelArchive(pid, id, reason) {
     },
     { action: "personnel_archive", id: "void-" + id },
   );
+}
+
+export async function verifyVaultPayload(row,a,secret) {
+  const bytes = new Uint8Array(await a.blob.arrayBuffer());
+  if (backupKind(bytes) !== "encrypted")
+    throw Error("Şifresiz dosya reddedildi");
+  const decoded = await decodeBackup(bytes, () => secret);
+  if (
+    decoded.pid !== row.owner_id ||
+    decoded.id !== row.id ||
+    decoded.docNo !== row.doc_no ||
+    decoded.category !== row.category ||
+    decoded.date !== row.date ||
+    decoded.expiry !== row.expiry_date ||
+    stableStringify(decoded.linked) !== stableStringify(row.linked)
+  )
+    throw Error("Belge kapsamı uyuşmuyor");
+  return decoded;
+}
+
+// Run before committing the user-selected backup. Keep keys in this invocation
+// only. A split backup may carry its ciphertext in a later part.
+export async function checkRestoredPayloads(data,attachments){
+  const inputs=attachments.filter(a=>a.kind==="personnel_encrypted");
+  if(!inputs.length)return;
+  await authorize();
+  const {promptDialog}=await import("../ui.js");
+  let secret;
+  for(const a of inputs){
+    const row=data.documents.find(d=>d.personnel_vault&&!d.voids&&d.id===a.record_id&&d.vault_attachment===a.id);
+    if(!row)throw Error("Bağlantısız özlük eki");
+    if(secret){
+      try{await verifyVaultPayload(row,a,secret);continue}
+      catch{secret=null}
+    }
+    secret=await promptDialog("Özlük arşivi doğrulaması","Arşiv parolası · "+row.doc_no,"",{type:"password",hint:"Yalnızca bu geri yüklemede, dosyayı ve bağlı kaydı doğrulamak için kullanılır."});
+    if(!secret)throw Error("Arşiv doğrulaması iptal edildi");
+    await verifyVaultPayload(row,a,secret);
+  }
+  requireOwner();
 }

@@ -1863,7 +1863,7 @@ async function backupPanel(ctx) {
             ))
           )
             return;
-          const res = await restoreBackup(db, obj, false);
+          const res = await restoreBackup(db, obj, false, {verifyPersonnel:(await import("./personnel-legal/vault.js")).checkRestoredPayloads});
           const { setStatusText } = await import("./backup.js");
           if (res.already) toast(`Bu parça (${res.part.no}/${res.part.of}) zaten yüklenmişti — hiçbir şey değişmedi. ${setStatusText(res.set)}`, "warn");
           else if (res.set) toast((res.set.finished_at ? "✓ " : "") + setStatusText(res.set), res.set.finished_at ? "ok" : "warn");

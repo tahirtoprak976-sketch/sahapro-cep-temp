@@ -1,3 +1,4 @@
+const checkDocumentAccess=async()=>{const {authorize}=await import('./vault.js');await authorize()};
 import {legalCalendar} from './calendar.js';
 import {qs,qsa,esc,appbar,toast,todayStr,confirmDialog,downloadBlob} from '../ui.js';
 import {COMPANY_NAME} from '../core.js';
@@ -31,7 +32,7 @@ export async function screen(ctx){
   else toast(feedbackMessage(e),'err');
  }finally{if(b.isConnected)b.disabled=false}}};
  const done=t=>{toast(t,'ok');ctx.reload()};
- const downloadOriginal=async id=>{const a=await db.get('attachments',id);if(!a)throw Error('Orijinal dosya bu cihazda yok; yedeğin tüm parçalarını yükleyin');const {attachmentView}=await import('../attachment-safety.js'),v=await attachmentView(a);downloadBlob(v.blob,v.downloadName)};
+ const downloadOriginal=async id=>{await checkDocumentAccess();const a=await db.get('attachments',id);if(!a)throw Error('Orijinal dosya bu cihazda yok; yedeğin tüm parçalarını yükleyin');const {attachmentView}=await import('../attachment-safety.js'),v=await attachmentView(a);downloadBlob(v.blob,v.downloadName)};
  const failure='<p data-error role="alert" style="color:#dc5e59"></p>';
  if(mode==='ayar'){
   const opening=person.izinHesapAcilisi;
@@ -104,7 +105,7 @@ export async function screen(ctx){
    }
    if(r.ikameOperatorId&&effectiveLeave(r)&&r.baslangicTarihi<=today)card.insertAdjacentHTML('beforeend','<button class="btn" data-subshift>İkame adına puantaj hazırla</button>');
    const task=(sel,fn)=>{const b=qs(sel,card);if(b)b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){toast(e.message,'err')}finally{if(b.isConnected)b.disabled=false}}};
-   const pdf=async purpose=>{const {exportDocument}=await import('../document-engine.js');await exportDocument(leaveDocument({...r,ikameAdi:people.find(p=>p.id===r.ikameOperatorId)?.name},person,{purpose,today,companyName:COMPANY_NAME}),'download')};
+   const pdf=async purpose=>{await checkDocumentAccess();const {exportDocument}=await import('../document-engine.js');await exportDocument(leaveDocument({...r,ikameAdi:people.find(p=>p.id===r.ikameOperatorId)?.name},person,{purpose,today,companyName:COMPANY_NAME}),'download')};
    task('[data-editleave]',()=>{
     editingLeave=r;qs('[data-error]',body).textContent='';qs('[data-error]',body).dataset.code='';const values={kind:r.izinTuru,reason:r.mazeretNedeni||'diger',event:r.olayTarihi||'',purpose:r.kayitSekli==='fiili'?'actual':r.planDurumu==='taslak'?'draft':'approval',from:r.baslangicTarihi,to:r.bitisTarihi,return:r.isbasiTarihi,year:r.izinHakYili??'',sub:r.ikameOperatorId??'',vehicle:r.makinePlakaId??'',site:r.santiyeAdi??''};
     for(const [key,val]of Object.entries(values))qs('[data-'+key+']',body).value=val;qs('[data-saveleave]',body).textContent='Değişiklikleri kaydet';preview();qs('[data-kind]',body).scrollIntoView({block:'center'});
@@ -146,7 +147,7 @@ export async function screen(ctx){
  let lowerBound=0;const weekText=[];
  for(const [week,entries]of weeks){const h=weeklyOvertime(entries.map(r=>r.fiiliCalismaSaati*60),{complete:true,contractWeeklyHours:Number(person.contract_week)||45});if(week.slice(0,4)===today.slice(0,4))lowerBound+=h.fazlaMesaiSaati;weekText.push(`${week}: kayıtlı ${h.totalHours} saat, saptanan en az ${h.fazlaMesaiSaati} saat fazla çalışma, ${h.fazlaSurelerleCalismaSaati} saat fazla sürelerle çalışma (hafta kapsamı doğrulanmadı).`);}
  qs('[data-overtime]',body).textContent=`${today.slice(0,4)} için kayıtlardan saptanan en az ${lowerBound} saat. ${overtimeLimit(lowerBound)==='red'?'270 saat sınırı aşıldı.':overtimeLimit(lowerBound)==='yellow'?'240 saat erken uyarı eşiği aşıldı.':'Eksik yıl uygunluk kanıtı değildir.'} `+weekText.slice(0,6).join(' ');
- run('[data-periodpdf]',async()=>{const {exportDocument}=await import('../document-engine.js');await exportDocument(attendanceDocument(rows,person,value('period'),{companyName:COMPANY_NAME}),'download')});
+ run('[data-periodpdf]',async()=>{await checkDocumentAccess();const {exportDocument}=await import('../document-engine.js');await exportDocument(attendanceDocument(rows,person,value('period'),{companyName:COMPANY_NAME}),'download')});
  run('[data-closeperiod]',async()=>{const selected=rows.find(r=>r.tarih.startsWith(value('period'))),file=qs('[data-periodfile]',body).files[0];if(!selected||!file)throw Error('Dönemde kayıt ve imzalı belge gerekli');if(!await confirmDialog('İmzalı dönem kapatılacak','Bu dönemin kayıtları değiştirilemez; yeni puantaj da eklenemez. Kayıtsız günler çalışılmadı sayılmaz.','Kilitle'))return;await api.closeAttendance(selected,file,{signaturesVerified:checked('periodsigned'),expectedRows:rows.filter(r=>r.tarih.startsWith(value('period')))});done('Dönem imzalı kapatıldı')});
  return true;
 }

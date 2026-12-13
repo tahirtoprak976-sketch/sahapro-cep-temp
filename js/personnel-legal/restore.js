@@ -1,7 +1,35 @@
 import {legalDate,LEAVE_TYPES,attendanceHours} from './core.js';
 import {active,error} from './workflow.js';
+// The attachment digest alone cannot establish who owns a receipt.
+export function validateVaultLinks(data) {
+ const seen=new Set();
+ for(const row of (data.documents||[]).filter(x=>x.personnel_vault&&!x.voids)){
+  const link=row.linked;
+  const fail=()=>error('RESTORE_VAULT','Özlük belgesi bağlantısı, personel veya banka hareketi doğrulanamadı');
+  if(!link && row.category!=='Banka dekontu')continue;
+  if(!link?.id||!['payroll_entries','custody_records'].includes(link.store))fail();
+  const records=(data[link.store]||[]).filter(r=>r.id===link.id);
+  if(records.length!==1||records[0].personnel_id!==row.owner_id)fail();
+  const cancelled=(data.documents||[]).some(x=>x.personnel_vault&&x.voids===row.id&&x.owner_id===row.owner_id);
+  const pay=records[0];
+  if(!cancelled&&!active(pay))fail();
+  if(link.store==='payroll_entries'&&!cancelled){
+   if(seen.has(link.id))fail();
+   seen.add(link.id);
+  }
+  if(row.category!=='Banka dekontu')continue;
+  if(link.store!=='payroll_entries'||!['Ücret Ödemesi','Avans'].includes(pay.kind)||
+     pay.method!=='Banka'||!pay.bank_movement_id||!pay.bank_account_id||
+     !(data.bank_accounts||[]).some(a=>a.id===pay.bank_account_id))fail();
+  const moves=(data.bank_movements||[]).filter(m=>m.source_store===link.store&&m.source_id===pay.id&&(cancelled?m.id===pay.bank_movement_id:active(m)));
+  const m=moves[0];
+  if(moves.length!==1||m.id!==pay.bank_movement_id||m.bank_account_id!==pay.bank_account_id||
+     m.direction!=='OUT'||m.amount!==pay.amount||!(m.amount>0)||m.date!==pay.date)fail();
+ }
+}
 // Read-only validation; never repairs or assigns a year to a historical record.
 export async function validatePersonnelRestore(data,attachments,{pendingParts=false}={}){
+ validateVaultLinks(data);
  const people=new Set((data.personnel||[]).filter(p=>!p.deleted_at).map(p=>p.id));
  const originals=new Map(attachments.map(a=>[a.id,a]));
  for(const r of (data.documents||[]).filter(x=>x.personnel_vault)){

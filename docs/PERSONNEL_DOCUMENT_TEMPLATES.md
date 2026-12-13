@@ -28,3 +28,7 @@ Her belge iç kullanım için imzasız taslaktır. İlk üretimde yeni numara ve
 |folder|Özlük dosyası listesi|A4|Etkin belge envanteri, tarih ve geçerlilik. İçerik veya T.C. numarası yok.|
 
 Şablon anahtarı ve kaynak listesi js/personnel-legal/centre.js dosyasındadır. Arayüz için centre-ui.js, çıktı için document-engine.js kullanılır. İzin kayıt belgesinin resmî ek ile birebir eşdeğerliği ve muhasebe pusulası ile sözleşmenin içerik yeterliliği doğrulanmadan resmî kullanıma çıkılamaz. Hukuki dayanaklar PERSONNEL_LEGAL_RULES.md içindedir.
+
+### 13.12.2026 düzeltmesi
+
+İzin ve puantaj ekranındaki PDF ve ıslak imza asıllarının indirilmesi de açık yönetici oturumu, etkin kilit ve tekrar doğrulama gerektirir. Yeni izin formunda kimlik numarası için boş çizgi vardır. Gerekiyorsa yetkili kişi elde doldurur. İmzalı arşiv asılları değiştirilmez. İSG eğitim kaydı iç takip amaçlıdır. Eğitim katılım tutanağı ve yetkili tarafından düzenlenen Ek-2 belgesi ayrıca arşivlenmelidir.

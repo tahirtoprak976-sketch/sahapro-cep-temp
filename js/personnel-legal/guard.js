@@ -1,4 +1,4 @@
-import {todayStr} from '../core.js';
+import {todayStr,toKurus} from '../core.js';
 import {leaveDecision} from './workflow.js';
 import {legalCalendar} from './calendar.js';
 // One per-connection transaction boundary: also covers batch, driver, assistant,
@@ -23,6 +23,7 @@ export function installPersonnelGuard(db){
   if(mode!=='readwrite'||!names.some(s=>protectedStores.includes(s)))return native(stores,mode,options);
   const readNames=new Set(['izin_kayitlari','puantaj_kayitlari','personnel_events','personnel','vehicles']);
   if(names.some(s=>legalStores.includes(s)||s==='personnel_events'))readNames.add('work_records');
+  if(names.some(s=>s==='personnel_events'||s==='payroll_entries'))readNames.add('payroll_entries');
   if(names.includes('izin_kayitlari'))readNames.add('shift_assignments');
   if(names.some(s=>s==='documents'||s==='attachments'))readNames.add('documents');
   const tx=native([...new Set([...names,...readNames])],mode,options),objectStore=tx.objectStore.bind(tx),state={},pending=[],initialClosedPeriods=new Set();let left=readNames.size;
@@ -80,6 +81,20 @@ export function installPersonnelGuard(db){
    if(name==='attachments'&&before){
     if(before.kind==='personnel_encrypted'&&(!permission?.restore||!unchanged(before,row)))error('ARCHIVE_LOCK','Şifreli özlük belgesi değiştirilemez');
     if((state.izin_kayitlari||[]).some(r=>r.imzaliBelgeData?.attachmentId===before.id)||(state.puantaj_kayitlari||[]).some(r=>r.imzaliBelgeData?.attachmentId===before.id)||(state.documents||[]).some(r=>r.legal_leave_ack&&r.imzaliBelgeData?.attachmentId===before.id))error('SIGNED_LOCK','İmzalı arşivin orijinal dosyası değiştirilemez/silinemez');
+   }
+   // Both writers lock and inspect the same stores, even across browser tabs.
+   if(!permission?.restore && active(row) && ['personnel_events','payroll_entries'].includes(name)){
+    const field=name==='personnel_events';
+    const kind=r=>field?r?.event_type:r?.kind;
+    const changed=!active(before)||['date','personnel_id','amount','method','period'].some(k=>row[k]!==before[k])||kind(row)!==kind(before);
+    if(changed && kind(row)==='Avans'){
+     const same=r=>active(r)&&r.personnel_id===row.personnel_id&&r.date===row.date&&toKurus(r.amount)===toKurus(row.amount);
+     if(state.personnel_events.some(r=>(!field||r.id!==row.id)&&r.event_type==='Avans'&&same(r))||
+        state.payroll_entries.some(r=>(field||r.id!==row.id)&&r.kind==='Avans'&&same(r)))
+       error('ADVANCE_REPEAT','Bu kişi için aynı gün aynı tutarlı avans var. Saha ve ücret defterini kontrol edin. İkinci kayıt yapılmadı.');
+    }
+    if(changed&&!field&&kind(row)==='Ücret Ödemesi'&&row.method!=='Banka'&&state.personnel.filter(active).length>=3)
+     error('PAY_CHANNEL','Ücret ödemesi için banka hesabı gerekli. Yasal istisna varsa muhasebeye danışın.');
    }
    if(name==='payroll_entries'&&active(row)&&row.kind==='Kesinti'&&!permission?.restore&&!unchanged(before,row))error('DEDUCTION','Tek taraflı ceza/hasar kesintisi kapalıdır. Belgeli avansı Avans ekranında izleyin; uyuşmazlık mahsupları somut hukuki inceleme gerektirir');
    if(!['work_records','personnel_events'].includes(name)||!relatedChange(before,row))return;

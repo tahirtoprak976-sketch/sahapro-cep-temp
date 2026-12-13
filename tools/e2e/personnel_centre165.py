@@ -199,6 +199,12 @@ with sync_playwright() as playwright:
  p.goto(base+'robots.txt?db=TEST_hr_restore_'+uuid.uuid4().hex[:10])
  restored=p.evaluate("""async obj=>{
  const D=await import('./js/db.js'),B=await import('./js/backup.js');
+ const broken=structuredClone(obj),doc=broken.data.documents.find(r=>r.personnel_vault&&!r.voids);
+ doc.linked={store:'payroll_entries',id:'TEST-missing'};
+ const before=JSON.stringify(await D.dumpAll());
+ let rejected=false;
+ try{await B.restoreBackup(D,broken)}catch(e){rejected=e.code==='RESTORE_VAULT'}
+ if(!rejected||before!==JSON.stringify(await D.dumpAll()))throw Error('Broken link altered destination');
  await B.restoreBackup(D,obj);
  const d=await D.dumpAll(),row=d.documents.find(x=>x.personnel_vault&&!x.voids),a=await D.get('attachments',row.vault_attachment);
  return [d.personnel.length,d.payroll_entries.length,d.izin_kayitlari.length,await a.blob.slice(0,5).text()];

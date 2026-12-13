@@ -33,3 +33,13 @@ Saklama kontrolü uyarı amaçlıdır. Hukuki sebep, erişim listesi, süre, dav
 Ret ve iptal kararları geçmişte gerekçeyle görünür. Yalnız doğrulanan karar yazıcısı bu kayıtları active=false işaretler. Eski v3.10.61 hesaplayıcısı böylece kullanılmış izin saymaz. Dönüş kaydı kullanımı korur. İlk açılış kilidi ret ve iptal geçmişiyle de sürer. Eski sürümün geri yükleme doğrulayıcısı yeni durumları ve diğer izin türünü tanımaz. Yeni yedeği eski yazılıma geri yüklemeyin. Birlikte yazma ve düşürme onaylanmadı.
 
 Merkezi kopya, JSON nesne anahtarlarını sıralar. Özel belge bağlantısı da anahtarların sırasından bağımsız, içerik ve kapsam aynı kalacak biçimde doğrulanır.
+
+## 13.12.2026 · Kabul denetimi sonrası
+
+- Saha formundaki avans seçimi geçici bir taslakla ücret defterini açar. Tutar ve not URL'ye yazılmaz. İkinci onaydan önce mali kayıt yoktur. Asistan ve eski kayıtlar için saha olayları okunmaya devam eder.
+- IndexedDB iki kaynağı birlikte kilitler. Aynı kişi, gün ve kuruş tutarında avans tekrarı iki giriş sırasında da reddedilir. Gerçek iki ayrı aynı tutarlı ödeme olasılığı manuel mutabakat gerektirir. Eski kayıtlar otomatik birleştirilmez.
+- İş kaydı tek başına yevmiyeyi kesinleştirmez. Atanmış araçtan gelen isimsiz işte günlük taban sıfır olarak bekler. Kişi adı bulunan işten gelen tutar önizlemedir. Takvimdeki önerileri doğrulamadan kapanış ve paylaşım yapılamaz.
+- Puantajda dönem kapanışı için banka hesabı seçilmeden 0 ile yalnız tahakkuk oluşturulabilir. Gerçek ödemeyi kaydetmek için hesap, tutar ve ayrıca onay gerekir. Tutar yalnız ücret bakiyesiyle sınırlıdır. Tahakkuk, ödeme ve banka hareketi aynı işlemde yazılır. Ekran açıkken hesap değişirse işlem reddedilir. İade ayrı listede gerçekleşmiş ödemeyi doğrular, ek gider yazmaz.
+- Geri yüklemede özlük ekinin kişi ve kaynak bağlantısı, banka hareketinin kaynağı, yönü, tutarı ve tarihi doğrulanır. Telefonun iki geri yükleme ekranı, şifreli eklerin kapsamını ayrıca yönetici ve arşiv parolasıyla denetler. Parçalı yedeklerde kontrol ilgili ek geldiğinde yapılır. Arşiv parolası saklanmaz. Anahtar kaybı durumunda şifreli ek açılamaz.
+- Şema 8 korunur. Yeni izin durumlarını tanımayan v3.10.61 üzerine yeni yedek yazılmamalıdır. Önceki sürümün ret, iptal ve dönüş kararlarını otomatik çevirmesi güvenli değildir. Geri dönüşte yeni doğrulayıcıları ve özel arşiv desteğini koruyarak önceki personel görünümüne dönülür. Üretimden ayrı ortamda tools/personnel_rollback165.py ile yeni bir dizinde prova yapılır. Eski yedekle güncel kayıtların üzerine yazılmaz.
+- Merkezi kopyadaki dosya içeriği şifreli olsa da personel adı, ödeme, izin gerekçesi ve belge numarası yetkili SQL erişiminde okunabilir. Kopya için ayrı yetki ve saklama politikası gerekir. Bu güncelleme merkezi bağlantı açmaz.

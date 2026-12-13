@@ -454,6 +454,12 @@ function initItems(root, d, items = []) {
   qs("[data-add-item]", root).onclick = () => add();
   (items.length ? items : [{}]).forEach(add);
 }
+// No amounts, names or free-text notes in browser history.
+let stagedAdvance;
+export function stageAdvance({personnel_id,date,amount,description}){
+  stagedAdvance={id:core.uuid(),personnel_id,date,amount,description};
+  return stagedAdvance.id;
+}
 async function form(ctx, d) {
   const { root, parts, query } = ctx,
     route = parts[0],
@@ -643,29 +649,29 @@ async function form(ctx, d) {
       save = actions.saveReceivablePlan;
       break;
     case "ucretler":
+      const advance=query.advance&&query.advance===stagedAdvance?.id?stagedAdvance:null;
+      if(query.advance&&!advance)throw Error("Avans taslağı süresi doldu. Personel hareketinden yeniden açın.");
       html =
         '<div class="notice">Mutabık kalınan ücret ve avans defteridir. SGK/vergi bordrosu hesaplamaz.</div>' +
         fSelect(
           "Personel",
           "personnel_id",
           opts(d, "personnel"),
-          query.personnel_id || "",
+          advance?.personnel_id || query.personnel_id || "",
         ) +
-        fDate("İşlem Tarihi", "date", date) +
-        fText("Ücret Dönemi (YYYY-AA)", "period", date.slice(0, 7)) +
+        fDate("İşlem Tarihi", "date", advance?.date || date) +
+        fText("Ücret Dönemi (YYYY-AA)", "period", (advance?.date || date).slice(0, 7)) +
         fSelect(
           "İşlem",
           "kind",
           ["Ücret Tahakkuku", "Avans", "Ücret Ödemesi", "Kesinti"],
-          "Ücret Tahakkuku",
+          advance?"Avans":"Ücret Tahakkuku",
           { empty: false },
         ) +
-        fNum("Tutar (TL)", "amount", "", { req: true, step: "any" }) +
-        fSelect("Ödeme Yöntemi", "method", ["Nakit", "Banka"], "Nakit", {
-          empty: false,
-        }) +
+        fNum("Tutar (TL)", "amount", advance?.amount || "", { req: true, step: "any" }) +
+        fSelect("Ödeme Yöntemi", "method", ["Banka", "Nakit"], "") +
         fSelect("Banka Hesabı", "bank_account_id", banks) +
-        fArea("Açıklama / Kesinti Gerekçesi", "note");
+        fArea("Açıklama / Kesinti Gerekçesi", "note", advance?.description || "");
       save = actions.savePayroll;
       break;
     case "bakimplani":
@@ -868,6 +874,11 @@ async function form(ctx, d) {
     const sync = () => {
       const pay =
         route !== "ucretler" || ["Avans", "Ücret Ödemesi"].includes(kind.value);
+      if(route==="ucretler"){
+        const cash=method.querySelector('option[value="Nakit"]');
+        if(cash)cash.disabled=kind.value==="Ücret Ödemesi";
+        if(cash?.disabled&&method.value==="Nakit")method.value="";
+      }
       method.disabled = !pay;
       method.closest(".field").hidden = !pay;
       if (bank) {
@@ -896,6 +907,7 @@ async function form(ctx, d) {
         }
       }
       const r = await save(f, key);
+      if(route==="ucretler"&&query.advance===stagedAdvance?.id)stagedAdvance=null;
       const file = qs("[name=attachment]", root)?.files[0];
       if (file) {
         try {
