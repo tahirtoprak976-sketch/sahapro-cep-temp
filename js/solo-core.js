@@ -116,6 +116,7 @@ export function shiftWindow(r) {
   if (end <= start) end += 86400000;
   return [start, end];
 }
+import {effectiveLeave} from './personnel-legal/workflow.js';
 export function shiftFields(d, f) {
   context(d, f);
   reference(d, "personnel", f.personnel_id);
@@ -138,6 +139,8 @@ export function shiftFields(d, f) {
   )
     throw Error("Personel veya araç vardiyası çakışıyor");
   const dateEnd = new Date(end - 1).toISOString().slice(0, 10);
+  if((d.izin_kayitlari||[]).some(l=>effectiveLeave(l)&&l.personelId===f.personnel_id&&l.baslangicTarihi<=dateEnd&&l.bitisTarihi>=f.date))
+    throw Error('Personel bu tarihte izinli/raporlu, görev planlanamaz');
   if (
     live(d, "personnel_events").some(
       (r) =>

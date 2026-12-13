@@ -820,6 +820,12 @@ async function personnel(ctx) {
       });
     })
     .join("");
+  if(localStorage.getItem('sp_role')==='boss'){
+    const panel=document.createElement('section');
+    qs('[data-list]', root).before(panel);
+    (await import('./personnel-legal/centre-ui.js')).mountSummary(panel,await db.dumpAll());
+    panel.insertAdjacentHTML('beforeend','<a class="btn" href="#/personel/new">Ayrıntılı personel kartı aç</a>');
+  }
   qs("[data-padd]", root).addEventListener("click", async () => {
     const name = await promptDialog("Yeni Personel", "Ad Soyad");
     if (!name) return;
@@ -926,10 +932,19 @@ async function personnelEventForm(ctx) {
       ${fArea("Açıklama", "description", "")}
     </form>
     <div class="actionbar"><button class="btn primary" data-save>Kaydet</button></div>`;
+  const updateLabel=()=>qs("[data-save]",root).textContent=qs("[name=event_type]",root).value==="Avans"?"Avans ödemesine geç":"Kaydet";
+  qs("[name=event_type]",root).addEventListener("change",updateLabel);
+  updateLabel();
   qs("[data-save]", root).addEventListener("click", async () => {
     const val = collectForm(qs("[data-form]", root));
     if (!val.personnel_id) {
       toast("Personel seçin", "err");
+      return;
+    }
+    if(val.event_type==="Avans"){
+      const {stageAdvance}=await import("./enterprise.js");
+      const token=stageAdvance(val);
+      go("#/ucretler/new?advance="+token);
       return;
     }
     await db.saveNew(

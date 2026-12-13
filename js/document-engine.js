@@ -116,11 +116,12 @@ function wrap(s, width, size, f) {
 export async function buildDocument(input) {
   const spec = prepareDocument(input);
   const [f, fb] = await Promise.all([font(), font(true)]);
-  const land = spec.orientation === "landscape", W = land ? 841.89 : 595.28,
-    H = land ? 595.28 : 841.89, M = 36, bottom = H - 53,
+  const hr=spec.hrPrint===true&&spec.audience==='internal', roll=hr&&spec.paper==='110';
+  const land = !roll&&spec.orientation === "landscape", W = roll?311.81:land ? 841.89 : 595.28,
+    H = roll?680.31:land ? 595.28 : 841.89, M = roll?18:36, bottom = H - 53,
     used = new Set(), pages = [], images = [], contentWidth = W - 2 * M;
-  const ink = [0.10,0.17,0.27], muted = [0.38,0.44,0.51], navy = [0.10,0.19,0.31],
-    accent = [0.85,0.43,0.12], pale = [0.95,0.96,0.98], edge=[0.82,0.86,0.90];
+  const ink = hr?[0,0,0]:[0.10,0.17,0.27], muted = [0.38,0.44,0.51], navy = hr?[0.10,0.10,0.10]:[0.10,0.19,0.31],
+    accent = hr?[0.25,0.25,0.25]:[0.85,0.43,0.12], pale = [0.95,0.96,0.98], edge=[0.82,0.86,0.90];
   let page, y, contentStart, signaturesRendered = false;
   const measure=(s,size=9,bold=false)=>[...clean(s)].reduce((n,c)=>n+(bold?fb:f).width(c.charCodeAt(0))*size/1000,0);
   function text(s, x, top, size = 9, bold = false, color = ink) {
@@ -156,13 +157,14 @@ export async function buildDocument(input) {
       if(logo)placeImage(logo,M,26,31,31);else text('MH',M+4,47,13,true,[1,1,1]);
       text('MURATOĞLU HAFRİYAT',M+43,39,14,true,navy);
       text('Hafriyat · Nakliye · İş Makinesi',M+43,54,8,false,muted);
-      const badge=spec.profile.category;right(badge,W-M,38,8,true,muted);
+      const badge=spec.profile.category;if(!roll){right(badge,W-M,38,8,true,muted);
       right(spec.audience==='internal'?'İÇ KULLANIM':'MÜŞTERİ NÜSHASI',W-M,53,7,false,muted);
+      }
       y=83;
-      for(const t of wrap(spec.title || 'Belge',contentWidth,19,fb)) {text(t,M,y,19,true,navy);y+=23;}
-      text(spec.profile.subtitle,M,y-3,8,false,muted);y+=land?9:16;
+      for(const t of wrap(spec.title || 'Belge',contentWidth,roll?13:19,fb)) {text(t,M,y,roll?13:19,true,navy);y+=23;}
+      text(hr?'Personel dosyası · İmzasız':spec.profile.subtitle,M,y-3,8,false,muted);y+=land?9:16;
     }else{
-      text('MURATOĞLU HAFRİYAT',M,34,11,true,navy);right(spec.profile.category,W-M,34,8,true,muted);y=52;
+      text('MURATOĞLU HAFRİYAT',M,34,11,true,navy);if(!roll)right(spec.profile.category,W-M,34,8,true,muted);y=52;
       for(const t of wrap(spec.title || 'Belge',contentWidth,10,fb)){text(t,M,y,10,true,navy);y+=14;}
     }
     // Existing human-readable document number only; do not fabricate an approval or reference.
@@ -210,6 +212,18 @@ export async function buildDocument(input) {
         a.forEach((s,k)=>text(s,x+10,y+12+k*14,9,last,c));
         b.forEach((s,k)=>right(s,x+boxWidth-10,y+12+k*14,last?11:9,last,c));y+=h;
       }y+=13;return;
+    }
+    if(roll){
+      const keyWidth=94;
+      for(const [label,value] of pairs){
+        const left=wrap(label,keyWidth-5,8,f),right=wrap(value,contentWidth-keyWidth,9,fb);
+        const height=Math.max(left.length,right.length)*12+7;
+        ensure(height);
+        left.forEach((s,i)=>text(s,M,y+10+i*12,8,false,ink));
+        right.forEach((s,i)=>text(s,M+keyWidth,y+10+i*12,9,true,ink));
+        y+=height;line(M,y-3,W-M,y-3);
+      }
+      y+=6;return;
     }
     const gap=18,col=(contentWidth-gap)/2;
     for(let i=0;i<pairs.length;){
@@ -303,7 +317,7 @@ export async function buildDocument(input) {
   }
   for(let i=0;i<pages.length;i++){
     page=pages[i];line(M,H-40,W-M,H-40);
-    text(spec.sample?'Örnek Belge · Gerçek işletme kaydı değildir':spec.audience==='internal'?'İç Kullanım · Muratoğlu Hafriyat':'Muratoğlu Hafriyat',M,H-26,7,false,muted);
+    text(roll?'İç Kullanım':spec.sample?'Örnek Belge · Gerçek işletme kaydı değildir':spec.audience==='internal'?'İç Kullanım · Muratoğlu Hafriyat':'Muratoğlu Hafriyat',M,H-26,7,false,muted);
     right(`SAHAPRO SOLO · Sayfa ${i+1} / ${pages.length}`,W-M,H-26,7,false,muted);
   }
   const objs = [];

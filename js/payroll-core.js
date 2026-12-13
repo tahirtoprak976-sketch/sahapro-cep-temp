@@ -73,7 +73,10 @@ export function payrollFor(d, p, period, { today = todayStr() } = {}) {
     const why = [cnt.D ? `${cnt.D} gün devamsızlık` : "", cnt.U ? `${cnt.U} gün ücretsiz izin` : ""].filter(Boolean).join(" + ");
     basis = salary ? `aylık ${salary.toLocaleString("tr-TR")} ₺${why ? ` − ${why} (${cut.toLocaleString("tr-TR")} ₺)` : ""}` : "";
   } else {
-    const days = cnt.C + cnt.Y * 0.5 + cnt.A;
+    // A vehicle assignment by itself does not prove who drove that day.
+    const namedDays = new Set(live(d, "work_records").filter(w=>w.personnel_id===p.id&&!isIncludedLoading(w)).map(w=>w.date));
+    const unassigned = grid.filter(g=>g.auto&&!namedDays.has(g.date)).length;
+    const days = cnt.C - unassigned + cnt.Y * 0.5 + cnt.A;
     base = r2(days * daily);
     basis = daily ? `${days.toLocaleString("tr-TR")} gün${cnt.A ? ` (${cnt.A} gün yıllık izin dahil)` : ""} × ${daily.toLocaleString("tr-TR")} ₺` : "";
   }
@@ -96,12 +99,18 @@ export function payrollFor(d, p, period, { today = todayStr() } = {}) {
   const reimb = r2(reimbItems.reduce((n, x) => n + x.amount, 0));
   const remaining = r2((accrual ? Number(accrual.amount) : gross) - advances - deductions - paid + reimb);
   const warns = [];
+  const pendingDays = type === "Yevmiye" ? grid.filter(g=>g.auto).map(g=>g.date) : [];
+  const advanceConflict = advFieldItems.some(a=>live(d,"payroll_entries").some(b=>
+    b.personnel_id===p.id && b.kind==="Avans" && b.date===a.date && r2(b.amount)===r2(a.amount)));
+  const hold = advanceConflict ? "Saha ve defterde aynı avans görünüyor. Ödeme öncesi kayıtları inceleyin."
+    : pendingDays.length ? pendingDays.length+" iş günü önerisi var. Takvimde önerilen günlere dokunup fiilî çalışmayı doğrulayın." : "";
+  if (hold) warns.push(hold);
   if (type === "Aylık" ? !salary : !daily) warns.push(`Ücret girilmemiş (${type === "Aylık" ? "aylık maaş" : "yevmiye"}) — aşağıdan girin`);
   if (cnt["?"]) warns.push(`${cnt["?"]} gün boş (iş kaydı da işaret de yok): çalıştı mı, izinli mi? Güne dokunup işaretleyin`);
   if (otHours && !otRate) warns.push(`${otHours} saat mesai var ama mesai ücreti girilmemiş`);
   if (accrual && Math.abs(Number(accrual.amount) - gross) >= 1) warns.push(`Ay kapatılmış (${Number(accrual.amount).toLocaleString("tr-TR")} ₺); puantaj sonradan değişti, şimdi ${gross.toLocaleString("tr-TR")} ₺ tutuyor`);
   return {
-    period, type, grid, cnt, salary, daily, otRate, otHours, base, basis, overtime, gross,
+    hold, pendingDays, advanceConflict, period, type, grid, cnt, salary, daily, otRate, otHours, base, basis, overtime, gross,
     advances, advItems: [...advFieldItems, ...advBookItems].sort((a, b) => a.date.localeCompare(b.date)),
     deductions, paid, accrual, remaining, closed: !!accrual, warns, reimb, reimbItems,
   };
@@ -114,6 +123,7 @@ export function payrollAll(d, period, opts = {}) {
 
 // Personele gönderilecek bordro özeti (WhatsApp)
 export function payslipText(p, r, { company = "" } = {}) {
+  if(r.hold) return r.hold;
   const tl = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
   const [y, m] = r.period.split("-");
   const lines = [

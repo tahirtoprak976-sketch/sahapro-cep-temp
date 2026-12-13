@@ -1,5 +1,5 @@
 // Puantaj ve Maaş (#/puantaj, #/puantaj/{personel}?ay=YYYY-AA): gün gün puantaj, maaş hesabı, ödeme ve ay kapatma.
-// Hesap payroll-core.js'te. Ay kapatılınca ücret defterine "Ücret Tahakkuku" yazılır (masrafa bir kez girer); ödeme "Ücret Ödemesi" (kasadan).
+// Hesap payroll-core.js'te. Ay kapatılınca ücret defterine "Ücret Tahakkuku" yazılır (masrafa bir kez girer); ödeme "Ücret Ödemesi" (banka hesabından).
 import { qs, qsa, esc, appbar, toast, notice, fmtTL, fmtNum, todayStr, trDate, confirmDialog, promptDialog, shareText } from "./ui.js";
 import { isActive, COMPANY_NAME } from "./core.js";
 
@@ -36,18 +36,20 @@ export async function screen(ctx) {
         <div class="row between small" style="margin-top:4px"><span>Hak edilen ${fmtTL(r.accrual ? r.accrual.amount : r.gross)} ₺${r.advances ? ` · avans ${fmtTL(r.advances)} ₺` : ""}</span><b>Kalan ${fmtTL(r.remaining)} ₺</b></div>
         ${r.warns.length ? `<div class="tiny" style="color:#b9770e;margin-top:3px">⚠ ${esc(r.warns[0])}${r.warns.length > 1 ? ` (+${r.warns.length - 1})` : ""}</div>` : ""}
       </div>`).join("") || notice("info", "Personel kartı yok. Personel ekranından ekleyin.")) +
-      `<div class="muted tiny" style="margin:6px 2px">İş kaydı olan günler (şoförün adıyla ya da zimmetli aracıyla) kendiliğinden "çalıştı" sayılır. İzin, rapor, devamsızlığı kişinin puantajında güne dokunarak işaretleyin. Maaş masrafa, ay kapatılınca bir kez yazılır; avanslar ayrıca masraf sayılmaz.</div>`;
+      `<div class="muted tiny" style="margin:6px 2px">İş kayıtları öneridir. Yevmiyeyi kapatmadan önce önerilen günleri onaylayın. İzin, rapor, devamsızlığı kişinin puantajında güne dokunarak işaretleyin. Maaş masrafa, ay kapatılınca bir kez yazılır; avanslar ayrıca masraf sayılmaz.</div>`;
     return true;
   }
 
   const p = (d.personnel || []).find((x) => x.id === pid && isActive(x));
   if (!p) { root.innerHTML = appbar("Puantaj") + notice("warn", "Personel bulunamadı"); return true; }
   const r = core.payrollFor(d, p, per, { today });
+  const payable=Math.max(0,Math.round((r.remaining-r.reimb)*100)/100);
+  const banks=(d.bank_accounts||[]).filter(x=>isActive(x)&&x.active!==false);
   const leave = await import("./leave-core.js");
   const first = new Date(per + "-01T12:00:00").getDay(); // 0 pazar
   const lead = (first + 6) % 7; // pazartesi başlangıç
   const cell = (g) => `<button class="pcell" data-day="${g.date}" ${g.future ? "disabled" : ""} style="border:1px solid var(--border);border-radius:8px;min-height:46px;padding:2px;background:${g.st && g.st !== "P" ? COLORS[g.st] + "22" : "var(--bg2)"};color:var(--text);position:relative">
-      <div class="tiny muted">${Number(g.date.slice(8))}</div><div style="font-weight:800;color:${COLORS[g.st]}">${SHORT[g.st]}</div>${g.auto ? '<span style="position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:3px;background:#2e9e6b"></span>' : ""}</button>`;
+      <div class="tiny muted">${Number(g.date.slice(8))}</div><div style="font-weight:800;color:${COLORS[g.st]}">${g.auto && r.type==="Yevmiye" ? "?" : SHORT[g.st]}</div>${g.auto ? '<span style="position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:3px;background:#2e9e6b"></span>' : ""}</button>`;
   const row = (l, v, sub = "", bold = false) => `<div class="row between small" style="margin:4px 0"><span>${bold ? "<b>" + l + "</b>" : l}${sub ? `<br><span class="muted tiny">${sub}</span>` : ""}</span><b style="white-space:nowrap;margin-left:8px">${v}</b></div>`;
   root.innerHTML = appbar(p.name, "Puantaj · " + label(per)) + `<a class="btn primary" href="#/izin-puantaj?tab=puantaj&pid=${encodeURIComponent(pid)}">Saatli puantaj ve imzalı dönem</a>` + nav("#/puantaj/" + pid) +
     `${r.warns.map((w) => notice("warn", w)).join("")}
@@ -57,7 +59,7 @@ export async function screen(ctx) {
         ${"<div></div>".repeat(lead)}${r.grid.map(cell).join("")}
       </div>
       ${r.cnt["?"] ? `<button class="btn sm block" style="margin-top:8px" data-fillc>✓ Boş ${r.cnt["?"]} günün hepsi "çalıştı"</button>` : ""}
-      <div class="tiny muted" style="margin-top:8px;line-height:1.6">Ç çalıştı (yeşil nokta: iş kaydından) · ½ yarım gün · İ izin · R rapor · D devamsızlık · P pazar · ? boş<br>Güne dokunun: işaret sırayla değişir (boş → Ç → ½ → İ → R → D).</div>
+      <div class="tiny muted" style="margin-top:8px;line-height:1.6">Ç çalıştı · yeşil nokta iş önerisi, dokunup doğrulayın · ½ yarım gün · İ izin · R rapor · D devamsızlık · P pazar · ? boş<br>Güne dokunun: işaret sırayla değişir (boş → Ç → ½ → İ → R → D).</div>
     </div>
     <div class="card"><div class="strong small">Hesap</div>
       ${row("Ücret", fmtTL(r.base) + " ₺", esc(r.basis || "ücret girilmemiş"))}
@@ -74,10 +76,16 @@ export async function screen(ctx) {
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
       <button class="btn grow" data-go="#/personel/hareket?pid=${esc(pid)}">➕ Avans / mesai</button>
       <button class="btn grow" data-go="#/izinler/${esc(pid)}">🏖 İzin${(() => { const ls = leave.leaveSummary(d, p, { today }); return ls.remaining != null ? ` (${ls.remaining} gün kalan)` : ""; })()}</button>
-      <button class="btn grow" data-share>📤 Personele gönder</button>
+      <button class="btn grow" ${r.hold?"disabled":""} data-share>📤 Personele gönder</button>
     </div>
-    <button class="btn primary block" data-pay ${r.remaining > 0.5 || !r.closed ? "" : "disabled"}>${r.closed ? "💵 Kalanı öde" : "💵 Ayı kapat ve öde"}</button>
-    ${r.closed && r.warns.some((w) => /sonradan değişti/.test(w)) ? '<button class="btn block" style="margin-top:6px" data-reclose>↻ Kapanışı yeni puantaja göre düzelt</button>' : ""}
+    ${r.hold ? notice("warn","Bu hesap henüz taslak. Kapanış, paylaşım ve ödeme bekliyor.") : ""}
+    ${!r.hold && payable>0 ? `<div class="card"><label class="field">Maaş ödemesi için banka hesabı
+      <select data-pay-bank><option value="">Hesap seçin</option>${banks.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label>
+      ${!banks.length?'<a href="#/bankalar/new">Banka hesabı ekle</a>':""}
+      <div class="tiny muted">Hesap seçmeden yalnız tahakkuk oluşturabilirsiniz. Ödeme kaydı para transferi yapmaz.</div></div>` : ""}
+    <button class="btn primary block" data-pay ${r.hold || (r.closed && payable<=0) ? "disabled":""}>${r.closed ? "Banka ödemesini kaydet" : "Ayı kapat · Ödemeyi kontrol et"}</button>
+    ${r.reimb ? '<button class="btn block" data-reimburse>Yapılan masraf iadesini doğrula</button>':""}
+    ${!r.hold && r.closed && r.warns.some((w) => /sonradan değişti/.test(w)) ? '<button class="btn block" style="margin-top:6px" data-reclose>↻ Kapanışı yeni puantaja göre düzelt</button>' : ""}
     <details class="card" style="margin-top:10px" ${(r.type === "Aylık" ? r.salary : r.daily) ? "" : "open"}><summary class="small strong">⚙ Ücret ayarı</summary>
       <div class="formgrid2" style="margin-top:6px">
         <div class="field"><label>Ücret türü</label><select data-k="pay_type">${core.PAY_TYPES.map((t) => `<option ${t === r.type ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -91,10 +99,10 @@ export async function screen(ctx) {
 
   for (const b of qsa("[data-day]", root)) b.addEventListener("click", async () => {
     const g = r.grid.find((x) => x.date === b.dataset.day);
-    const cur = g.manual ? g.st : g.auto ? "C" : "";
+    const cur = g.manual ? g.st : "";
     const target = core.MARK_CYCLE[(core.MARK_CYCLE.indexOf(cur) + 1) % core.MARK_CYCLE.length];
     if (g.eventId) await db.softDelete("personnel_events", g.eventId, "Puantaj değişti");
-    if (target && !(g.auto && target === "C")) await db.saveNew("personnel_events", { date: g.date, personnel_id: pid, event_type: core.MARKS[target], amount: null, hours_days: null, description: "Puantaj", source: "puantaj" }, "Puantaj");
+    if (target) await db.saveNew("personnel_events", { date: g.date, personnel_id: pid, event_type: core.MARKS[target], amount: null, hours_days: null, description: "Puantaj", source: "puantaj" }, "Puantaj");
     ctx.reload();
   });
   qs("[data-fillc]", root)?.addEventListener("click", async () => {
@@ -116,21 +124,29 @@ export async function screen(ctx) {
     const hak = r.accrual ? Number(r.accrual.amount) : r.gross;
     if (!(hak > 0)) return toast("Önce ücret ayarını girin", "err");
     if (!r.closed && r.cnt["?"] && !(await confirmDialog("Boş günler var", `${r.cnt["?"]} gün işaretsiz. Aylık maaşta düşülmez, yevmiyede ödenmez. Yine de ay kapatılsın mı?`, "Devam"))) return;
-    const amtS = await promptDialog(r.closed ? "Ödenecek tutar (₺)" : `Ay kapatılıyor: hak edilen ${fmtTL(hak)} ₺. Şimdi ödenen tutar (₺, 0 = sonra)`, "Tutar", String(Math.max(0, r.remaining)));
+    if (r.hold) return toast(r.hold,"err");
+    const account=qs("[data-pay-bank]",root)?.value;
+    const bank=banks.find(x=>x.id===account);
+    const amtS = await promptDialog(r.closed ? "Bankadan ödenen tutar (₺)" : `Tahakkuk ${fmtTL(hak)} ₺. Bankadan ödenen tutar (0 = yalnız tahakkuk). Masraf iadesi ayrıdır.`, "Tutar", bank ? String(payable) : "0");
     if (amtS == null) return;
-    const amt = Number(String(amtS).replace(",", "."));
-    if (!Number.isFinite(amt) || amt < 0) return toast("Tutar geçersiz", "err");
+    const amt = Number(amtS.trim().replace(",", "."));
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(amtS.trim()) || !Number.isFinite(amt) || amt>payable || (r.closed&&!amt))return toast("Geçerli tutar girin. Ücret bakiyesi "+fmtTL(payable)+" ₺","err");
+    if(amt>0&&!bank)return toast("Ödeme kaydı için banka hesabı seçin","err");
+    if(amt>0&&!await confirmDialog("Ödemeyi kaydet",p.name+" · "+label(per)+" · "+bank.name+" · "+fmtTL(amt)+" ₺. Gerçekleşen banka ödemesini doğruluyor musunuz?","Ödemeyi kaydet"))return;
     try {
-      const { savePayroll } = await ent();
-      if (!r.closed) await savePayroll({ date: lastDay(per), period: per, personnel_id: pid, kind: "Ücret Tahakkuku", amount: r.gross, note: `Puantaj: ${r.basis}${r.overtime ? ` + mesai ${r.otHours} sa` : ""}` });
-      // Ödeme kalanı karşılıyorsa cebinden ödediği masraflar da iade edilmiş olur: o kısım maaş ödemesi sayılmaz
-      const reimbPay = r.reimb && amt >= r.remaining - 0.5 ? r.reimb : 0;
-      const salaryPay = Math.round((amt - reimbPay) * 100) / 100;
-      if (salaryPay > 0) await savePayroll({ date: today, period: per, personnel_id: pid, kind: "Ücret Ödemesi", amount: salaryPay, method: "Nakit", note: `${label(per)} maaş ödemesi` });
-      if (reimbPay) for (const x of r.reimbItems) { const rec = await db.get(x.store, x.id); if (rec) await db.saveExisting(x.store, rec, { reimbursement_status: "Ödendi" }, "Maaşla iade edildi"); }
-      toast(r.closed ? "Ödeme kaydedildi" : "Ay kapatıldı" + (amt > 0 ? " ve ödeme kaydedildi" : ""), "ok");
+      const {settleMonth}=await ent();
+      await settleMonth(pid,per,r,{date:today,accrualDate:lastDay(per),amount:amt,account});
+      toast(amt>0?"Banka ödemesi kaydedildi":"Ay kapatıldı. Ödeme yazılmadı.","ok");
       ctx.reload();
-    } catch (e) { toast(e.message || String(e), "err"); }
+    } catch(e){toast(e.message,"err")}
+  });
+  qs("[data-reimburse]",root)?.addEventListener("click",async()=>{
+    if(!await confirmDialog("Masraf iadesi",p.name+" için "+fmtTL(r.reimb)+" ₺ tutarındaki listelenen masrafların tamamı iade edildi mi? Yalnız iade durumu güncellenir.","İadeyi doğrula"))return;
+    try{
+      const {confirmReimbursement}=await ent();
+      await confirmReimbursement(pid,per,r.reimbItems);
+      ctx.reload();
+    }catch(e){toast(e.message,"err")}
   });
   qs("[data-reclose]", root)?.addEventListener("click", async () => {
     if (!(await confirmDialog("Kapanış düzeltilsin mi?", `Hak edilen ${fmtTL(r.accrual.amount)} ₺ → ${fmtTL(r.gross)} ₺ olacak (masraf da güncellenir).`, "Düzelt"))) return;

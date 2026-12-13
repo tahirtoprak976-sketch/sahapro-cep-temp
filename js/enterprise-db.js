@@ -1,11 +1,14 @@
+import {payrollFor} from "./payroll-core.js";
 import {isCustomerPaidFuel} from './customer-paid-fuel.js';
-import {personnelTransactionError} from './personnel-legal/guard.js';
+import {personnelTransactionError,permitPersonnelWrite} from './personnel-legal/guard.js';
 import {matchingRequest} from './enterprise-retry.js';
 import {journalTransaction,rememberWrites} from './write-receipt.js';
 import {recordsCommitted} from "./record-refresh.js";
 import * as db from "./db.js";
 import {
   newRecord,
+  touchRecord,
+  todayStr,
   uuid,
   nowISO,
   isActive,
@@ -85,12 +88,13 @@ function audit(t, store, r, action) {
   );
 }
 // Tüm doğrulamalar ve okuma/yazma aynı IndexedDB transaction içinde: eşzamanlı çift kayıt engellenir.
-export async function transaction(stores, fn) {
+export async function transaction(stores, fn, vaultPermit=null) {
   const connection = await db.openDB();
   stores = [...new Set([...stores, "audit_log"])];
   return new Promise((resolve, reject) => {
-    const t = journalTransaction(connection.transaction(stores, "readwrite")),
+    const native = connection.transaction(stores, "readwrite"),t = journalTransaction(native),
       data = {};
+    if(vaultPermit?.action==='personnel_archive')permitPersonnelWrite(native,vaultPermit);
     let left = stores.filter((s) => s !== "audit_log").length,
       result,
       error;
@@ -645,16 +649,11 @@ export async function transitionPurchase(id, next) {
     return upd;
   });
 }
+const wageStores = ["personnel","payroll_entries","bank_accounts","bank_movements","cash_records","personnel_events"];
 export async function savePayroll(f, key = uuid()) {
-  return transaction(
-    [
-      "personnel",
-      "payroll_entries",
-      "bank_accounts",
-      "bank_movements",
-      "cash_records",
-    ],
-    (d, t) => {
+  return transaction(wageStores,(d,t)=>writePayroll(d,t,f,key));
+}
+function writePayroll(d,t,f,key) {
       const old = d.payroll_entries.find((r) => r.request_id === key);
       if (old) return matchingRequest(old,()=>({date:validDate(f.date),period:f.period,personnel_id:f.personnel_id,kind:f.kind,amount:money(f.amount),note:f.note||'',method:['Avans','Ücret Ödemesi'].includes(f.kind)?f.method:null,...(['Avans','Ücret Ödemesi'].includes(f.kind)&&f.method==='Banka'?{bank_account_id:f.bank_account_id}:{})}));
       owner(d, "personnel", f.personnel_id);
@@ -677,6 +676,10 @@ export async function savePayroll(f, key = uuid()) {
         )
       )
         throw Error("Bu personel/dönem ücret tahakkuku var");
+      if (['Avans','Ücret Ödemesi'].includes(f.kind) && active(d.payroll_entries).some(x=>
+        x.personnel_id===f.personnel_id && x.kind===f.kind && x.period===f.period &&
+        x.date===f.date && toKurus(x.amount)===toKurus(money(f.amount))))
+        throw Error('Bu kişi ve dönem için aynı gün aynı tutarlı hareket var. Tekrar ödeme yapmadan önce defteri ve dekontu inceleyin.');
       if (f.kind === "Kesinti" && !f.note?.trim())
         throw Error("Kesinti gerekçesi zorunlu");
       const amount = money(f.amount),
@@ -723,9 +726,25 @@ export async function savePayroll(f, key = uuid()) {
       }
       t.add("payroll_entries", r);
       return r;
-    },
-  );
 }
+
+// One atomic close. Re-read the employee, days, advances, account and amounts
+// after the confirmation dialog, not the UI snapshot used to build it.
+export function settleMonth(pid,period,preview,{date,accrualDate,amount,account}){
+  return transaction([...wageStores,"vehicles","work_records","izin_kayitlari","expense_records","maintenance_records"],(d,t)=>{
+    if(date!==todayStr())throw Error("İşlem günü değişti. Yenileyin.");
+    const employee=owner(d,"personnel",pid);
+    const fresh=payrollFor(d,employee,period,{today:date});
+    if(fresh.hold)throw Error(fresh.hold);
+    if(JSON.stringify(fresh)!==JSON.stringify(preview))throw Error("Maaş hesabı değişti. Yenileyip tekrar kontrol edin.");
+    if(!Number.isFinite(amount)||amount<0||toKurus(amount)>Math.max(0,toKurus(fresh.remaining-fresh.reimb)))
+      throw Error("Ödeme açık ücret bakiyesini aşıyor. Masraf iadelerini ayrıca inceleyin.");
+    const base={personnel_id:pid,period};
+    if(!fresh.closed)writePayroll(d,t,{...base,date:accrualDate,kind:"Ücret Tahakkuku",amount:fresh.gross,note:"Puantaj: "+fresh.basis},uuid());
+    if(amount>0)return writePayroll(d,t,{...base,date,kind:"Ücret Ödemesi",method:"Banka",bank_account_id:account,amount,note:period+" maaş ödemesi"},uuid());
+  });
+}
+
 export async function saveServicePlan(f, key = uuid()) {
   return transaction(["vehicles", "service_plans"], (d, t) => {
     const old = d.service_plans.find((r) => r.request_id === key);
@@ -1152,4 +1171,16 @@ export async function reverseSupplierPayments(key, reason) {
       return pays.length;
     },
   );
+}
+
+
+export function confirmReimbursement(pid,period,preview){
+  return transaction([...wageStores,"expense_records","maintenance_records"],(d,t)=>{
+    const items=payrollFor(d,owner(d,"personnel",pid),period).reimbItems;
+    if(!items.length||JSON.stringify(items)!==JSON.stringify(preview))throw Error("Masraf iadesi değişti. Yenileyip kontrol edin.");
+    for(const item of items){
+      const row=owner(d,item.store,item.id);
+      t.put(item.store,touchRecord({...row,reimbursement_status:"Ödendi"}));
+    }
+  });
 }
