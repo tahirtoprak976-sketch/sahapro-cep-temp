@@ -31,6 +31,6 @@ b=s.index('\n  }',idx)+4
 ops.write_text(s[:a]+s[b:])
 worker=out/'sw.js'
 s=worker.read_text()
-assert '20261213-personnel165' in s
-worker.write_text(s.replace('20261213-personnel165','20261213-personnel165-recovery'))
+assert '20261213-personnel166' in s
+worker.write_text(s.replace('20261213-personnel166','20261213-personnel166-recovery'))
 print('TEST only · prior personnel view, compatible storage and guards retained')

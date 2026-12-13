@@ -202,13 +202,16 @@ const isStandalone = () => { try { return navigator.standalone === true || match
 async function firstRunChoice() {
   let role = null;
   try { role = localStorage.getItem("sp_role"); } catch (e) { return false; }
-  if (role) return false;
-  // Gerçek kayıtları olan telefon patronundur
-  if ((await db.getAll("work_records")).filter((w) => !w.deleted_at).length > 5) { try { localStorage.setItem("sp_role", "boss"); } catch (e) {} return false; }
+  if (role === "boss") return false;
+  // Eski şoför giriş sayfası, bağlantı kurulmadan da rolü değiştirebiliyordu.
+  // Çelişkide iş sayısından yetki çıkarma. Bağlı şoförün çıkış kanıtını koru.
+  const recover = !!role || localStorage.getItem("sp_driver_cfg") !== null;
+  if (!recover && (await db.getAll("work_records")).filter((w) => !w.deleted_at).length > 5) { try { localStorage.setItem("sp_role", "boss"); } catch (e) {} return false; }
   const root = qs("#screen");
   qs("#bottomnav").hidden = true;
   root.innerHTML = `<div style="padding:28px 18px;max-width:520px;margin:0 auto">
-    <h2 style="margin:0 0 6px">SAHAPRO'ya hoş geldiniz</h2>
+    <h2 style="margin:0 0 6px">${recover ? "Telefon rolünü doğrulayın" : "SAHAPRO'ya hoş geldiniz"}</h2>
+    ${recover ? '<p>Bu telefonda etkin şoför bağlantısı görünmüyor. Personel merkezini açmak için yönetici seçimini doğrulayın. Kayıtlarınız korunur.</p>' : ""}
     <div class="muted small" style="margin-bottom:16px">Bu telefonu kim kullanacak?</div>
     <div class="card"><b>🚚 Şoför / operatör</b>
       <div class="small muted" style="margin:6px 0">Patronun WhatsApp'tan gönderdiği mesajı (ya da bağlantıyı) kopyalayıp aşağıya yapıştırın.</div>
@@ -226,12 +229,19 @@ async function firstRunChoice() {
   });
   qs("[data-boss]", root).addEventListener("click", async () => {
     // Daha önce şoför telefonu olarak kurulduysa: yalnız patronun verdiği çıkış koduyla yönetici olur
-    let dcfg = null; try { dcfg = JSON.parse(localStorage.getItem("sp_driver_cfg") || "null"); } catch (e) {}
+    const savedConfig = localStorage.getItem("sp_driver_cfg");
+    let dcfg;
+    try { dcfg = JSON.parse(savedConfig); }
+    catch { return toast("Şoför bağlantısı okunamadı. Verileri silmeden destek alın.", "err"); }
+    if (savedConfig !== null && !(await import("./driver-delivery.js")).validConfig(dcfg)) return toast("Şoför bağlantısı doğrulanamadı.", "err");
     if (dcfg?.xk) {
       const { exitProof } = await import("./driver.js");
       if (!(await exitProof(dcfg.xk, "Bu telefon şoför telefonu"))) return;
     }
-    try { localStorage.setItem("sp_role", "boss"); } catch (e) {}
+    if (isDriverPhone() || localStorage.getItem("sp_driver_cfg") !== savedConfig) return location.reload();
+    try { localStorage.setItem("sp_role", "boss"); }
+    catch { return toast("Yönetici seçimi kaydedilemedi. Telefon depolamasını kontrol edin.", "err"); }
+    if (recover) return renderCurrent();
     toast("Önce yönetici kilidini kurun: telefonunuzu eline alan kimse kayıtları göremesin", "ok");
     location.hash = "#/guvenlik"; renderCurrent();
   });
