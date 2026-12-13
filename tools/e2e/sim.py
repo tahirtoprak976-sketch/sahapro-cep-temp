@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium, open_assistant
 from support.synthetic_catalog import install_catalog
 # SAHAPRO işletme simülasyonu: 3 şoför telefonu + patron telefonu, birkaç gün; gerçek ekranlar üzerinden.
 # Sonunda: Veri Sağlığı = 0 hata, sayılar tutarlı, yedek → başka telefona geri yükleme birebir.
@@ -29,7 +30,7 @@ def prompt(pg, val):
 def toast(pg): return pg.evaluate("[...document.querySelectorAll('.toast')].map(t=>t.textContent)")
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox"]); errs = []
+    b = launch_chromium(p); errs = []
     # ---------------- Patron telefonu ----------------
     boss = b.new_context(viewport={'width': 412, 'height': 900}); boss.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
     boss.grant_permissions(["clipboard-read", "clipboard-write"], origin="http://localhost:8841")
@@ -102,20 +103,20 @@ with sync_playwright() as p:
         files = []
         for i, f in enumerate(share["files"]):
             path = f"{OUT}/{label}-{i}-{f['name']}"; open(path, "wb").write(base64.b64decode(f["b64"])); files.append(path)
-        pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+        open_assistant(pg,U,PIN)
         pg.evaluate("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
 
-        try: pg.wait_for_selector("[data-msg]")
+        try: pg.wait_for_selector("#screen textarea[data-msg]")
         except Exception:
             print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
         if pg.locator("[data-clearfiles]").is_visible():
             pg.click("[data-clearfiles]");pg.wait_for_timeout(500)
 
-        try: pg.wait_for_selector("[data-msg]")
+        try: pg.wait_for_selector("#screen textarea[data-msg]")
         except Exception:
             print("ASSISTANT STATE",pg.url,pg.locator("body").inner_text()[:6000],flush=True);raise
         if files: pg.set_input_files("[data-photos]", files); pg.wait_for_timeout(500)
-        pg.fill("[data-msg]", share["text"]); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
+        pg.fill("#screen textarea[data-msg]", share["text"]); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
         out = pg.inner_text("[data-out]")
         rej = "İŞLENMEDİ" in out
         picked = pg.evaluate("[...document.querySelectorAll('[data-out] [data-pick]')].filter(x=>x.checked).length")
@@ -192,8 +193,8 @@ with sync_playwright() as p:
     T = "AYANGİL PETROL VKN: 7870325721 Fatura No: AYG2026000009999 İrsaliye No: IRS2026000009999 Motorin 5.000,0 lt 375.791,67 TL KDV 75.158,33 TL Ödenecek Tutar 450.950,00 TL"
     PLANS.append({"photo_texts": [T], "tank_in": [{"date": day(1), "liters": 5000, "unit_price": 75.15833333, "total": 450950, "credit": True, "photo": 0,
         "company": "AYANGİL PETROL", "irsaliye_no": "IRS2026000009999", "invoice_no": "AYG2026000009999", "seller_tax_no": "7870325721", "net": 375791.67, "kdv": 75158.33}]})
-    pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
-    pg.wait_for_selector("[data-msg]");pg.fill("[data-msg]", "")
+    open_assistant(pg,U,PIN)
+    pg.wait_for_selector("#screen textarea[data-msg]");pg.fill("#screen textarea[data-msg]", "")
     pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"]); pg.wait_for_timeout(400); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     if pg.query_selector("[name=tank_link]"):
         pg.locator("[name=tank_link]").evaluate("e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true}");pg.select_option("[name=tank_link]", "new")
@@ -258,8 +259,8 @@ with sync_playwright() as p:
     check(priced[0] == priced[1], f"fiyat kuralı tüm şoför işlerine uygulandı ({priced[1]}/{priced[0]})")
     # Tahsilat (asistan, sahte Gemini)
     PLANS.append({"collections": [{"date": day(1), "customer_id": ids["h"], "amount": 25000, "method": "Nakit", "note": "elden"}]})
-    pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
-    pg.fill("[data-msg]", "Hisar Polat 25.000 TL nakit ödedi"); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
+    open_assistant(pg,U,PIN)
+    pg.fill("#screen textarea[data-msg]", "Hisar Polat 25.000 TL nakit ödedi"); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     check(pg.evaluate("[...document.querySelectorAll('[data-kind=collection] [data-pick]')].map(x=>x.checked)") == [False], "tahsilat kartı finansal onay için işaretsiz geldi")
     pg.evaluate("document.querySelectorAll('[data-kind=collection] [data-pick]').forEach(x=>{x.checked=true})")  # patron onaylar
     pg.click("[data-save]"); pg.wait_for_timeout(3000)
@@ -318,8 +319,8 @@ with sync_playwright() as p:
     pg2 = boss.new_page(); pg2.on("pageerror", lambda e: errs.append("TAB2 " + str(e))); pg2.route("https://generativelanguage.googleapis.com/**", gem)
     tabs = [pg, pg2]
     for t in tabs:
-        t.goto(U + "index.html#/akilli-asistan"); t.reload(); t.wait_for_timeout(2500); unlock_if(t)
-        t.fill("[data-msg]", sh["text"]); t.click("[data-ask]")
+        open_assistant(t,U,PIN)
+        t.fill("#screen textarea[data-msg]", sh["text"]); t.click("[data-ask]")
     for t in tabs: t.wait_for_timeout(3000)
     w0 = count("work_records")
     pg.evaluate("document.querySelector('[data-save]').click()"); pg2.evaluate("document.querySelector('[data-save]').click()")

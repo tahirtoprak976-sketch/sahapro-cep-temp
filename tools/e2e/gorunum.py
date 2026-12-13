@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 from support.synthetic_catalog import install_catalog
 # Paket 1 — görünüm: ilk ekranda asistan, alt menüde asistan (yüzen düğme yok), tarih gruplu iş listesi. Telefon genişliği, TEST VERİSİ.
 import sys, json
@@ -8,7 +9,7 @@ def check(c, m):
     print(("  ✓ " if c else "  ✗ ") + m)
     if not c: FAIL.append(m)
 with sync_playwright() as p:
-    b = p.chromium.launch(); errs = []
+    b = launch_chromium(p); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 740}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     CALLS = []
     def gem(route):

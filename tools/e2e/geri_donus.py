@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 from support.synthetic_catalog import install_catalog
 # GERÇEK geri dönüş testi: v3.9.05 ile veri üret → AYNI adreste dosyaları v3.9.04 (canlıdaki, 1eaebf1) ile değiştir →
 # tarayıcı güncellemesi → eski kodun yeni veriyle davranışı; sonra yeniden v3.9.05'e ileri dönüş. (Test verisi, yerel sunucu.)
@@ -41,7 +42,7 @@ def switch(pg, label):
     return v, caches
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(); ctx = b.new_context(); ctx.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
+        b = launch_chromium(p); ctx = b.new_context(); ctx.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         install_catalog(pg,U)
         pg.goto(U + "index.html"); pg.wait_for_timeout(5000)

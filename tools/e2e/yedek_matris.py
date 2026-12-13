@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 from support.synthetic_catalog import install_catalog
 from support.synthetic_pdf import large_test_pdf
 # Parçalı yedek hata matrisi (TEST VERİSİ): kaynak "telefon" yedek setleri üretir, hedef "telefon" farklı sıralarla yükler.
@@ -22,7 +23,7 @@ RESTORE = """async([b64,mut])=>{const db=await import('./js/db.js');const b=awai
 STATE = """async()=>{const db=await import('./js/db.js');const ic=await import('./js/integrity-ui.js');const r=await ic.runIntegrity(db);
   return {works:(await db.listActive('work_records')).length,atts:(await db.getAll('attachments')).length,incomplete:r.issues.filter(x=>x.code==='restore-incomplete').map(x=>x.text+' | '+x.sub)}}"""
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = launch_chromium(p)
     def phone():
         c = b.new_context(); c.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
         pg = c.new_page(); pg.goto(U + "index.html"); pg.wait_for_timeout(4000); return c, pg

@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 # Gemini boş döndüğünde: "bulunamadı" yerine yerel okumanın gördüğü satırlar; formlar dolu açılır, eksikler seçtirilir. TEST VERİSİ.
 import sys, json
 from playwright.sync_api import sync_playwright
@@ -8,7 +9,7 @@ def check(c, m):
     if not c: FAIL.append(m)
 MSG = "[05.09.2026 15:44] Tahir Toprak: (medya dışa aktarılmamış)\n[05.09.2026 17:06] Niyazi Abi: Eski kato kemer mustafa bey yıkım yapıldı. 160lt mazot alındı\nşantiyeden"
 with sync_playwright() as p:
-    b = p.chromium.launch(); errs = []
+    b = launch_chromium(p); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 780}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     BODIES = []
     def gem(route):

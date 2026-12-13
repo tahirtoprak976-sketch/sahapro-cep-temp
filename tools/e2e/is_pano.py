@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 from support.synthetic_catalog import install_catalog
 # İş sözleşmesi panosu: sekmeler, tahmini kâr = gelir − gider, göstergeler, gelir–gider tablosu, günlük grafik, araçlar, uyarılar;
 # pano kayıt yazmaz; 360 px taşma yok. TEST VERİSİ.
@@ -10,7 +11,7 @@ def check(c, m):
     if not c: FAIL.append(m)
 num = lambda s: int(re.sub(r"[^\d]", "", s) or 0) * (-1 if "−" in s else 1)
 with sync_playwright() as p:
-    b = p.chromium.launch(); errs = []
+    b = launch_chromium(p); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 800}, timezone_id='Europe/Istanbul'); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     install_catalog(pg,U)

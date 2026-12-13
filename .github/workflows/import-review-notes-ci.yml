@@ -1995,6 +1995,7 @@ jobs:
       CI: 'true'
       PYTHONUNBUFFERED: '1'
       CHROMIUM_PATH: /usr/bin/chromium
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/solo-legacy-empty-browser-cache
     steps:
       - name: Check out the exact branch commit without saved credentials
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -2032,6 +2033,8 @@ jobs:
                   if attempt==39: raise
                   time.sleep(.25)
           PYCODE
+          mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" /tmp/solo-legacy-regressions
+          /tmp/solo-legacy-venv/bin/python tools/e2e/legacy_runtime167.py http://localhost:8841/ 2>&1 | tee /tmp/solo-legacy-regressions/runtime167.log
           /tmp/solo-legacy-venv/bin/python tools/run-legacy-regressions.py --report /tmp/solo-legacy-regressions/results.json
           /tmp/solo-legacy-venv/bin/python tools/e2e/assistant_unknown_confirmation166.py http://localhost:8841/ 2>&1 | tee /tmp/solo-legacy-regressions/confirmation166.log
           sha256sum --check /tmp/solo-legacy-source.sha256

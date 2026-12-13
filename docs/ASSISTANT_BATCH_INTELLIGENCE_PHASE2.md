@@ -6,6 +6,8 @@ Local-First Hybrid Assistant & Regression Recovery
 
 Güncel devam (11 Aralık 2026): [elle malzeme teyidi ve CI166 raporu](ASSISTANT_CONFIRMATION_CI166.md). Önceki teslimin CI sonucu SUCCESS olarak doğrulandı; aşağıdaki tarihli envanterler kendi sürümlerinin kaydı olarak korunur. Yeni başlığın CI sonucu ve kalan kanıt sınırları devam raporunda ayrı gösterilir.
 
+Güncel CI devamı (13 Aralık 2026): [CI runtime167](ASSISTANT_CI_RUNTIME167.md). Parent CI ana işi geçti; ek eski-test işi başarısızdı. Kurulu tarayıcı ve PIN hazır olma kontrolleri test düzeneğinde düzeltildi. Yeni başlığın CI sonucu ayrıca doğrulanmalıdır.
+
 ## Referans ve çalışma sınırı
 
 GitHub’dan PR331’in açık/taslak/merge edilmemiş olduğu ve başının `44c4eebc4a707faf849112587c221e4d36440295` olduğu doğrulandı. Uygulama referansı `f79760ff829696dc8626aab460da1dd644855b80`, taban `ff9b588` /v3.10.59. Önceki kaynak bütünlüğü,20 mesaj/38 beklenti ve50 Node kontrolü korundu. Eski fixture, beklenen sonuç, dondurulmuş yanıt ve skorlayıcı dosyalarına değişiklik yok. Şema8 ve APP_VERSION3.10.59; aday SW önbelleği ayrı `...batch-intelligence162-hybrid163`. Bu yayın değildir.

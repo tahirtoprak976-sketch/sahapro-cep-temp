@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium
 # Paket 6 — ses: ilk ses kaydında veri aktarımı açıklaması ve onay, sesli okuma yalnız dokununca, duyulan komut önerisi (dokunmadan açılmaz). TEST VERİSİ.
 import sys, json, io, wave
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ def wav():
 SPEECH_MOCK = """(() => { window.__spoken = []; const S = { cancel(){}, speak(u){ window.__spoken.push(u.text); setTimeout(()=>u.onend&&u.onend(), 50); } };
   Object.defineProperty(window, 'speechSynthesis', { value: S, configurable: true }); window.SpeechSynthesisUtterance = function(t){ this.text = t; }; })();"""
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]); errs = []
+    b = launch_chromium(p, args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 780}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}"); ctx.add_init_script(SPEECH_MOCK)
     ctx.grant_permissions(["microphone"])
     PLANS = []
