@@ -25,7 +25,8 @@ async function render() {
   const root = qs("#screen");
   const k = codeFrom(location.search) || codeFrom(location.hash);
   let has = false;
-  try { has = !!localStorage.getItem("sp_driver_cfg"); localStorage.setItem("sp_role", "driver"); } catch (e) {}
+  // Rolü yalnız driver.screen doğrulanmış bağlantıyı kaydettikten sonra değiştirir.
+  try { has = !!localStorage.getItem("sp_driver_cfg"); } catch (e) {}
   if (!k && !has) return pasteScreen(root);
   const ctx = { root, db, parts: ["sofor"], query: k ? { k } : {}, go: (h) => (location.hash = h), reload: render, toast, standaloneDriver: true };
   root.innerHTML = "";
