@@ -10,12 +10,13 @@ import {pendingFuelSummary} from './historical-fuel.js';
 // esnaf, iş türü, malzeme, yakıt, gider, bakım, taşeron) için: kimlik bilgileri, özet rakamlar, ayrıntılı tablolar.
 // Aynı sonuç ekranda tablo, PDF'te kurumsal rapor, CSV'de satır olarak kullanılır.
 // Rakamlar diğer ekranlarla aynı kaynaklardan: iş tutarı = workAmount, döküm ücreti = dumpFee, mazot alacağı = customerFuelLedger.
-import { isActive, todayStr, trDate } from "./core.js";
+import { isActive, todayStr, trDate, fromKurus } from "./core.js";
 import { workAmount, hasWorkPrice, missingCustomerWorkPrice, workReviewContext } from "./collect-core.js";
 import { dumpFee } from "./dump-fees.js";
 import { linkedDumpExpenseIds } from "./dump-ledger-core.js";
 import { customerMovementText,validateReportPeriod,movementCreditParts } from "./statement.js";
-import { claimWorkResolution } from './hakedis-finance.js';
+import { claimWorkResolution, hakedisLedgerAmounts } from './hakedis-finance.js';
+import { signedSlipLabels, workSlipLabel } from './digital-slip-core.js';
 
 const live = (d, s) => (d[s] || []).filter(isActive);
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -75,7 +76,7 @@ function ctx(d, from, to) {
 }
 
 // Bir iş satırının tüm ayrıntısı
-function workInfo(d, w, nm, billed = false) {
+function workInfo(d, w, nm, billed, slipLabels) {
   const fee = dumpFee(d, w), weight = resolveWorkTonnage(w);
   const rawPrice = w.price_snapshot?.unit_price;
   // Aynı açık-sıfır doğrulaması; boş/geçersiz birim fiyatı 0 diye göstermeyiz.
@@ -84,7 +85,7 @@ function workInfo(d, w, nm, billed = false) {
     w, date: w.date, customer: nm("customers", w.customer_id), site: nm("sites", w.site_id), vehicle: nm("vehicles", w.vehicle_id), personnel: nm("personnel", w.personnel_id),
     type: w.work_type || "", qty: Number(w.quantity) || 0, unit: w.unit || "", material: w.material || "",
     from: nm("quarries", w.quarry_id) || w.quarry || "", to: nm("dump_sites", w.dump_site_id) || w.dump_area || "",
-    ton: weight.totalTon || 0, tonUncertain: weight.uncertain, enteredTon: weight.enteredTon, slip: [w.slip_no, w.digital_slip_no && w.digital_slip_no !== w.slip_no ? "dijital " + w.digital_slip_no : ""].filter(Boolean).join(" · "),
+    ton: weight.totalTon || 0, tonUncertain: weight.uncertain, enteredTon: weight.enteredTon, slip: workSlipLabel(w, slipLabels),
     unitPrice, amount: workAmount(w, d), fuelL: Number(w.customer_fuel_allowance_l) || 0, included: w.price_snapshot?.price_source === "Sözleşmeye dahil",
     priced: hasWorkPrice(w), unpriced: missingCustomerWorkPrice(w, billed), billed,
     dump: fee?.amount || 0, dumpEst: !!(fee?.estimated || fee?.provisional || fee?.unverified), dumpUnverified:dumpCostIncomplete(fee), dumpConfirmed:fee?.confirmed_amount||0, dumpRemaining:fee?.remaining_estimated_amount, dumpTon: fee?.ton || 0, note: [w.description, w.customer_note].filter(Boolean).join(" · "),
@@ -106,7 +107,7 @@ const WCOLS = {
   to: ["Döküm yeri", 9, (x) => x.to],
   ton: ["Ton", 5, (x) => x.tonUncertain ? `${num(x.enteredTon)} (kapsam belirsiz)` : (x.ton ? num(x.ton) : "")],
   slip: ["Fiş No", 8, (x) => x.slip],
-  price: ["Birim Fiyat", 8, (x) => (!isIncludedLoading(x.w) && x.priced && x.unitPrice != null ? tl(x.unitPrice) : "")],
+  price: ["Birim Fiyat", 8, (x) => (!isIncludedLoading(x.w) && x.priced ? x.w.price_snapshot?.formula === "CRANE_FIRST_HOUR" ? "Vinç tarifesi" : x.unitPrice != null ? tl(x.unitPrice) : "" : "")],
   amount: ["Tutar", 9, workAmountText],
   dump: ["Döküm Maliyeti", 9, (x) => x.dumpUnverified ? (x.dump ? tl(x.dump)+" + doğrulanmamış" : "Doğrulanmadı") : x.dump ? (x.dumpEst ? "~" : "") + tl(x.dump) : "", true],
   note: ["Not", 12, (x) => x.note],
@@ -171,9 +172,10 @@ export function buildReport(d, { k = "dokum", id = "", from = "", to = todayStr(
   const { billed } = workReviewContext(d);
   const financialReview = new Set(), dumpUnverified = new Set(), tonnageUncertain = new Set();
   const dumpLinked = linkedDumpExpenseIds(d);
+  const slipLabels = signedSlipLabels(d);
   const winfo = (ws) => ws.map((w) => {
     if (claimWorkResolution(d, w).issue) financialReview.add(w.id);
-    const info=workInfo(d,w,nm,billed.has(w.id));
+    const info=workInfo(d,w,nm,billed.has(w.id),slipLabels);
     if(info.dumpUnverified) dumpUnverified.add(w.id);
     if(info.tonUncertain) tonnageUncertain.add(w.id);
     return info;
@@ -251,6 +253,15 @@ export function buildReport(d, { k = "dokum", id = "", from = "", to = todayStr(
       let bal = before;
       const inP = movs.filter((m) => inR(m.date));
       const coll = r2(-inP.filter((m) => m.type === "Tahsilat").reduce((n, m) => n + Number(m.amount || 0), 0));
+      const postedClaims = inP.filter(m => m.type === "Hakedis");
+      const claimAmounts = postedClaims.map(m => hakedisLedgerAmounts(d.hakedis || [], movs, m)).filter(Boolean);
+      if (claimAmounts.length) {
+        const net = claimAmounts.reduce((sum, amounts) => sum + amounts.net, 0);
+        const vat = claimAmounts.reduce((sum, amounts) => sum + amounts.vat, 0);
+        R.kpis.push(["Doğrulanan hakediş (net)", tl(fromKurus(net))], ["Doğrulanan hakediş KDV’si", tl(fromKurus(vat))]);
+      }
+      if (claimAmounts.length < postedClaims.length)
+        R.notes.push("Ana para ve KDV ayrımı yalnız cariyle eşleşen kesinleşmiş hakedişler için gösterilir.");
       R.kpis.push(["Tahsilat (dönem)", tl(coll)]);
       const rows = [["", "Devir", "", "", "", "",tl(before)], ...inP.map((m) => { bal = r2(bal + Number(m.amount || 0)); const a = Number(m.amount) || 0; return [trDate(m.date), m.type || "", m.reason || m.note || "", a > 0 ? tl(a) : "", movementCreditParts(m).collected ? tl(movementCreditParts(m).collected) : "", movementCreditParts(m).otherDecrease?tl(movementCreditParts(m).otherDecrease):"",tl(bal)]; })];
       R.tables.push({ title: "Kayıtlı cari hareketler", headers: ["Tarih", "İşlem", "Açıklama", "Borç", "Tahsilat", "Diğer azalış","Kayıtlı bakiye"], widths: [10, 12, 30, 12, 12, 12,12], rows,

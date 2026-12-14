@@ -4,6 +4,7 @@ name: SOLO data preservation validation
 on:
   push:
     branches:
+      - fix/manual-unit-integrity167
       - fix/personnel-access166
       - feat/personnel-centre165
       - fix/unpriced-reconciliation164
@@ -152,6 +153,9 @@ jobs:
         run: |
           git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags origin c94e541c69402b453f942c103852cbc38d8bfa32
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --baseline-ref c94e541c69402b453f942c103852cbc38d8bfa32 --baseline-version 'SAHAPRO SOLO v3.10.61' --artifacts /tmp/personnel165-upgrade
+
+      - name: Verify installed v3.10.63 upgrades to the manual unit release
+        run: /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_assistant159.py --source-root . --baseline-ref f7274224dbbf75e595cbdcfc18d67ed31081231b --baseline-version 'SAHAPRO SOLO v3.10.63' --artifacts /tmp/manual-unit-integrity167-upgrade
 
       - name: Prove unpriced PDF identity and customer mismatch on unchanged v3.10.60
         run: |

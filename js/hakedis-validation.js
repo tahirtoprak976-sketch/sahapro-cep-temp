@@ -14,6 +14,7 @@ export function hakedisItemIssues(item) {
   const issues = [], quantity = hakedisNumber(item.quantity);
   if (quantity == null || quantity <= 0) issues.push('Miktar 0’dan büyük olmalı; kaynak iş kaydını düzeltin.');
   if (item.formula === 'CRANE_FIRST_HOUR') {
+    if (item.unit !== 'Saat') issues.push('Vinç saat tarifesi yalnız Saat biriminde kullanılabilir.');
     const first = hakedisNumber(item.first_hour_price), next = hakedisNumber(item.next_hour_price);
     if (first == null || first < 0) issues.push('Vinç ilk saat tarifesi eksik veya geçersiz; fiyat kuralını / vinç ayarını tamamlayın.');
     if (quantity > 1 && (next == null || next < 0)) issues.push('Bir saati aşan vinç işi için sonraki saat tarifesini tamamlayın.');

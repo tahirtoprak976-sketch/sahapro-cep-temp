@@ -7,7 +7,8 @@ import { isActive, toKurus, fromKurus, todayStr, addDays, trDate } from "./core.
 import { customerLedgerMovements, customerOpenItems, customerOpenItemLabel, chequeRows, workAmount, hasWorkPrice, missingCustomerWorkPrice } from "./collect-core.js";
 import { customerStatement,validateReportPeriod,STATEMENT_HEADERS,statementCells } from "./statement.js";
 import { fuelRulesOf, customerFuelStatement, fuelStatementSummary, fuelLitersText } from "./assistant-rules.js";
-import { claimWorkResolution } from './hakedis-finance.js';
+import { claimWorkResolution, hakedisLedgerAmounts } from './hakedis-finance.js';
+import { signedSlipLabels, workSlipLabel } from './digital-slip-core.js';
 import { resolveWorkTonnage } from './work-tonnage.js';
 
 const live = (d, s) => (d[s] || []).filter(isActive);
@@ -42,13 +43,14 @@ export function customerReportData(d, id, { today = todayStr(), from = "", to = 
   const nm = (s, x) => (x ? live(d, s).find((r) => r.id === x)?.name || "" : "");
   const inR = (x) => x && (!from || x >= from) && (!to || x <= to);
   const billed=new Set(live(d,"hakedis").filter(h=>h.status==="Kesinleşti").flatMap(h=>(h.items||[]).map(i=>i.work_record_id)));
+  const slipLabels = signedSlipLabels(d);
   const works = live(d, "work_records").filter((w) => ids.has(w.customer_id) && inR(w.date))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created_at || "").localeCompare(String(b.created_at || "")))
     .map((w) => { const weight = resolveWorkTonnage(w); return {
       ...(isFreeWork(w)?{freeWork:true}:{}), ...(isIncludedLoading(w)?{activityIncluded:true}:{}), id: w.id, priced:hasWorkPrice(w), unpriced:missingCustomerWorkPrice(w,billed.has(w.id)), date: w.date, customer: w.customer_id !== id ? nm("customers", w.customer_id) : "", vehicle: nm("vehicles", w.vehicle_id), personnel: nm("personnel", w.personnel_id),
       type: w.work_type || "", qty: Number(w.quantity) || 0, unit: w.unit || "", material: w.material || "",
       from: nm("quarries", w.quarry_id) || w.quarry || "", site: nm("sites", w.site_id), to: nm("dump_sites", w.dump_site_id) || w.dump_area || "",
-      tonnage: weight.enteredTon == null ? 0 : weight.totalTon, enteredTonnage: weight.enteredTon, tonnageScope: weight.scope, tonnageUnknown: weight.uncertain, tonnagePerTrip: weight.scope === "per_trip" && weight.trips > 1, slip: w.slip_no || "", unit_price: w.price_snapshot?.unit_price==null || w.price_snapshot.unit_price==='' ? null : Number(w.price_snapshot.unit_price), amount: workAmount(w, d),
+      tonnage: weight.totalTon ?? 0, enteredTonnage: weight.enteredTon, tonnageScope: weight.scope, tonnageUnknown: weight.uncertain, tonnagePerTrip: weight.scope === "per_trip" && weight.trips > 1, slip: workSlipLabel(w, slipLabels), formula: w.price_snapshot?.formula, unit_price: w.price_snapshot?.unit_price==null || w.price_snapshot.unit_price==='' ? null : Number(w.price_snapshot.unit_price), amount: workAmount(w, d),
       fuelL: w.customer_fuel_allowance_l==null?0:fuelWorkAmounts.get(w.id)??null, included: w.price_snapshot?.price_source === "Sözleşmeye dahil", locked: !!w.price_snapshot?.locked, note: w.description || "",
       kdv_included: w.price_snapshot ? !!w.price_snapshot.kdv_included : null, kdv_rate: w.price_snapshot?.kdv_rate ?? null,
     }; });
@@ -78,9 +80,12 @@ export function customerReportData(d, id, { today = todayStr(), from = "", to = 
     if(m.type==='Is'){account.principal+=toKurus(m.amount);continue;}
     if(m.type==='Tahsilat'){account.collections-=toKurus(m.amount);continue;}
     if(m.type==='Hakedis'){
-      const claims=live(d,'hakedis').filter(h=>h.id===m.ref_id&&h.customer_id===m.customer_id&&h.status==='Kesinleşti');
-      const h=claims[0],valid=n=>n!==''&&n!=null&&Number.isFinite(Number(n))&&Number(n)>=0;
-      if(claims.length===1&&[h.subtotal,h.kdv_total,h.grand_total].every(valid)&&toKurus(h.subtotal)+toKurus(h.kdv_total)===toKurus(h.grand_total)&&toKurus(h.grand_total)===toKurus(m.amount)&&movs.filter(x=>x.type==='Hakedis'&&x.ref_id===m.ref_id).length===1){account.principal+=toKurus(h.subtotal);account.vat+=toKurus(h.kdv_total);continue;}
+      const amounts = hakedisLedgerAmounts(d.hakedis || [], movs, m);
+      if (amounts) {
+        account.principal += amounts.net;
+        account.vat += amounts.vat;
+        continue;
+      }
       account.unknownClaims++;
     }
     account.other+=toKurus(m.amount);
@@ -177,7 +182,7 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
     widths: [7, 9, 8, 11, 7, 17, 8, 5, 7, 8, 9],
     rows: R.works.map((w) => [trDate(w.date), w.vehicle, w.personnel, w.type + (w.customer ? ` [${w.customer}]` : ""), w.activityIncluded?"Süre belirtilmedi":`${fmt(w.qty)} ${w.unit}`,
       [w.from, w.site, w.to].filter(Boolean).join(" → "), w.material, w.tonnageUnknown ? fmt(w.enteredTonnage) + " (kapsam?)" : w.tonnage ? fmt(w.tonnage) : "", w.slip,
-      !w.activityIncluded && w.priced && w.unit_price!=null ? tl(w.unit_price) : "", w.fuelL===null?'Mazot miktarı doğrulanamadı':w.freeWork ? 'Bedelsiz' : w.activityIncluded ? INCLUDED_LOADING : w.amount || w.fuelL ? breakdownLabel(w) : w.included ? "Sözleşmeye dahil" : w.priced ? tl(0) : "fiyatsız"]) });
+      !w.activityIncluded && w.priced ? w.formula === "CRANE_FIRST_HOUR" ? "Vinç tarifesi" : w.unit_price != null ? tl(w.unit_price) : "" : "", w.fuelL===null?'Mazot miktarı doğrulanamadı':w.freeWork ? 'Bedelsiz' : w.activityIncluded ? INCLUDED_LOADING : w.amount || w.fuelL ? breakdownLabel(w) : w.included ? "Sözleşmeye dahil" : w.priced ? tl(0) : "fiyatsız"]) });
   S.push({ title: "İş türüne göre", headers: ["İş türü", "İş sayısı", "Miktar", R.fuel ? "Tutar / mazot" : "Tutar"], widths: [40, 15, 25, 20],
     rows: Object.entries(R.byType).map(([k, v]) => [k, String(v.count), unitsText(v.units), breakdownLabel(v)]) });
   S.push({ title: "Araca göre", headers: ["Araç / makine", "İş sayısı", "Miktar", R.fuel ? "Tutar / mazot" : "Tutar"], widths: [40, 15, 25, 20],

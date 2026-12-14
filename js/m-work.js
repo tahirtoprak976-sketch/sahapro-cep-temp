@@ -551,6 +551,9 @@ async function workForm(ctx, editId) {
   }
   // Work type suggests a starting unit; it does not restrict billing units.
   // Draft/repeat/edit units and an explicit user choice must never be reset.
+  if (editId) qs("[name=unit]", form).addEventListener("change", () => {
+    qs("[name=manual_price]", form).value = "";
+  });
   let workUnitChosen = !!v.unit;
   qs("[name=unit]", form).addEventListener("change", () => { workUnitChosen = true; });
   const dynamicWork = () => {
@@ -751,6 +754,7 @@ async function workForm(ctx, editId) {
         ...(v._plan_id ? { plan_assignment_id: v._plan_id } : {}),
       };
       Object.assign(fields,noteEditPatch(v,{description:fields.description,internal_note:fields.internal_note},names,'work'));
+      if (editId && rec.unit !== fields.unit) fields.price_snapshot = null;
       const selectedCustomer=await db.get("customers",fields.customer_id);
       if(!selectedCustomer || !isActive(selectedCustomer))throw Error("Seçili müşteri artık kullanılamıyor; müşteriyi kontrol edin");
       const fuelState=fuelPreview.check({customers:selectedCustomer?[selectedCustomer]:[],sites,quarries,dump_sites:dumpSites},fields);
@@ -891,6 +895,7 @@ async function workForm(ctx, editId) {
                 w.site_id === r.site_id &&
                 w.work_type === r.work_type &&
                 w.dump_area === r.dump_area &&
+                w.unit === r.unit &&
                 Number(w.quantity) === r.quantity,
             ),
           )
@@ -924,12 +929,13 @@ async function workForm(ctx, editId) {
             r.vehicle_id === fields.vehicle_id &&
             r.customer_id === fields.customer_id &&
             r.work_type === fields.work_type &&
+            r.unit === fields.unit &&
             Number(r.quantity) === fields.quantity,
         );
         if (sameDay.length) {
           const ok = await confirmDialog(
             "Olası mükerrer kayıt",
-            "Aynı gün/araç/müşteri/iş/miktar ile kayıt var. Yine de kaydedilsin mi?",
+            "Aynı gün/araç/müşteri/iş/birim/miktar ile kayıt var. Yine de kaydedilsin mi?",
             "Kaydet",
             false,
           );
