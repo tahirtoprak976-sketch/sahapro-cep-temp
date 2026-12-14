@@ -1,13 +1,17 @@
+import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
+import {sourceProof,carrySourceProof} from './assistant-source-context.js';
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
 import {validatePlan,validateExtras} from './assistant-core.js';
 import {analyzeMessage} from './message-engine.js';
 import {foldTr} from './parser.js';
-import {senderPersonnel} from './assistant-rules.js';
+import {senderPersonnel,markPasteDuplicates,similarSavedWork} from './assistant-rules.js';
 import {validDate} from './driver-delivery.js';
 import {addDays} from './core.js';
 import {confidenceReady} from './assistant-confidence.js';
 import {readBatchPolicy} from './assistant-batch.js';
 const norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const sourceByRow=new WeakMap();
+export const offlineSourceFor=row=>sourceByRow.get(row);
 const groups=['works','fuel','expenses','fuelOut','collections','maintenance','personnel','edits','cards','memory','tickets','docs','tankIn','prices','actions','settings','questions'];
 function header(line,today){
  let m=/^\[(\d{1,2})[/.](\d{1,2})(?:[/. ](\d{2,4}))?(?:[, ]+(\d{1,2}:\d{2})(?::\d{2})?)?\]\s*([^:]+):\s*(.*)$/u.exec(line);
@@ -19,11 +23,14 @@ function header(line,today){
 }
 export function offlineBlocks(raw,today){
  const blocks=[];let current=null;
- for(const line of String(raw||'').split(/\r?\n/)){
+ let offset=0;
+ for(const match of String(raw||'').matchAll(/[^\n]*(?:\n|$)/g)){
+  if(!match[0])continue;
+  const start=offset,line=match[0].replace(/\r?\n$/,'');offset+=match[0].length;
   const h=header(line.trim(),today);
-  if(h){current={...h,raw:line,canonical:h.canonical};blocks.push(current);}
+  if(h){current={...h,start,raw:line,canonical:h.canonical};blocks.push(current);}
   else if(current){current.raw+='\n'+line;current.canonical+='\n'+line;current.body+='\n'+line;}
-  else if(line.trim()){current={raw:line,canonical:line,body:line,sender:null,date:null,inferredYear:false};blocks.push(current);}
+  else if(line.trim()){current={start,raw:line,canonical:line,body:line,sender:null,date:null,inferredYear:false};blocks.push(current);}
  }
  return blocks;
 }
@@ -63,19 +70,23 @@ function contextFor(row,block,contexts){
  const q=quoted(row);const candidates=contexts.filter(x=>{const t=norm(x.text);return t&&q&&(t.includes(q)||q.includes(t));});
  return candidates.find(x=>x.date===row.date)||candidates[0]||contexts[0];
 }
-export function offlinePlan(raw,{d,today,rules=''}){
+export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
  if(typeof raw!=='string'||!raw.trim())return null;
  if(raw.length>500000)throw Error('Mesaj çok uzun; daha küçük parçalar halinde ayrıştırın.');
- const result=validatePlan(empty(),{d,message:'',today,rules});Object.assign(result,validateExtras({},{d,message:'',today,rules}));
+ const result=validatePlan(empty(),{d,message:'',today,rules,negatives});Object.assign(result,validateExtras({},{d,message:'',today,rules,negatives}));
  for(const group of groups)result[group]=[];
  result.newCustomers=[];result._localOnly=true;result._businessRulesSnapshot=rules;result.rawCount=null;result._offlineNotices=[];
  const policy=readBatchPolicy(raw,today);
  const directive=[policy.date?`Tüm işler ${policy.date} olsun.`:'',policy.deferPrices?'Fiyatlar beklesin.':''].filter(Boolean).join('\n');
+ const sourceBlocks=new Map(whatsappSourceBlocks(raw,today).map(block=>[block.start,block]));
  for(const block of offlineBlocks(raw,today)){
   const contexts=lineContexts(block,today);
-  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules};
+  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules,negatives};
   const primary=validatePlan(empty(),opts),rows=allRows(primary);
-  const local=analyzeMessage({id:'offline',text:block.canonical,date:today},d);
+  // The primary reader already owns complete known-sender lines. Only run the
+  // independent fallback when a nonempty line has no primary source coverage.
+  const needsFallback=contexts.some(x=>{const text=norm(x.text);return text&&!rows.some(({r})=>{const q=quoted(r);return q&&(q.includes(text)||text.includes(q));});});
+  const local=needsFallback?analyzeMessage({id:'offline',text:block.canonical,date:today},d):{rows:[],notices:[]};
   for(const n of local.notices||[])if(n.type==='payment_notice')result._offlineNotices.push('Ödeme notu iş veya tahsilat kaydı yapılmadı. Para hareketini ilgili ekrandan girin.');
   for(const row of local.rows||[]){
    if(!['work','fuel'].includes(row.kind))continue;
@@ -90,6 +101,9 @@ export function offlinePlan(raw,{d,today,rules=''}){
   }
   const knownSender=block.sender&&senderPersonnel(d,block.sender,block.raw);
   for(const {kind,r} of rows){
+   const proof=sourceProof(r),sourceBlock=sourceBlocks.get(block.start);
+   if(sourceBlock?.raw===block.raw)sourceByRow.set(r,sourceBlock.id);
+   if(proof?.scope&&sourceBlock?.raw===block.raw)carrySourceProof(r,{...proof,candidateId:sourceBlock.id+':'+proof.candidateId,scope:{...proof.scope,sourceId:sourceBlock.id,block:sourceBlock.index}});
    r.issues??=[];r.raw_message=block.raw;
    if(knownSender&&!r.personnel_id){r.personnel_id=knownSender.id;r.fieldConfidence.personnel_id={value:knownSender.id,level:'KESIN',reason:'Kayıtlı gönderen veya onaylı kişi diğer adı',source:'offline_sender'};r.issues=r.issues.filter(x=>!/^Personel .*mesajda yazmıyor/.test(x));}
    const scope=r.source_quote||block.body,n=norm(scope);
@@ -116,6 +130,12 @@ export function offlinePlan(raw,{d,today,rules=''}){
  if(/SP1:[A-Za-z0-9_-]+/.test(raw)){
   result.driverSecWarn=['İmzalı şoför kodu bu ekranda doğrulanmadı; güvenli asistan ekranından kontrol edin.'];
   for(const {r} of allRows(result)){r.ok=false;r.okData=false;r.rejectedSource=true;r.unverified=true;r.issues.push(result.driverSecWarn[0]);}
+ }
+ markPasteDuplicates(result.works.filter(r=>r.date&&!r.dateUnsure));
+ for(const r of result.works){
+  if(!r.dateUnsure&&!r.vehicleGuess&&!r.customerGuess&&(d.work_records||[]).some(w=>!w.deleted_at&&similarSavedWork(r,w))){
+   r.pasteDup=true;r.ok=false;r.issues.push('Olası mükerrer iş: benzer bir iş zaten kayıtlı. Kaydetmeden önce kontrol edin.');
+  }
  }
  result.newCustomers=[...new Set(result.newCustomers)];result._offlineNotices=[...new Set(result._offlineNotices)];
  result._bulkRaw={works:[],fuel:[]};

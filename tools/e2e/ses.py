@@ -50,7 +50,10 @@ with sync_playwright() as p:
     check(f"#/musteriler/{ids['k']}" in pg.url, "öneriye dokununca müşteri kartı açıldı")
     # Sesli okuma yalnız dokununca
     pg.goto(U + "index.html#/akilli-asistan"); pg.wait_for_timeout(2000)
-    pg.fill("[data-msg]", "Kılıç’tan kaç litre mazot alacağım kaldı?"); pg.click("[data-ask]"); pg.wait_for_timeout(1500)
+    if pg.locator("[data-clearfiles]").is_visible():
+        pg.locator("[data-clearfiles]").click()
+        pg.wait_for_selector("[data-clearfiles]",state="hidden")
+    pg.fill("[data-msg]", "Kılıç Hafriyat mazot hesabında kaç litre kaldı?"); pg.click("[data-ask]"); pg.wait_for_timeout(1500)
     check(ev("window.__spoken.length") == 0, "cevap kendiliğinden sesli okunmadı")
     pg.click("[data-answer] [data-speak]"); pg.wait_for_timeout(400)
     sp = ev("window.__spoken")
@@ -58,3 +61,4 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)

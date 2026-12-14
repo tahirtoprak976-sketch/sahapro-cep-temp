@@ -71,7 +71,10 @@ with sync_playwright() as p:
         pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock()
         ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
         pg.fill("[data-msg]", f"Test Kamyon {q} sefer hafriyat Test Yapı"); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
-        if extra: pg.check("[data-kind=work] [name=job_extra]"); pg.wait_for_timeout(300)
+        pg.locator('[data-kind=work] [data-price-preview]').evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}')
+        if extra:
+            pg.locator('[data-kind=work] [name=job_extra]').evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}')
+            pg.check("[data-kind=work] [name=job_extra]"); pg.wait_for_timeout(300)
         pv = pg.inner_text("[data-kind=work] [data-price-preview]")
         pg.click("[data-save]"); pg.wait_for_timeout(2500); settle()
         return pv
@@ -130,8 +133,12 @@ with sync_playwright() as p:
       await db.saveExisting('sites',s,{{deal:{{basis:'m³',price:90,kdv_rate:20,kdv_included:false,start_date:'{ids['O']}',material:'toprak',status:'Açık'}}}},'t');
       await db.saveNew('work_records',{{date:'{ids['O']}',customer_id:'{ids['k2']}',site_id:s.id,vehicle_id:'{ids['v']}',work_type:'Hafriyat Nakliye',unit:'Sefer',quantity:2}},'t')}}""")
     pg.goto(U + "index.html#/"); pg.wait_for_timeout(3000)
-    y = ev("document.querySelector('[data-yonetim]')?.textContent||''")
+    pg.click('[data-badv]');pg.wait_for_selector('[data-business-priorities]')
+    if pg.locator('[data-priority-more]').count():pg.click('[data-priority-more]')
+    y = pg.locator('[data-business-priorities]').inner_text()
     check("ölçüm bekliyor" in y and "Test Eski Şantiye" in y, "ana ekranda 'ölçüm bekliyor' uyarısı")
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+
+if FAIL: sys.exit(1)

@@ -46,7 +46,9 @@ with sync_playwright() as p:
     assert fuel.locator('[data-series="received"]').last.get_attribute("height") != "0"
     assert "100 L" in fuel.locator('[data-series="received"]').last.text_content()
     page.click("[data-dper=month]")
-    assert "hak edilen: 150 L · alınan: 100 L" in page.locator("[data-fuelpanel]").inner_text()
+    panel = page.locator("[data-fuelpanel]")
+    assert panel.get_by_text("Dönem hak edilen", exact=True).locator("..").locator("b").inner_text() == "150 L"
+    assert panel.get_by_text("Dönem teslimatı", exact=True).locator("..").locator("b").inner_text() == "100 L"
     assert "Mazot tahsilatı · Bu ay" in page.locator("[data-custdash]").text_content()
     fuel.locator("summary").click()
     assert fuel.locator("tbody tr").last.locator("td").nth(1).text_content() == "150"
@@ -91,6 +93,7 @@ with sync_playwright() as p:
     writer.evaluate("""async x=>{const db=await import('./js/db.js');await db.saveNew('fuel_records',{customer_id:x.customer,vehicle_id:x.vehicle,date:x.date,liters:25,fuel_source:'Müşteri Verdi'},'TEST receipt')}""", ids)
     page.bring_to_front()
     page.wait_for_function("()=>document.querySelector('[data-customer-chart=fuel]')?.textContent.includes('Alınan mazot: 325 L')")
+    page.wait_for_function("()=>document.querySelector('[data-dper=month]')?.classList.contains('on')")
     assert "on" in page.locator("[data-dper=month]").get_attribute("class")
     assert "125 L" in page.locator('[data-customer-chart=fuel] [data-series=received]').last.text_content()
     assert "50 L" in page.locator("[data-fuelpanel]").inner_text()

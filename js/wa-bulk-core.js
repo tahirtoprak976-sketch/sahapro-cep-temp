@@ -41,8 +41,19 @@ export function parseChat(raw) {
     const omitted = OMITTED.test(t);
     t = t.replace(OMITTED, " ").replace(/‎/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
     if (DELETED.test(t)) t = "";
-    return { ...x, text: t, files, omitted, key: [x.date, x.time, x.sender, t.slice(0, 200), files.join(",")].join("|") };
+    return { ...x, text: t, files, omitted, key: JSON.stringify([x.date, x.time, x.sender, t, files, omitted]), legacyKey: t.length < 200 && ![x.sender,t,...files].some(s=>s.includes("|")) && !files.some(f=>f.includes(",")) && !omitted ? [x.date, x.time, x.sender, t, files.join(",")].join("|") : null };
   }).filter((x) => x.text || x.files.length || x.omitted);
+}
+
+// Keep only a digest of the full message identity in completed-source metadata.
+export async function hashChatKeys(messages) {
+  const { sha256hex } = await import('./collection-key.js');
+  for (let offset = 0; offset < messages.length; offset += 128) {
+    await Promise.all(messages.slice(offset, offset + 128).map(async message => {
+      message.key = 'wa2:' + await sha256hex(message.key);
+    }));
+  }
+  return messages;
 }
 
 // İş bilgisi taşımayan kısa sohbet ("tamam", "👍", "ok abi") — dosyasız ve harf/rakam az
@@ -54,13 +65,15 @@ export function isChatter(m) {
   return letters.length <= 3 || /^(tamam|tamamdır|ok|okey|eyvallah|sağol|sağolun|teşekkürler|günaydın|iyi akşamlar|hayırlı işler|kolay gelsin|selam|selamünaleyküm|aleykümselam|evet|hayır|olur|peki|anladım)[\s.!👍🙏]*$/u.test(t);
 }
 
+export const messageDone = (done,m) => Object.hasOwn(done,m.key) || !!(m.legacyKey && Object.hasOwn(done,m.legacyKey));
+
 // Günlere ayır, işlenmişleri ve boş sohbeti at; her gün en çok maxPhotos fotoğraf / maxChars karakterlik parçalar
 export function planDays(msgs, { done = {}, from = "", maxPhotos = 8, maxChars = 7000 } = {}) {
   const days = new Map();
   let skippedDone = 0, skippedChatter = 0;
   for (const m of msgs) {
     if (from && m.date < from) continue;
-    if (done[m.key]) { skippedDone++; continue; }
+    if (messageDone(done,m)) { skippedDone++; continue; }
     if (isChatter(m)) { skippedChatter++; continue; }
     if (!days.has(m.date)) days.set(m.date, []);
     days.get(m.date).push(m);
