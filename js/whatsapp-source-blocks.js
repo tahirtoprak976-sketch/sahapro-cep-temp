@@ -5,7 +5,10 @@ const calendar=(day,month,year)=>{
  return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value?value:null;
 };
 const hash=text=>{let n=2166136261;for(const c of text)n=Math.imul(n^c.codePointAt(0),16777619);return (n>>>0).toString(36);};
+// Chat and browser clipboards can wrap WhatsApp lines in a Markdown quote.
+export const whatsappHeaderText=line=>line.replace(/^(?:[\s\u200e\u200f\ufeff>])+/, '');
 export function whatsappHeader(line,today){
+ line=whatsappHeaderText(line);
  let m=/^\[(\d{1,2})[/.](\d{1,2})(?:[/. ](\d{2,4}))?(?:[, ]+(\d{1,2}:\d{2})(?::\d{2})?)?\]\s*([^:\n]+):\s*(.*)$/u.exec(line);
  if(!m){const x=/^\[?(\d{1,2}:\d{2})[, ]+(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\]?\s*([^:\n]+):\s*(.*)$/u.exec(line);if(x)m=[x[0],x[2],x[3],x[4],x[1],x[5],x[6]];}
  if(!m)m=/^(\d{1,2})[/.](\d{1,2})(?:[/. ](\d{2,4}))?[, ]+(\d{1,2}:\d{2})(?::\d{2})?\s*[-–]\s*([^:\n]+):\s*(.*)$/u.exec(line);

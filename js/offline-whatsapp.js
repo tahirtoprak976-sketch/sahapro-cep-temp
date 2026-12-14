@@ -1,4 +1,4 @@
-import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
+import {whatsappSourceBlocks,whatsappHeaderText} from './whatsapp-source-blocks.js';
 import {sourceProof,carrySourceProof,statedTripDistribution} from './assistant-source-context.js';
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
 import {validatePlan,validateExtras} from './assistant-core.js';
@@ -27,7 +27,7 @@ export function offlineBlocks(raw,today){
  for(const match of String(raw||'').matchAll(/[^\n]*(?:\n|$)/g)){
   if(!match[0])continue;
   const start=offset,line=match[0].replace(/\r?\n$/,'');offset+=match[0].length;
-  const h=header(line.trim(),today);
+  const h=header(whatsappHeaderText(line).trimEnd(),today);
   if(h){current={...h,start,raw:line,canonical:h.canonical};blocks.push(current);}
   else if(current){current.raw+='\n'+line;current.canonical+='\n'+line;current.body+='\n'+line;}
   else if(line.trim()){current={start,raw:line,canonical:line,body:line,sender:null,date:null,inferredYear:false};blocks.push(current);}
@@ -52,7 +52,7 @@ function datesInLine(text,anchor,today,inferredYear){
  const n=foldTr(text);
  for(const m of n.matchAll(/(?<!\d)(\d{1,2})\s*(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:\s+(\d{4}))?\b/g))add(m[3]||(anchor||today).slice(0,4),months.indexOf(m[2])+1,m[1],!!m[3]);
  const relative=/\b(?:evvelsi gun|evvelki gun|onceki gun|dunku|dun|bugunku|bugun)\b/.exec(n);
- if(relative&&!found.length&&!bad){
+ if(relative&&!bad){
   if(!anchor)return {date:null,level:'BILINMIYOR',reason:'Göreli iş tarihi için mesajın gönderildiği tarihi doğrulayın',conflict:true};
   const offset=/evvelsi|evvelki|onceki/.test(relative[0])?-2:/^dun/.test(relative[0])?-1:0;
   found.push({date:addDays(anchor,offset),level:inferredYear?'CIKARIM':'KESIN',reason:inferredYear?'Göreli gün mesaj başlığına göre; başlık yılı doğrulanmalı':'Göreli gün mesaj başlığına göre'});

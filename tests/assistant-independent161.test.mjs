@@ -93,3 +93,15 @@ test('tanınmayan gönderen veya başlıksız metin çelişkili toplamı hazır 
   assert(rows.every(row=>!row.ok&&row.quantity===null&&!row.fieldConfidence.effective_unit_price&&row.issues.some(issue=>issue.includes('toplam 5 sefer'))));
  }
 });
+
+test('alıntı işareti ve mobil yön karakteri WhatsApp başlığını iş tarihine dönüştürmez',()=>{
+ const line="[01/11/2026 08:10] TEST Şoför Bir: Dün TEST JCB Bir ile TEST Atlas’ta 2 saat çalıştım.";
+ for(const prefix of ['', '> ', '\u200e> ']){
+  const [row]=offlinePlan(prefix+line,{d:data(),today,rules}).works;
+  assert.equal(row.date,'2026-10-31');
+  assert.equal(row.quantity,2);
+ }
+ const [ambiguous]=offlinePlan("01.11.2026 Dün TEST JCB Bir TEST Atlas 2 saat çalıştım.",{d:data(),today,rules}).works;
+ assert.equal(ambiguous.date,'');
+ assert.equal(ambiguous.ok,false);
+});
