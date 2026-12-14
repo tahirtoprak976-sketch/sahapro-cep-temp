@@ -711,7 +711,7 @@ export function validatePlan(plan, { message: wholeMessage = "", d, today = toda
     // Mesajda birim fiyat yoksa iş FİYATSIZ değildir: fiyat listesi uygulanır. Kaydetmeden önce kural, iş tarihi, birim fiyat,
     // KDV esası/oranı ve tutar kartta gösterilir. Eşit öncelikli birden çok kural ya da tarihe göre değişen fiyat + kesin olmayan
     // tarih: kural SESSİZCE seçilmez, kaydederken sorulur.
-    if (!r.price_pending && !r.unit_price && r.unit && (r.customer_id || r.new_customer)) {
+    if (!r.price_pending && !r.unit_price && r.unit && r.customer_id && r.vehicle_id && !r.customerGuess && !r.vehicleGuess) {
       const v0 = byId(vehicles, r.vehicle_id);
       const dec = priceDecision(live(d, "price_book"), priceVehicleContext({ unit: r.unit, customer_id: r.customer_id, site_id: r.site_id, vehicle_id: r.vehicle_id, work_type: r.work_type, date: r.date, material: r.material || null },v0), { dateSure: !r.dateUnsure });
       const rule = dec.rule;

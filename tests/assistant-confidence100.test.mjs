@@ -33,6 +33,16 @@ test('kayıtlı fiyat salt okunur kesin bilgi; manuel fiyat ve KDV yolu değişt
  const d={...cards,price_book:[{id:'TEST_PRICE',customer_id:'TEST_C',unit:'Saat',price:2500,kdv_rate:0,kdv_included:true,active:true}]};
  const r=row(d,'02.11.2026 Alfa İnşaat JCB 3CX 2 saat çalıştı',{customer_id:'TEST_C'});assert.equal(r.unit_price,null);assert.equal(r.fieldConfidence?.effective_unit_price?.value,2500);assert.equal(r.fieldConfidence?.effective_unit_price?.level,'KESIN');assert.equal(r.priceInfo.candidates[0].kdv_rate,0);assert.equal(r.priceInfo.candidates[0].kdv_included,true);
 });
+test('müşteri veya araç eksikken genel liste fiyatı kesinleşmez',()=>{
+ const d={...cards,price_book:[{id:'TEST_GENERAL',unit:'Saat',price:10000,active:true}]};
+ const noCustomer=row(d,message);
+ const noVehicle=row(d,'02.11.2026 Alfa İnşaat 2 saat çalıştı',{customer_id:'TEST_C',vehicle_id:null});
+ for(const incomplete of [noCustomer,noVehicle]){
+  assert.equal(incomplete.ok,false);
+  assert.equal(incomplete.priceInfo,undefined);
+  assert.equal(incomplete.fieldConfidence.effective_unit_price,undefined);
+ }
+});
 test('para belirsizliği, yanlış ana firma ve beş finansal onay sınıfı açılmaz',()=>{
  for(const c of cases.filter(c=>c.expectedCards.some(e=>e.mandatoryUnchecked)||['work-parent-wrong','work-real-price-ambiguity','work-price-owned-by-other'].includes(c.id)))for(const [i,r]of replay(c).actual.entries())if(c.expectedCards[i]?.mandatoryUnchecked||c.expectedCards[i]?.checked===false)assert.equal(r.checked,false,c.id);
 });

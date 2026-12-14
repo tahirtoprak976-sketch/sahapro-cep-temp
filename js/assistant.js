@@ -1232,6 +1232,11 @@ function render(ctx, out, v, d, { message, files, ms }) {
         const cust = g("customer");
         if (cust.startsWith("new:")) { box.innerHTML = "💰 Yeni müşteri: fiyat listesinde kuralı yok — fiyat boş kalır"; return; }
         const veh = (d.vehicles || []).find((x) => x.id === g("vehicle"));
+        if (!cust || !veh) {
+          card.dataset.priceAmb = "";
+          box.textContent = "Kayıtlı fiyat için önce müşteri ve araç seçin.";
+          return;
+        }
         const site = g("site").startsWith("new:") ? null : g("site") || null;
         const jp = JOB.jobPreview(d, { customer_id: cust || null, site_id: site, date: g("date"), unit: g("unit"), quantity: q }, { extra: !!qs("[name=job_extra]", card)?.checked });
         if (jp && jp.kind !== "ambiguous" && (jp.kind !== "extra" || jp.rate) && !r0.fuelAllowance) { card.dataset.priceAmb = ""; box.innerHTML = "📐 <b>" + esc(jp.text) + "</b>" + (jp.kind === "sefer" ? ` = <b>${fmtTL(Number(JOB.dealOf(jp.site).price) * q)} ₺</b>` : jp.rate ? ` = <b>${fmtTL(Number(jp.rate.price) * q)} ₺</b>` : ""); return; }

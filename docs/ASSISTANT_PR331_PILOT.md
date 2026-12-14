@@ -6,7 +6,7 @@ Her koşuda aday commit’ini, Android/Chrome ve Gemini model sürümünü, saat
 
 | Senaryo | Adım | Kabul kanıtı |
 | --- | --- | --- |
-| Kurulu v3.10.63 yükseltmesi | TEST kayıtları, form taslağı ve eki olan PWA’yı aday SW’ye yükseltin. Uçak modunda kapatıp yeniden açın. | Şema 8. Kayıt, meta, taslak ve ek baytları eşit. Aday SW aktif (önbellek kimliği `sahapro-solo-v3-20261213-personnel166-pr331`). Asistan ve finans çevrimdışı açılır. |
+| Kurulu v3.10.63 yükseltmesi | TEST kayıtları, form taslağı ve eki olan PWA’yı aday SW’ye yükseltin. Uçak modunda kapatıp yeniden açın. | Şema 8. Kayıt, meta, taslak ve ek baytları eşit. Aday SW aktif (önbellek kimliği `sahapro-solo-v3-20261213-personnel166-price-preview-pr331`). Asistan ve finans çevrimdışı açılır. |
 | WhatsApp paylaşımı | TEST sohbetini medyasız TXT ve geçerli sentetik eklerle dışa aktarın. Android paylaşım menüsünü ve dosya seçiciyi kullanın. | Doğru uygulama açılır. Gönderen, gün ve devam satırları korunur. Eksik medya gösterilir. Kontrol ekranında işletme yazımı 0. |
 | Tekil ve toplu | Aynı sabit 20 mesajı tek tek ve toplu analiz edin. | 33 iş ve 5 yakıt kartı. Şoför, araç, müşteri, şantiye, tarih, miktar/birim, litre/kaynak ve döküm sahası eşleşir. Her fark kaynak alıntısıyla raporlanır. Sessiz yanlış 0. |
 | Çelişkili kaynak | Bilinmeyen plaka, eksik miktar, farklı müşterilerde benzer şantiye, çelişkili iş günü ve farklı döküm sahalarına bölünmüş seferleri deneyin. | Belirsiz alan boş veya incelemede. Satırlar birbirinden değer ödünç almaz. Döküm dağılımı açık kaynakla eşleşir. |
