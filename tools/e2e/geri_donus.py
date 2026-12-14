@@ -2,7 +2,7 @@ from support.browser_runtime import launch_chromium
 from support.synthetic_catalog import install_catalog
 # GERÇEK geri dönüş testi: v3.9.05 ile veri üret → AYNI adreste dosyaları v3.9.04 (canlıdaki, 1eaebf1) ile değiştir →
 # tarayıcı güncellemesi → eski kodun yeni veriyle davranışı; sonra yeniden v3.9.05'e ileri dönüş. (Test verisi, yerel sunucu.)
-import re, os, sys, shutil, subprocess, socket, time, tempfile, json, io, tarfile
+import re, os, sys, shutil, subprocess, socket, time, tempfile, json, io, zipfile
 from playwright.sync_api import sync_playwright
 from support.history_fixture import require_git_ref
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,8 +15,9 @@ def put_new():
 def put_old():
     if os.path.exists(APP): shutil.rmtree(APP)
     os.makedirs(APP)
-    tar = subprocess.run(["git", "archive", OLD_REF], cwd=ROOT, capture_output=True, check=True).stdout
-    with tarfile.open(fileobj=io.BytesIO(tar)) as t: t.extractall(APP, filter='data')
+    archive = subprocess.check_output(["git", "archive", "--format=zip", OLD_REF], cwd=ROOT)
+    with zipfile.ZipFile(io.BytesIO(archive)) as historical:
+        historical.extractall(APP)
     now = time.time()
     for dp, _, fs in os.walk(APP):
         for f in fs: os.utime(os.path.join(dp, f), (now, now))
