@@ -46,19 +46,25 @@ def check(c, m):
 def note(m): print("  ⚠ " + m); NOTE.append(m)
 def switch(pg, label):
     # Kullanıcının yaptığı gibi: güncelleme bulunur → "Güncelle" (bekleyen çalışana SKIP_WAITING) → uygulama yeniden açılır
-    expected_cache = re.search(r'const CACHE\s*=\s*"([^"]+)"', open(APP + "/sw.js").read()).group(1)
+    with open(APP + "/sw.js") as worker:
+        expected_cache = re.search(r'const CACHE\s*=\s*"([^"]+)"', worker.read()).group(1)
     pg.evaluate("async()=>{const registration=await navigator.serviceWorker.getRegistration();await registration.update()}")
-    pg.wait_for_function("""async()=>{
-        const registration=await navigator.serviceWorker.getRegistration();
-        return !!registration?.waiting;
-    }""")
-    pg.evaluate("""async()=>{const registration=await navigator.serviceWorker.getRegistration();
-        const activated=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
-        registration.waiting.postMessage({type:'SKIP_WAITING'});
-        await activated;
-    }""")
+    deadline = time.monotonic() + 45
+    while True:
+        switched = pg.evaluate("""async expected=>{
+            const registration=await navigator.serviceWorker.getRegistration();
+            registration?.waiting?.postMessage({type:'SKIP_WAITING'});
+            const appCaches=(await caches.keys()).filter(key=>key.startsWith('sahapro-solo-v'));
+            return appCaches.length===1&&appCaches[0]===expected&&
+                !!navigator.serviceWorker.controller&&registration?.active?.state==='activated';
+        }""", expected_cache)
+        if switched:
+            break
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"{label}: expected active cache {expected_cache}, found {pg.evaluate('caches.keys()')}")
+        pg.wait_for_timeout(150)
     pg.reload()
-    pg.wait_for_function("async cache=>(await caches.keys()).includes(cache)&&!!navigator.serviceWorker.controller", arg=expected_cache)
+    pg.wait_for_function("()=>!!navigator.serviceWorker.controller")
     print(f"     {label}: Güncelle → etkin")
     v = pg.evaluate("(async()=>(await import('./js/core.js')).APP_VERSION)()")
     caches = pg.evaluate("caches.keys()")

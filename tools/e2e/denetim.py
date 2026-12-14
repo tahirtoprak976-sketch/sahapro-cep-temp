@@ -186,7 +186,12 @@ with sync_playwright() as p:
         check("6 sefer" not in spec.lower(), "PDF'de imzalanmamış miktar yok")
         pg.goto(U + f"index.html#/isler/{wid}"); pg.reload(); pg.wait_for_timeout(2000); unlock_if(pg)
         check("imzaladığı fişten SONRA değiştirildi" in pg.inner_text("#screen"), "iş detayında 'imzadan sonra değişti' uyarısı")
-        pg.goto(U + "index.html#/veri-sagligi"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+        pg.goto("about:blank")
+        pg.goto(U + "index.html#/veri-sagligi")
+        pg.wait_for_function("""()=>!!document.querySelector('#lock-root [data-pw]')||
+            !!document.querySelector('#screen[data-view-ready="1"]')""")
+        unlock_if(pg)
+        pg.locator('#screen[data-view-ready="1"]').get_by_text("Veri Sağlığı", exact=True).wait_for()
         check("imzalı dijital fişten" in pg.inner_text("#screen"), "Veri Sağlığı imza sonrası değişikliği gösteriyor")
     # 8b) ESKİ imzalı iş (imzalanan içerik saklanmamış), sonradan değiştirilmiş: imzalı fiş üretilmez, revizyon yolu var
     oid = ev(f"""async()=>{{const db=await import('./js/db.js');
