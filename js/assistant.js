@@ -1115,7 +1115,7 @@ function render(ctx, out, v, d, { message, files, ms }) {
         <div class="formgrid2">
           <div class="field"><label>Tarih</label><input type="date" name="date" value="${esc(r.date)}"></div>
           <div class="field"><label>Araç</label><select name="vehicle">${opt(vehicles, r.vehicle_id)}</select></div>
-          <div class="field"><label>Nereden</label><select name="source">${opt([["Depo Tankı", "Depo tankından"], ["Akaryakıt İstasyonu", "Akaryakıt istasyonu"], ["Müşteri Verdi", "Müşteri verdi (örn. Kılıç)"]], r.source, "Depo Tankı")}</select></div>
+          <div class="field"><label>Nereden</label><select name="source">${opt([["Depo Tankı", "Depo tankından"], ["Akaryakıt İstasyonu", "Akaryakıt istasyonu"], ["Müşteri Verdi", "Müşteri verdi (örn. Kılıç)"]], r.source, r.sourceUncertain ? "— Kaynağı doğrulayın —" : "Depo Tankı")}</select></div>
           <div class="field"><label>Veren müşteri (müşteri verdiyse)</label><select name="fuel_customer">${opt(customers, r.customer_id, "— yok —")}</select></div>
           <div class="field"><label>Litre</label><input type="number" step="any" name="liters" value="${r.liters ?? ""}"></div>
           <div class="field"><label>Tutar (₺)</label><input type="number" step="any" name="total" value="${r.total ?? ""}"></div>
@@ -1383,7 +1383,7 @@ async function save(ctx, out, v, d, { message, files }) {
       k === "work" ? !val(c, "date") || !val(c, "customer") || !val(c, "vehicle") || !val(c, "work_type") || !(Number(val(c, "quantity")) > 0) || !val(c, "unit")
       : k === "expense" ? !val(c, "date") || !(Number(val(c, "amount")) > 0) || (!val(c,"supplier")&&!val(c,"pay"))
       : k === "fuelout" ? v.fuelOut[Number(c.dataset.i)].blocked || !val(c,'customer') || !val(c,'machine').trim() || !val(c,'date') || !(Number(val(c,'liters')) > 0) || !(Number(val(c,'unit_price')) > 0)
-      : k === "fuel" ? !val(c, "date") || !val(c, "vehicle") || !(Number(val(c, "liters")) > 0) || (val(c, "source") === "Müşteri Verdi" && !val(c, "fuel_customer"))
+      : k === "fuel" ? !val(c, "date") || !val(c, "vehicle") || !(Number(val(c, "liters")) > 0) || !val(c, "source") || (val(c, "source") === "Müşteri Verdi" && !val(c, "fuel_customer"))
       : k === "tank" ? !val(c, "date") || !(Number(val(c, "liters")) > 0) || (val(c, "supplier") && !(Number(val(c, "total")) > 0 || Number(val(c, "unit_price")) > 0))
       : k === "collection" ? !val(c, "date") || !val(c, "customer") || !(Number(val(c, "amount")) > 0) || (val(c, "method") === "Havale" && !val(c, "bank"))
       : k === "maintenance" ? !val(c, "date") || !val(c, "vehicle") || !val(c, "description") || (val(c, "supplier") && !(Number(val(c, "cost")) > 0))
@@ -2071,7 +2071,8 @@ async function save(ctx, out, v, d, { message, files }) {
       } else {
         const r = v.fuel[Number(c.dataset.i)];
         const liters = Number(val(c, "liters")), total = Number(val(c, "total")) || null;
-        const src = val(c, "source") || "Depo Tankı";
+        const src = val(c, "source");
+        if (!src) continue;
         const byCustomer = src === "Müşteri Verdi";
         let fg = null;
         if (!r.driver_entry_id) {

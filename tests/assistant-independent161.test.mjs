@@ -32,3 +32,55 @@ test('independent registry: question groups do not cross offline message blocks'
  const rows=out.works.map((r,index)=>({kind:'work',index,missing:['customer'],fields:{customer:''},r:{...r,unknownCustomerLabel:'TEST İsimsiz Yer'}}));
  const q=assistantQuestions(rows).filter(x=>x.field==='customer');assert.equal(q.length,2);
 });
+
+test('ortak araç farklı personelin aynı miktardaki iki işini mükerrer yapmaz',()=>{
+ const first='[04/11/2026 18:00] TEST Şoför Bir: TEST Atlas TEST JCB Bir 2 sefer hafriyat TEST Depo';
+ const second='[04/11/2026 18:01] TEST Şoför İki: TEST Atlas TEST JCB Bir 2 sefer hafriyat TEST Depo';
+ const d=data(), options={d,today,rules};
+ d.work_records.push({...offlinePlan(first,options).works[0],id:'TEST_SAVED_FIRST'});
+ const rows=offlinePlan([first,second].join('\n'),options).works;
+ assert.deepEqual(rows.map(row=>row.personnel_id),['TEST_SCOPE_P','TEST_SCOPE_Q']);
+ assert.deepEqual(rows.map(row=>Boolean(row.pasteDup)),[true,false]);
+});
+
+test('göreli tarih WhatsApp başlığına bağlıdır; başlık yoksa tarih bekler',()=>{
+ const text='Dün TEST JCB Bir TEST Atlas 2 saat çalıştı.';
+ const options={d:data(),today,rules};
+ const [anchored]=offlinePlan('[01/11/2026 08:10] TEST Şoför Bir: '+text,options).works;
+ assert.equal(anchored.date,'2026-10-31');
+ const [unknown]=offlinePlan(text,options).works;
+ assert.equal(unknown.date,'');
+ assert.equal(unknown.fieldConfidence.date.level,'BILINMIYOR');
+ assert.equal(unknown.ok,false);
+});
+
+test('toplam, varış dağılımı ve ayrıca yapılan sefer ayrı kalır',()=>{
+ const text="[04/11/2026 18:00] TEST Şoför Bir: TEST Atlas TEST JCB Bir toplam 6 sefer hafriyat; 4’ü TEST Depo, 2’si TEST Uzak Döküm. Ayrıca 1 sefer TEST Depo.";
+ const rows=offlinePlan(text,{d:data(),today,rules}).works;
+ assert.deepEqual(rows.map(row=>row.quantity),[4,2,1]);
+ assert.deepEqual(rows.map(row=>row.dump_site_id),['TEST_SCOPE_Y','TEST_SCOPE_Z','TEST_SCOPE_Y']);
+});
+
+test('çelişkili sefer dağılımı iki varış adayı olarak incelemede kalır',()=>{
+ const text="[04/11/2026 18:00] TEST Şoför Bir: TEST Atlas TEST JCB Bir toplam 5 sefer hafriyat; 3’ü TEST Depo, 3’ü TEST Uzak Döküm.";
+ const rows=offlinePlan(text,{d:data(),today,rules}).works;
+ assert.deepEqual(rows.map(row=>row.dump_site_id),['TEST_SCOPE_Y','TEST_SCOPE_Z']);
+ assert(rows.every(row=>row.quantity===null&&!row.ok&&row.issues.some(issue=>issue.includes('toplam 5 sefer'))));
+});
+
+test('şantiyeden alınan mazot açık depo kanıtı veya işletme ayarı gerektirir',()=>{
+ const base='[04/11/2026 18:00] TEST Şoför Bir: TEST JCB Bir TEST Atlas ';
+ const options={d:data(),today,rules:''};
+ const [unknown]=offlinePlan(base+'şantiyeden 28 litre mazot aldım.',options).fuel;
+ assert.equal(unknown.liters,28);
+ assert.equal(unknown.source,null);
+ assert.equal(unknown.sourceUncertain,true);
+ assert.equal(unknown.ok,false);
+ const [withoutSource]=offlinePlan(base+'28 litre mazot aldım.',options).fuel;
+ assert.equal(withoutSource.source,null);
+ assert.equal(withoutSource.ok,false);
+ const [fromDepot]=offlinePlan(base+'şantiyeden, depodan 28 litre mazot aldım.',options).fuel;
+ assert.equal(fromDepot.source,'Depo Tankı');
+ const [configured]=offlinePlan(base+'şantiyeden 28 litre mazot aldım.',{...options,rules}).fuel;
+ assert.equal(configured.source,'Depo Tankı');
+});

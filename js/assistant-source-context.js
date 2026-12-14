@@ -140,7 +140,21 @@ export function sourceCandidates(message,d,today,rulesText=''){
    if(!quantities.length&&fuels.length&&/hafriyat yukleme/.test(n))quantities=[{quantity:null,unit:'Saat',at:0,end:0}];
    const distribution=[...text.matchAll(/(\d+)\s*(?:tanesi|tanesi)\s+([^\n]+?)(?=\d+\s*tanesi|$)/giu)];
    if(!distribution.length)for(const m of text.matchAll(/(?:biri|birisi)\s+([^\n]+?)(?=(?:biri|birisi)\s+|$)/giu)){const entry=[m[0],'1',m[1]];entry.index=m.index;distribution.push(entry);}
-   if(quantities.length===1&&quantities[0].unit==='Sefer'&&distribution.length>1&&distribution.reduce((s,m)=>s+Number(m[1]),0)===quantities[0].quantity)quantities=distribution.map(m=>({quantity:Number(m[1]),unit:'Sefer',at:m.index,end:m.index+m[0].length,destination:m[2]}));
+   const total=quantities[0];
+   if(!distribution.length&&total?.unit==='Sefer'&&/\btoplam\b/.test(n)){
+    const parts=text.slice(total.end).split(/\b(?:ayrıca|ayrica|artı|arti|bir de)\b/iu,1)[0];
+    for(const m of parts.matchAll(/(\d+)\s*['’]?(?:ı|i|u|ü|sı|si|su|sü)\s+([^,;.]+)/giu)){
+     m.index+=total.end;
+     distribution.push(m);
+    }
+   }
+   const hasExplicitTotal=/\btoplam\b/.test(n);
+   if(total?.unit==='Sefer'&&distribution.length>1&&(quantities.length===1||hasExplicitTotal)){
+    const assigned=distribution.reduce((sum,m)=>sum+Number(m[1]),0);
+    const issue=assigned===total.quantity?'':`Bildirilen toplam ${total.quantity} sefer; varış dağılımı ${assigned} sefer. Hangi miktar doğru?`;
+    const allocations=distribution.map(m=>({quantity:issue?null:Number(m[1]),unit:'Sefer',at:m.index,end:m.index+m[0].length,destination:m[2],issue}));
+    quantities=[...allocations,...quantities.slice(1)];
+   }
    for(let qi=0;qi<quantities.length;qi++){
     const q=quantities[qi],part=q.destination||text.slice(q.at,quantities[qi+1]?.at??text.length),partMaterial=materialIn(part)||material,partDumps=match('dump_sites',part).filter(x=>!x.own_yard||yardMention(part)),partYard=yardMention(part),dest=partDumps.length===1?partDumps[0]:partYard?own:quantities.length===1?dump:null;
     const row={date:line.date,date_source:'whatsapp',customer_id:customer?.id||null,new_customer:newCustomer,site_id:inheritedSite?.id||null,vehicle_id:vehicle?.id||null,personnel_id:line.sender.id,reporter:line.sender.name,quantity:q.quantity,unit:q.unit,work_type:workType(q.unit,vehicle,partMaterial),material:q.unit==='Saat'&&partMaterial==='hafriyat'&&/hafriyat yukleme/.test(n)?'hafriyat yükleme':partMaterial,quarry_id:(quantities.length===1||qi===0)&&quarries.length===1?quarries[0].id:null,dump_site_id:dest?.id||null,from_place:(quantities.length===1||qi===0)&&quarries.length===1?quarries[0].name:null,to_place:dest?.name||null,quote:text,description:text,note:rules.sundayPersonnelNote&&/pazar mesa[yi]*s/.test(n)?'Pazar mesaisi (personel ücreti; müşteri fiyatı değişmez)':''};
@@ -152,7 +166,7 @@ export function sourceCandidates(message,d,today,rulesText=''){
     if(customer)fields.customer_id=cs.length?CERTAIN(customer.id,'Satırdaki tek müşteri eşleşmesi'):INFERRED(customer.id,inheritedSite?'Şantiyenin kayıtlı müşterisi':'Aynı iş bloğunun müşteri bağlamı');
     if(inheritedSite)fields.site_id=ss.length&&!siteEvidence.inferred?CERTAIN(inheritedSite.id,'Satırdaki kayıtlı şantiye'):INFERRED(inheritedSite.id,siteEvidence.inferred?'Uzun şantiye adında tek harf farkıyla tek kayıt adayı':'Aynı sefer bloğunun şantiyesi');
     const job=jobFor(d,row),included=job&&!job.ambiguous&&!checkDeal(job.site.deal)&&job.site.deal.basis==='Sefer'&&row.unit!=='Sefer';
-    row[PROOF]={blockText:line.blockText,scope:{...line.scope,customer:customer?.id||null,site:site?.id||context.site_id||null},sender:line.sender,dateIssue:line.dateIssue,unknownVehicle:unknownVehicle?unknownVehicleLabel:null,bossCustomerIds:blocked,bossNames:names,unknownCustomer:unresolvedSite?.name||(!customer&&dispatch?'İşi isteyen müşteri':null),place:unresolvedSite?.name||null,weekdayConflict:line.weekdayConflict,includedWork:!!included,fields};row[PROOF].candidateId=line.scope.sourceId+':work:'+line.scope.lineStart+':'+qi;works.push(row);
+    row[PROOF]={blockText:line.blockText,scope:{...line.scope,customer:customer?.id||null,site:site?.id||context.site_id||null},sender:line.sender,dateIssue:line.dateIssue,unknownVehicle:unknownVehicle?unknownVehicleLabel:null,bossCustomerIds:blocked,bossNames:names,unknownCustomer:unresolvedSite?.name||(!customer&&dispatch?'İşi isteyen müşteri':null),place:unresolvedSite?.name||null,weekdayConflict:line.weekdayConflict,includedWork:!!included,quantityIssue:q.issue,fields};row[PROOF].candidateId=line.scope.sourceId+':work:'+line.scope.lineStart+':'+qi;works.push(row);
    }
   }
  }

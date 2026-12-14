@@ -40,7 +40,7 @@ const quoted=r=>norm(String(r.source_quote||r.raw_message||r.description||'').re
 const months=['ocak','subat','mart','nisan','mayis','haziran','temmuz','agustos','eylul','ekim','kasim','aralik'];
 const days=['pazar','pazartesi','sali','carsamba','persembe','cuma','cumartesi'];
 const iso=(y,m,d)=>`${String(y).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-function datesInLine(text,anchor,today){
+function datesInLine(text,anchor,today,inferredYear){
  const found=[];let bad=false;
  const add=(y,m,d,explicit)=>{const value=iso(y,m,d);if(!validDate(value))bad=true;else found.push({date:value,level:explicit?'KESIN':'CIKARIM',reason:explicit?'Satırdaki açık iş tarihi':'Yıl mesaj bağlamından alındı'});};
  for(const m of text.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g))add(m[1],m[2],m[3],true);
@@ -51,8 +51,12 @@ function datesInLine(text,anchor,today){
  }
  const n=foldTr(text);
  for(const m of n.matchAll(/(?<!\d)(\d{1,2})\s*(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:\s+(\d{4}))?\b/g))add(m[3]||(anchor||today).slice(0,4),months.indexOf(m[2])+1,m[1],!!m[3]);
- const relative=/\b(?:evvelsi gun|onceki gun|dun|bugun)\b/.exec(n);
- if(relative&&!found.length&&!bad){if(anchor===false)bad=true;else found.push({date:addDays(anchor||today,/evvelsi|onceki/.test(relative[0])?-2:relative[0]==='dun'?-1:0),level:anchor?'KESIN':'CIKARIM',reason:anchor?'Göreli gün mesaj başlığına göre':'Göreli gün bugüne göre hesaplandı'});}
+ const relative=/\b(?:evvelsi gun|evvelki gun|onceki gun|dunku|dun|bugunku|bugun)\b/.exec(n);
+ if(relative&&!found.length&&!bad){
+  if(!anchor)return {date:null,level:'BILINMIYOR',reason:'Göreli iş tarihi için mesajın gönderildiği tarihi doğrulayın',conflict:true};
+  const offset=/evvelsi|evvelki|onceki/.test(relative[0])?-2:/^dun/.test(relative[0])?-1:0;
+  found.push({date:addDays(anchor,offset),level:inferredYear?'CIKARIM':'KESIN',reason:inferredYear?'Göreli gün mesaj başlığına göre; başlık yılı doğrulanmalı':'Göreli gün mesaj başlığına göre'});
+ }
  const distinct=[...new Set(found.map(x=>x.date))];
  if(bad||distinct.length>1)return {date:null,level:'BILINMIYOR',reason:bad?'Mesajdaki tarih takvimde geçersiz':'Aynı satırdaki tarihler çelişiyor',conflict:true};
  const date=found[0];if(!date)return null;
@@ -64,7 +68,7 @@ function datesInLine(text,anchor,today){
 function lineContexts(block,today){
  const anchor=block.date?(validDate(block.date)?block.date:false):null;
  let current=block.date?(anchor?{date:block.date,level:block.inferredYear?'CIKARIM':'KESIN',reason:block.inferredYear?'Başlıkta yıl yok; güncel yıl kullanıldı':'WhatsApp başlığındaki tarih'}:{date:null,level:'BILINMIYOR',reason:'Başlıktaki tarih geçersiz',conflict:true}):{date:today,level:'BILINMIYOR',reason:'İş tarihi mesajda yok; tarihi doğrulayın'};
- return block.body.split(/\r?\n/).map(text=>{const found=datesInLine(text,anchor,today);if(found)current=found;return {text,...current};});
+ return block.body.split(/\r?\n/).map(text=>{const found=datesInLine(text,anchor,today,block.inferredYear);if(found)current=found;return {text,...current};});
 }
 function contextFor(row,block,contexts){
  const q=quoted(row);const candidates=contexts.filter(x=>{const t=norm(x.text);return t&&q&&(t.includes(q)||q.includes(t));});
@@ -81,7 +85,7 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
  const sourceBlocks=new Map(whatsappSourceBlocks(raw,today).map(block=>[block.start,block]));
  for(const block of offlineBlocks(raw,today)){
   const contexts=lineContexts(block,today);
-  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules,negatives};
+  const opts={d,message:[directive,block.canonical].filter(Boolean).join('\n'),today,rules,negatives,localRead:true};
   const primary=validatePlan(empty(),opts),rows=allRows(primary);
   // The primary reader already owns complete known-sender lines. Only run the
   // independent fallback when a nonempty line has no primary source coverage.
@@ -110,7 +114,7 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
    if(/\b(?:teklif|yapilacak|planlandi)\b/.test(n)&&!/\b(?:yapti|yapildi|calisti|tamamlandi)\b/.test(n)){result._offlineNotices.push('Teklif veya iş planı, yapılmış iş / alınmış para olarak kaydedilmedi.');continue;}
    const field=policy.date?{date:policy.date,level:'KESIN',reason:'Mesajdaki açık toplu iş tarihi'}:policy.dateIssue?{date:r.date,level:'BILINMIYOR',reason:policy.dateIssue,conflict:true}:contextFor(r,block,contexts);
    if(field?.level==='BILINMIYOR'||!field?.date||!validDate(field.date)||field.date>today){
-    if(field?.date==null&&field?.conflict)r.date='';
+    if(field?.date==null&&field?.conflict){r.date='';r.dateConflict=true;}
     r.ok=false;r.okData=false;r.dateUnsure=true;
     r.fieldConfidence.date={value:r.date,level:'BILINMIYOR',reason:field?.reason||'İş tarihini doğrulayın',source:'offline_date',...(field?.conflict?{conflict:true}:{})};r.issues.push(field?.reason||'İş tarihini doğrulayın');
    }else if(!r.calendarConflict){
@@ -121,6 +125,7 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
     if(field.level!=='KESIN'&&r.priceInfo?.candidates?.some(p=>p.valid_from||p.valid_to)){r.ok=false;r.okData=false;r.dateUnsure=true;r.fieldConfidence.date={value:r.date,level:'BILINMIYOR',reason:'Tarih sınırlı fiyat için yılı doğrulayın',source:'offline_price_date'};r.issues.push('Tarih sınırlı fiyat için iş yılını doğrulayın.');}
    }
    if(kind==='fuel'&&/\b(?:depoya|tanka|musteriye|musterinin|biz verdik)\b/.test(norm(r.source_quote||block.body))){result._offlineNotices.push('Depo girişi veya müşteriye mazot teslimi yakıt tüketimi olarak yazılmadı; ilgili depo / müşteri mazot ekranında inceleyin.');continue;}
+   if(block.sender&&!r.reporter)r.reporter=block.sender;
    if(!knownSender&&block.sender)r.offlineSenderNote='Gönderen kayıtlı değil; zimmetli araç varsayılmadı.';
    result[kind==='work'?'works':'fuel'].push(r);
   }

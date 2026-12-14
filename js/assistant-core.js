@@ -420,7 +420,7 @@ export function parenthesizedSubcontractor(d, text) {
   }
   return hits.size === 1 ? customers.find(c => c.id === [...hits][0]) : null;
 }
-export function validatePlan(plan, { message: wholeMessage = "", d, today = todayStr(), photoCount = 0, negatives = [], rules = "" } = {}) {
+export function validatePlan(plan, { message: wholeMessage = "", d, today = todayStr(), photoCount = 0, negatives = [], rules = "", localRead = false } = {}) {
   const message=wholeMessage;
   assertAssistantPlan(plan ?? {});
   const out = { works: [], expenses: [], fuel: [], fuelOut: [], questions: [], newCustomers: [] };
@@ -669,6 +669,11 @@ export function validatePlan(plan, { message: wholeMessage = "", d, today = toda
       r._fieldEvidence??={};
       if(operational.ambiguousSource){r.sourceNeedsReview=true;issues.push('Öneri tek bir WhatsApp kaynak bloğuna bağlanamadı; kaynağı doğrulayın.');}
       if(operational.includedWork)r.contractIncluded=true;
+      if(operational.quantityIssue){
+        r.quantity=null;
+        r.guessed=true;
+        issues.push(operational.quantityIssue);
+      }
       if(operational.dateIssue){r.calendarConflict=true;r.dateUnsure=true;r._fieldEvidence.date={value:null,level:'BILINMIYOR',reason:'Mesajdaki tarih geçersiz veya birden fazla tarih çelişiyor',source:'source_row'};issues.push('Mesajdaki tarih geçersiz veya çelişkili; doğru tarihi seçin?');}
       const provenSite=(d.sites||[]).find(s=>s.id===operational.fields.site_id?.value&&s.customer_id===r.customer_id);
       if(provenSite&&!r.site_id){r.site_id=provenSite.id;r.siteHint=null;for(let i=issues.length-1;i>=0;i--)if(/^Şantiye .*mesajda yazmıyor/.test(issues[i]))issues.splice(i,1);}
@@ -875,7 +880,16 @@ export function validatePlan(plan, { message: wholeMessage = "", d, today = toda
       : photo != null || (STATION.test(message) && !out.tankIn.length) ? "Akaryakıt İstasyonu" : "Depo Tankı";
     const rulePrefs=businessRules(rules),fuelScope=r.source_quote||message;
     const explicitOwn=registeredMatches(d,'dump_sites',fuelScope.replace(/şant[ıi]ye(?:den|ye)?/giu,'')).some(site=>site.own_yard);
-    if(rulePrefs.hasYardRule&&!rulePrefs.yardIsOwn&&/santiye/.test(norm(fuelScope))&&r.source==='Depo Tankı'&&!explicitOwn){r.sourceUncertain=true;issues.push('Yakıt kaynağı ayarlardan doğrulanamadı; bu yakıt nereden alındı?');}
+    const fuelWords=norm(fuelScope);
+    const explicitDepot=explicitOwn||/\b(?:depodan|tanktan)\b/.test(fuelWords);
+    const fromSite=/\bsantiyeden\b/.test(fuelWords);
+    const siteWithoutDepot=fromSite&&!rulePrefs.yardIsOwn&&r.source==='Depo Tankı'&&!explicitDepot;
+    const lacksSource=localRead&&f.source!=='Müşteri Verdi'&&!explicitDepot&&!STATION.test(fuelScope)&&!(fromSite&&rulePrefs.yardIsOwn);
+    if(siteWithoutDepot||lacksSource){
+      r.source=null;
+      r.sourceUncertain=true;
+      issues.push('Yakıt kaynağı ayarlardan doğrulanamadı; bu yakıt nereden alındı?');
+    }
     // Müşterinin verdiği mazot (örn. Kılıç Hafriyat sefer başı 75 L): depodan düşmez, maliyet değildir
     r.customer_id = r.source === "Müşteri Verdi" ? byId(customers, f.customer_id)?.id || null : null;
     if (r.source === "Müşteri Verdi" && !r.customer_id) issues.push("Mazotu veren müşteri seçilmeli");

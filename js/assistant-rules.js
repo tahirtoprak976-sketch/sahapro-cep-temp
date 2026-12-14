@@ -169,6 +169,7 @@ export function similarSavedWork(work, saved) {
     && work.work_type === saved.work_type && Number(saved.quantity) === Number(work.quantity)
     && saved.unit === work.unit && (saved.site_id || null) === (work.site_id || null)
     && String(saved.material || '').trim().toLocaleLowerCase('tr-TR') === String(work.material || '').trim().toLocaleLowerCase('tr-TR')
+    && !(work.personnel_id && saved.personnel_id && work.personnel_id !== saved.personnel_id)
     && !(work.driver_entry_id && saved.driver_entry_id && work.driver_entry_id !== saved.driver_entry_id)
     && !(slip(work.slip_no) && slip(saved.slip_no) && slip(work.slip_no) !== slip(saved.slip_no));
 }
@@ -178,7 +179,7 @@ export function markPasteDuplicates(works) {
   const seen = new Map();
   for (const r of works) {
     if (!r.vehicle_id || !r.quantity || r.fromDriver || r.pasteDup) continue; // şoför kayıtları ayrı kimlikli; mükerrer kontrolü kimlikle yapılır
-    const key = JSON.stringify([r.date, r.customer_id || norm(r.new_customer), r.site_id || norm(r.new_site), r.vehicle_id, r.work_type, r.unit, r.quantity, norm(r.material), norm(r.from_place), norm(r.to_place), r.dump_site_id || null]);
+    const key = JSON.stringify([r.date, r.personnel_id || norm(r.reporter), r.customer_id || norm(r.new_customer), r.site_id || norm(r.new_site), r.vehicle_id, r.work_type, r.unit, r.quantity, norm(r.material), norm(r.from_place), norm(r.to_place), r.dump_site_id || null]);
     if (seen.has(key)) {
       r.pasteDup = true;
       r.ok = false;
