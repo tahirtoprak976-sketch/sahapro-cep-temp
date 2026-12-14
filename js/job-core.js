@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 // İş sözleşmesi (şantiye bazlı anlaşma): sefer başı ya da metreküp (yerinde, ortak ölçümcü). Saf hesap — kayıt yazmaz.
 // Anlaşma şantiye kartında durur (sites.deal). Kapsam içi işler fiyata dahildir (cariye ayrıca yazılmaz); ekstra işler fiyat
 // listesinden ayrı fiyatlanır. m³ işinde iş sürerken görülen m³ TAHMİNDİR; kesin miktar ölçümcünün yerinde metrajıdır.
@@ -121,7 +122,7 @@ export function jobReport(d, site, { matOver = {}, calib = {}, today = "" } = {}
   const D = dealOf(site);
   const mats = Object.fromEntries(materials(matOver).map((m) => [m.key, m]));
   const vehicles = Object.fromEntries(live(d, "vehicles").map((v) => [v.id, v]));
-  const works = live(d, "work_records").filter((w) => w.site_id === site.id);
+  const works = live(d, "work_records").filter(isPhysicalWork).filter((w) => w.site_id === site.id);
   const trucks = works.filter((w) => w.unit === "Sefer" && !w.job_extra); // ekstra seferler kazı metrajına girmez
   // Explicit total/per-trip scope is authoritative. Unknown scope is never guessed from vehicle capacity.
   // Only scoped weights seed the same vehicle + material's per-trip scale average.

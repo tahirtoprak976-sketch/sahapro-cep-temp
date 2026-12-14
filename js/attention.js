@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {pdfPending} from './pending-records.js';
 // "Dikkat isteyen işler" ve ana ekran özetleri — SAF katman, kayıt yazmaz; mevcut denetimlerin sonuçlarını toplar.
@@ -14,7 +15,7 @@ export function attentionItems(d, { restoreSets = [], meta = [], today = todaySt
   const pendingFuel=pendingFuelSummary(d);
   if(pendingFuel.count)out.push({key:"historical_fuel",count:pendingFuel.count,title:pendingFuel.count+" geçmiş yakıt kaydı mutabakat bekliyor",why:pendingFuel.warning,next:"Gerçek geçmiş depo girişlerini tamamlayın; sonra Depo ekranında yeniden doğrulayıp açıkça onaylayın.",hash:"#/depo"});
   const {internal,billed}=workReviewContext(d);
-  const works = live(d, "work_records");
+  const works = live(d, "work_records").filter(isPhysicalWork);
   const unpriced = works.filter((w) => w.customer_id && !internal.has(w.customer_id) && missingCustomerWorkPrice(w,billed.has(w.id)));
   if (unpriced.length) out.push({ key: "fiyatsiz", count: unpriced.length, title: `${unpriced.length} işin fiyatı yok`, why: "Fiyat listesinde uyan kural yok ya da fiyat girilmemiş; bu işler alacağa sayılmıyor.", next: "Listeyi açıp fiyat girin ya da fiyat kuralı ekleyin.", hash: "#/isler?f=fiyatsiz" });
   const nocust = works.filter((w) => !w.customer_id);
@@ -36,7 +37,7 @@ export function attentionItems(d, { restoreSets = [], meta = [], today = todaySt
 export function dailyWorks(d, today, days = 14) {
   const list = [];
   for (let i = days - 1; i >= 0; i--) list.push({ date: addDays(today, -i), count: 0, units: {} });
-  for (const w of live(d, "work_records")) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) {
     const x = list.find((l) => l.date === w.date);
     if (!x) continue;
     x.count++;
@@ -47,7 +48,7 @@ export function dailyWorks(d, today, days = 14) {
 // Araçlara göre dönem özeti: saat / sefer / yevmiye / ton AYRI sütunlarda (tek toplamda birleştirilmez)
 export function vehicleSummary(d, from, to) {
   const m = new Map();
-  for (const w of live(d, "work_records").filter((w) => w.vehicle_id && w.date >= from && w.date <= to)) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork).filter((w) => w.vehicle_id && w.date >= from && w.date <= to)) {
     const v = m.get(w.vehicle_id) || { id: w.vehicle_id, name: live(d, "vehicles").find((x) => x.id === w.vehicle_id)?.name || "—", works: 0, Saat: 0, Sefer: 0, Yevmiye: 0, Ton: 0, other: 0 };
     v.works++;
     const q = Number(w.quantity) || 0;

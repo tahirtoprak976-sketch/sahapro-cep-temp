@@ -1,3 +1,4 @@
+import {assertBillingState} from './work-billing-core.js';
 import {calcHakedisTotals, priceForQuantity, toKurus, isActive} from './core.js';
 
 // Completeness checks only: calculation/rounding and historical numeric zero stay unchanged.
@@ -78,6 +79,7 @@ export function captureHakedisSources(items, works) {
 }
 
 export function assertHakedisSources(claim, data) {
+  assertBillingState(data);
   const fail = () => {throw claimError('Hakedişin kaynak işi, müşterisi veya şantiyesi değişmiş / silinmiş ya da başka hakedişe bağlı. Taslağı iptal edip güncel işlerden yeniden oluşturun; hiçbir mali kayıt yazılmadı.', 'HAKEDIS_SOURCE');};
   const customer = (data.customers || []).find(row => row.id === claim.customer_id);
   if (!customer || !isActive(customer)) fail();

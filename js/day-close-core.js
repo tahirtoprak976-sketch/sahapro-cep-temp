@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 // "Günü kapat" kontrolü — SAF katman. Akşam tek listede: bugün eksik kalanlar + biriken açıklar.
 // Her madde ilgili kayda gider (href). Yalnız işlem gerektiren maddeler; bilgi amaçlı olanlar "info".
@@ -22,7 +23,7 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
   if(pendingFuel.count)push("warn","Yakıt mutabakatı",pendingFuel.warning,"Bekleyen kayıtlar gerçek stok / maliyet değildir.","#/depo");
   const nm = (s, id) => (id ? live(d, s).find((r) => r.id === id)?.name || "" : "");
   const internal = new Set(live(d, "customers").filter((c) => c.internal).map((c) => c.id));
-  const works = live(d, "work_records");
+  const works = live(d, "work_records").filter(isPhysicalWork);
   const today = works.filter((w) => w.date === date);
   const dow = new Date(date + "T12:00:00").getDay();
 

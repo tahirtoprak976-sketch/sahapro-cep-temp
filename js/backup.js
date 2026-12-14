@@ -1,3 +1,4 @@
+import {assertBillingRestore} from './work-billing-core.js';
 import {validateBarterRestore} from './fuel-barter-core.js';
 import {validatePaidFuelRestore} from './customer-paid-fuel.js';
 import {validatePersonnelRestore,validateVaultLinks} from './personnel-legal/restore.js';
@@ -431,6 +432,7 @@ export function validateRestoreLinks(local, obj, preview, replace = false) {
     ];
     merged[store] = new Map(rows.map((r) => [r.id, r]));
   }
+  assertBillingRestore(local,{work_records:[...merged.work_records.values()]});
   for(const r of replace?preview.stores.pending_fuel_records?.conflict||[]:[]){const old=(local.pending_fuel_records||[]).find(x=>x.id===r.id);if(old&&JSON.stringify(old)!==JSON.stringify(r))throw Error('Geçmiş yakıt mutabakatı eski yedekle değiştirilemez; mevcut durum korunuyor.');}
   const ownStores = {
     vehicle: "vehicles",

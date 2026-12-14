@@ -1,3 +1,4 @@
+import {assertBillingChanges} from './work-billing-core.js';
 import {payrollFor} from "./payroll-core.js";
 import {isCustomerPaidFuel} from './customer-paid-fuel.js';
 import {personnelTransactionError,permitPersonnelWrite} from './personnel-legal/guard.js';
@@ -104,16 +105,20 @@ export async function transaction(stores, fn, vaultPermit=null) {
         data[s] = q.result;
         if (--left === 0) {
           try {
+            const billingWrites=[];
             result = fn(data, {
               add: (s, r) => {
+                billingWrites.push({store:s,row:r});
                 t.objectStore(s).add(r);
                 audit(t, s, r, "create");
               },
               put: (s, r) => {
+                billingWrites.push({store:s,row:r});
                 t.objectStore(s).put(r);
                 audit(t, s, r, "update");
               },
             });
+            assertBillingChanges(data,billingWrites,{allowLink:vaultPermit?.action==='work_billing'});
           } catch (e) {
             error = e;
             t.abort();

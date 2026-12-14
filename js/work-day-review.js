@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
 // Read-only day review. A matching quantity alone never proves a WhatsApp item was saved.
 import {isActive,WORK_UNITS} from './core.js';
@@ -11,7 +12,7 @@ import {foldTr} from './parser.js';
 const norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
 const text=s=>typeof s==='string'?s:'';
 const positive=n=>['number','string'].includes(typeof n)&&Number.isFinite(Number(n))&&Number(n)>0;
-const live=(d,k)=>(d[k]||[]).filter(isActive);
+const live=(d,k)=>(d[k]||[]).filter(isActive).filter(r=>k!=='work_records'||isPhysicalWork(r));
 export const reviewStorageKey=name=>'sp_work_day_review:'+encodeURIComponent(name);
 export const reviewHandoffKey=name=>'sp_work_day_handoff:'+encodeURIComponent(name);
 export const dayReviewURL=date=>'#/isler/kontrol'+(date?'?date='+encodeURIComponent(date):'');

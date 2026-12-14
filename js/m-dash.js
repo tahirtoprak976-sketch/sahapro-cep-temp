@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {financeResultText} from './finance-quality-ui.js';
 import {homeScope,homePriorities} from './home-overview.js';
 import {pendingCustomerCash,executiveHome,executiveHomeHTML} from './executive-home.js';
@@ -111,7 +112,7 @@ async function dashboard(ctx) {
     }catch(error){holder.innerHTML=notice('warn','Operasyon kayıtları okunamadı; boş veya sıfır kabul edilmedi. '+esc(error.message||error))+'<button class="btn" data-op-reload>Yeniden dene</button>';qs('[data-op-reload]',holder).onclick=()=>ctx.reload();}
     return;
   }
-  const works=data.work_records.filter(w=>isActive(w)&&w.date>=scope.from&&w.date<=scope.to).sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  const works=data.work_records.filter(isPhysicalWork).filter(w=>isActive(w)&&w.date>=scope.from&&w.date<=scope.to).sort((a,b)=>b.date.localeCompare(a.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
   const fuel=data.fuel_records.filter(f=>isActive(f)&&f.date>=scope.from&&f.date<=scope.to).reduce((s,f)=>s+(Number(f.liters)||0),0);
   const units={};for(const w of works)units[w.unit]=(units[w.unit]||0)+(Number(w.quantity)||0);
   const board=todayBoard(data,{today,lastBackupAt:await db.metaGet('last_backup_at'),yardSettings:await db.metaGet('yard_settings')||{},collectNotes:await db.metaGet('collect_notes')||{}});
@@ -237,7 +238,7 @@ async function manager(ctx) {
     .slice(0, 6);
   const machinesToday = [
     ...new Set(
-      data.work_records
+      data.work_records.filter(isPhysicalWork)
         .filter((w) => isActive(w) && w.date === today)
         .map((w) => w.vehicle_id),
     ),
@@ -340,7 +341,7 @@ async function reports(ctx) {
     type === "santiye" ||
     type === "arac"
   ) {
-    const ws = data.work_records
+    const ws = data.work_records.filter(isPhysicalWork)
       .filter(isActive)
       .filter(match)
       .sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -452,7 +453,7 @@ async function reports(ctx) {
           .reduce((s, x) => s + (Number(x.grand_total) || 0), 0),
       ) + " ₺ (kesinleşen)";
   } else if (type === "personel") {
-    const ws = data.work_records.filter(isActive).filter(match);
+    const ws = data.work_records.filter(isPhysicalWork).filter(isActive).filter(match);
     const ev = data.personnel_events.filter(isActive).filter(match);
     const byP = {};
     for (const w of ws) {
@@ -477,7 +478,7 @@ async function reports(ctx) {
       (v) => isActive(v) && v.ownership === "Taşeron",
     );
     const ids = new Set(vehs.map((v) => v.id));
-    const ws = data.work_records
+    const ws = data.work_records.filter(isPhysicalWork)
       .filter(isActive)
       .filter((w) => ids.has(w.vehicle_id) && match(w));
     headers = ["Tarih", "Araç", "İş", "Miktar", "Birim"];

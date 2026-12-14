@@ -1,3 +1,4 @@
+import {isBillingOnly,isPhysicalWork} from './work-role.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading,includedLoadingQuantity} from './included-loading-core.js';
 import {priceVehicleContext} from "./core.js";
@@ -116,7 +117,7 @@ async function workList(ctx) {
     <div class="history-tools"><button class="btn" data-go="#/gecmis">Geçmiş İş Aktarımı</button></div><div style="height:10px"></div>
     <div class="work-explorer-summary card" data-work-summary>
       <div class="row between"><b>İş özeti</b><span class="tiny muted">${esc(scope)}</span></div>
-      ${state.error ? notice("danger", state.error) : `<div class="work-explorer-metrics"><div><strong>${rows.length}</strong><span>iş kaydı</span></div><div><strong>${model.days}</strong><span>farklı gün</span></div>${Object.entries(units).map(([u,n])=>`<div><strong>${fmtNum(n)}</strong><span>${esc(u)}</span></div>`).join("")}</div><p class="tiny muted">Özet ve CSV bütün filtre sonucunu kapsar. Sefer, saat ve ton ayrı hesaplanır; bu ekran alacak veya kâr toplamı değildir.</p>`}
+      ${state.error ? notice("danger", state.error) : `<div class="work-explorer-metrics"><div><strong>${model.physicalCount??rows.length}</strong><span>fiziksel iş</span></div>${model.billingCount?`<div><strong>${model.billingCount}</strong><span>ek müşteri bedeli</span></div>`:""}<div><strong>${model.days}</strong><span>farklı gün</span></div>${Object.entries(units).map(([u,n])=>`<div><strong>${fmtNum(n)}</strong><span>${esc(u)}</span></div>`).join("")}</div><p class="tiny muted">Özet ve CSV bütün filtre sonucunu kapsar. Sefer, saat ve ton ayrı hesaplanır; bu ekran alacak veya kâr toplamı değildir.</p>`}
     </div>
     ${segBar([{v:"all",t:"Tüm tarihler"},{v:"today",t:"Bugün"},{v:"week",t:"Son 7 gün"},{v:"month",t:"Bu ay"}],query.from || query.to ? "custom" : state.period,v=>workURL(query,{f:filter,period:v,from:null,to:null}))}
     ${segBar([{v:"all",t:"Tüm işler"},{v:"noslip",t:"Fişsiz"},{v:"fiyatsiz",t:"Fiyatsız"},{v:"musterisiz",t:"Müşterisiz"},{v:"driver",t:"Şoförden"}],filter,v=>workURL(query,{f:v,period:state.period}))}
@@ -155,14 +156,14 @@ async function workList(ctx) {
         <div class="work-explorer-row-head"><strong>${esc(names.customers[w.customer_id] || "Müşteri yok")}</strong><strong class="work-explorer-quantity">${isIncludedLoading(w)?esc(includedLoadingQuantity(w)):fmtNum(w.quantity)+" "+esc(w.unit || "")}</strong></div>
         <div class="small">${esc(w.work_type || "İş")}${w.site_id ? " · " + esc(names.sites[w.site_id] || "Şantiye arşivde") : ""}</div>
         <div class="small muted">${esc(names.vehicles[w.vehicle_id] || "Araç belirtilmedi")} · ${esc(names.personnel[w.personnel_id] || "Personel belirtilmedi")}</div>
-        <div class="work-explorer-row-tags">${isFreeWork(w)?badge('Bedelsiz','info'):''}${isIncludedLoading(w)?badge("Nakliye bedeline dahil · ayrı ücret yok","info"):""}${w.slip_id || w.digital_slip_no ? badge(w.digital_slip_no ? "Dijital fiş" : "Fişli", "ok") : w.slip_status === "Fiş Var" ? badge("Fiş Var", "info") : badge("Fiş yok", "")}${flags.fiyatsiz ? badge("Fiyat yok", "warn") : ""}${flags.driver ? badge("Şoförden", "info") : ""}${Number(w.customer_fuel_allowance_l)>0 ? badge("Mazot karşılığı", "info") : ""}${w.slip_no || w.digital_slip_no ? `<span class="tiny muted">${esc(w.slip_no || w.digital_slip_no)}</span>` : ""}</div>
+        <div class="work-explorer-row-tags">${isFreeWork(w)?badge('Bedelsiz','info'):''}${isBillingOnly(w)?badge("Ek müşteri bedeli · sefer sayılmaz","info"):""}${isIncludedLoading(w)?badge("Nakliye bedeline dahil · ayrı ücret yok","info"):""}${w.slip_id || w.digital_slip_no ? badge(w.digital_slip_no ? "Dijital fiş" : "Fişli", "ok") : w.slip_status === "Fiş Var" ? badge("Fiş Var", "info") : badge("Fiş yok", "")}${flags.fiyatsiz ? badge("Fiyat yok", "warn") : ""}${flags.driver ? badge("Şoförden", "info") : ""}${Number(w.customer_fuel_allowance_l)>0 ? badge("Mazot karşılığı", "info") : ""}${w.slip_no || w.digital_slip_no ? `<span class="tiny muted">${esc(w.slip_no || w.digital_slip_no)}</span>` : ""}</div>
       </a>`;
     };
     let shown = 0;
     const more = () => {
       qs("[data-more]", listEl)?.remove();
       for (const g of pages[shown] || [])
-        listEl.insertAdjacentHTML("beforeend", `<div class="section-title" data-dgroup="${esc(g.key)}" style="margin-top:12px;display:flex;justify-content:space-between;gap:8px"><span>${esc(g.label)}</span><span class="muted small nowrap">${g.items.length} iş</span></div>` + g.items.map(row).join(""));
+        listEl.insertAdjacentHTML("beforeend", `<div class="section-title" data-dgroup="${esc(g.key)}" style="margin-top:12px;display:flex;justify-content:space-between;gap:8px"><span>${esc(g.label)}</span><span class="muted small nowrap">${g.items.filter(isPhysicalWork).length} iş${g.items.some(isBillingOnly)?` · ${g.items.filter(isBillingOnly).length} ek bedel`:""}</span></div>` + g.items.map(row).join(""));
       shown++;
       if (shown < pages.length) {
         const left = pages.slice(shown).reduce((n, p) => n + p.reduce((m, g) => m + g.items.length, 0), 0);
@@ -217,6 +218,7 @@ async function workForm(ctx, editId) {
     ]);
   if (location.hash !== formHash) return;
   let rec = editId ? await db.get("work_records", editId) : null;
+  if(isBillingOnly(rec)){await (await import('./work-billing-ui.js')).billingPriceScreen(ctx,rec);return;}
   if(isIncludedLoading(rec)){root.innerHTML=appbar('Dahil çalışma')+notice('info','Bu kayıt personelin yükleme çalışmasını gösterir. Saat veya sefer sayısı belirtilmemiştir; nakliye bedeline dahil olduğundan ayrıca fiyatlanmaz.')+'<a class="btn" href="#/isler/'+esc(rec.id)+'">Çalışma kaydını aç</a>';return;}
   const linkedSlip = rec?.slip_id ? await db.get('slips',rec.slip_id) : null;
   let planSource = !editId && query.plan_id ? await db.get("shift_assignments", query.plan_id) : null;
@@ -982,6 +984,12 @@ async function workDetail(ctx, id) {
     root.innerHTML = appbar("İş") + emptyState("⚒", "Kayıt bulunamadı");
     return;
   }
+  if(isBillingOnly(w)){
+    const snapshot=await db.readSnapshot({attachments:true,meta:false});
+    const [{workFileModel},{workFileHtml}]=await Promise.all([import('./work-file-core.js'),import('./work-file-ui.js')]);
+    root.innerHTML=appbar('Ek müşteri bedeli','Yeni fiziksel sefer değildir',{back:'#/isler/'+w.physical_work_id})+notice('info','Bu kayıt yalnız müşteri bedelidir; sefer, yakıt ve döküm maliyeti fiziksel kayıtta tutulur.')+`<a class="btn block" href="#/isler/${esc(w.physical_work_id)}">Fiziksel taşımayı aç</a><div class="card">${kv("Bedel esası",fmtNum(w.quantity)+" sefer karşılığı; fiziksel sayıya eklenmez")}${kv("Birim bedel",fmtTL(w.price_snapshot?.unit_price)+" TL")}${kv("KDV",fmtNum(w.price_snapshot?.kdv_rate)+"% "+(w.price_snapshot?.kdv_included?"dahil":"hariç"))}</div><a class="btn block" href="#/isler/${esc(w.id)}/edit">Bedeli düzenle</a>`+workFileHtml(workFileModel({...snapshot.data,attachments:snapshot.attachments},id));
+    return;
+  }
   if(isIncludedLoading(w)){root.innerHTML=appbar('Dahil yükleme çalışması',trDate(w.date))+`<div class="card" data-included-loading-detail><h2>Yükleme çalışması</h2>${kv('Tarih',trDate(w.date))}${kv('Personel',names.personnel[w.personnel_id]||'—')}${kv('Araç / Makine',names.vehicles[w.vehicle_id]||'—')}${kv('Müşteri',names.customers[w.customer_id]||'—')}${kv('Süre','Belirtilmedi')}${kv('Sefer / kamyon sayısı','Belirtilmedi')}${kv('Ücret','Nakliye sefer bedeline dahil; ayrıca borç oluşturmaz')}<p>Bu bir çalışma kaydıdır; saat, sefer veya kamyon miktarı değildir.</p>${recordNoteHTML(w,'description',names,'work',{source:true,label:'Açıklama'})}<a class="btn block" href="#/isler/${esc(w.included_in_work_id)}">Bağlı nakliye kaydını aç</a></div>`;return;}
   const siblings = w.work_batch_id
     ? (await db.listActive("work_records"))
@@ -1032,7 +1040,7 @@ async function workDetail(ctx, id) {
       ${sst.kind === "legacy" || slipChanges.length ? `<button class="btn block" style="margin-top:8px" data-dslip-rev>📄 Revizyon fişi — güncel hâl (imzasız, yeniden imza için)</button>` : ""}</div>` : ""}
     <div class="card"><div class="row between"><strong>Fiş / belge fotoğrafları (${atts.length})</strong><label class="btn sm">+ Ekle<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple data-watt hidden></label></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${(await Promise.all(atts.map(a => attachmentHTML(a, {imageStyle:"width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"})))).join("") || '<span class="muted small">Fotoğraf yok</span>'}</div></div>
-    <div data-work-file-mount></div>
+    <div data-work-file-mount></div><div data-work-billing-mount></div>
     ${slipProtected ? notice('info','Dijital fişe bağlı hizmet bilgileri ve iş kaydı korunuyor. Fiyat ve notları tamamlayabilirsiniz; hizmet düzeltmesi için fişi inceleyin.') : ''}
     <a class="btn block" data-repeat-work href="#/isler/new?repeat=${esc(encodeURIComponent(w.id))}">＋ Benzer iş oluştur</a>
     ${siblings.length ? `<div class="card"><strong>Nakliye grubu · ${fmtNum(siblings.reduce((sum, r) => sum + Number(r.quantity), 0))} sefer</strong><p class="tiny">Müşteride aynı fiyatlı seferler birleşir. İç döküm ayrıntıları:</p>${siblings.map((r) => `<div class="row between"><a data-go="#/isler/${r.id}">${esc(r.dump_area || "Döküm")}</a><span>${fmtNum(r.quantity)} sefer · ${esc(names.vehicles[r.vehicle_id] || "")}</span></div>`).join("")}</div>` : ""}
@@ -1052,6 +1060,7 @@ async function workDetail(ctx, id) {
       } catch (e) { holder.innerHTML = notice("warn", "İş dosyasının bağlantıları okunamadı: " + (e.message || e)); }
     }
   }
+  await (await import('./work-billing-ui.js')).mountWorkBilling(ctx,qs('[data-work-billing-mount]',root),id);
   qs("[data-dslip]", root)?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
     try {

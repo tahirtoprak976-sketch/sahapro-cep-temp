@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {transportVehicleType,vehicleTypeMatches,existingVehicle,genericVehicleType} from "./vehicle-type-core.js";
 export {transportVehicleInfo,transportVehicleType} from "./vehicle-type-core.js";
 import {pendingFuelSummary} from './historical-fuel.js';
@@ -6,7 +7,7 @@ import {pendingFuelSummary} from './historical-fuel.js';
 
 export const APP_ID = "SAHAPRO_SOLO";
 export const LEGACY_APP_IDS = ["SAHAPRO_CEP"];
-export const APP_VERSION = "SAHAPRO SOLO v3.10.64";
+export const APP_VERSION = "SAHAPRO SOLO v3.10.65";
 export const SCHEMA_VERSION = 8;
 export const SOURCE = "SAHAPRO_SOLO";
 export const LEGACY_SOURCES = ["temporary_mobile_logger"];
@@ -552,7 +553,7 @@ export function tankStatus(movements, today = todayStr()) {
 // ---- Gün özeti (genişletilmiş) ----
 export function daySummary(dateStr, data) {
   const on = (r) => isActive(r) && r.date === dateStr;
-  const works = (data.work_records || []).filter(on);
+  const works = (data.work_records || []).filter(isPhysicalWork).filter(on);
   const fuels = (data.fuel_records || []).filter(on);
   const expenses = (data.expense_records || []).filter(on);
   const cash = (data.cash_records || []).filter(on);
@@ -670,7 +671,7 @@ export function smartAlerts(data, opts = {}) {
           : `Son yedek ${bAge} gün önce — Ayarlar → Tüm Verileri Yedekle`,
       ref: { type: "settings" },
     });
-  const todayWorks = act(data.work_records).filter((w) => w.date === today);
+  const todayWorks = act(data.work_records).filter(isPhysicalWork).filter((w) => w.date === today);
   for (const w of todayWorks)
     if (!w.slip_id)
       alerts.push({
@@ -796,7 +797,7 @@ export function buildWhatsAppText(dateStr, data, names = {}) {
   const on = (arr) =>
     (arr || []).filter((r) => isActive(r) && r.date === dateStr);
   const L = [`${trDate(dateStr)} — SAHAPRO Gün Sonu`, ""];
-  const works = on(data.work_records);
+  const works = on(data.work_records).filter(isPhysicalWork);
   if (works.length) {
     L.push("İŞLER");
     for (const w of works) {

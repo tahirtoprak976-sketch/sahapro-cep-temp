@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 // Evidence-led local parser. Raw UTF-16 offsets, explicit uncertainty, no writes.
 import { normKey, todayStr } from "./core.js";
 import {
@@ -683,7 +684,7 @@ function targetCandidates(message, d, notices, cards) {
     customers = cards.customers
       .filter(fillable)
       .map((c) => c.id);
-  return live(d, "work_records")
+  return live(d, "work_records").filter(isPhysicalWork)
     .filter(
       (w) =>
         w.date >= start &&

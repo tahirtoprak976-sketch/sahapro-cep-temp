@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 // Exact-customer navigation only. Never carries a balance as a payment amount.
 import {customerDesk} from './customer-desk.js';
 import {isActive,fmtTL,trDate} from './core.js';
@@ -31,7 +32,7 @@ export function customerSites(d,id,{q='',status='active'}={}){
  const needle=key(q);
  const rows=own.filter(s=>(status==='all'||(status==='inactive'?s.active===false:s.active!==false))&&(!needle||key([s.name,s.address,s.contact,s.location].filter(Boolean).join(' ')).includes(needle)))
  .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'tr')).map(s=>{
-  const works=(d.work_records||[]).filter(w=>isActive(w)&&w.customer_id===id&&w.site_id===s.id);
+  const works=(d.work_records||[]).filter(w=>isActive(w)&&isPhysicalWork(w)&&w.customer_id===id&&w.site_id===s.id);
   const last=works.map(w=>w.date).filter(Boolean).sort().at(-1)||'';
   const href='#/santiyeler/'+encodeURIComponent(s.id);
   return {...s,works:works.length,last,href,edit:customer.active!==false?href+'/edit':null};

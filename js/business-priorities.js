@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 // Read-only business decisions: reasons and source screens, never automatic writes.
 import {isActive,todayStr,trDate} from './core.js';
 import {receivables,chequeRows} from './collect-core.js';
@@ -57,7 +58,7 @@ export function businessPriorities(d,{today=todayStr(),meta=[]}={}){
  }
  const attention=attentionItems(d,{today,meta,restoreSets:meta.filter(m=>m.key.startsWith('restore_set:')).map(m=>m.value)});
  for(const a of attention)add('review:'+a.key,a.key==='yedek'?1:2,50,'Kayıt kontrolü',a.title,a.why,a.next,a.hash);
- if(!live(d,'work_records').length){
+ if(!live(d,'work_records').filter(isPhysicalWork).length){
   add('start:work',2,90,'Başlangıç','İlk iş kaydınızı oluşturun','Bu cihazda aktif iş kaydı bulunmuyor. Müşteri, araç, tarih ve miktarı kontrol ederek başlayın.','İş formunu aç','#/isler/new');
   if(!attention.some(a=>a.key==='pdf'))add('start:history',2,91,'Başlangıç','Geçmiş işlerinizi PDF’den aktarın','Elinizde geçmiş faaliyet PDF’si varsa satırları kontrol ederek aktarabilirsiniz. Aktarım tahsilat veya kesinleşmiş hakediş oluşturmaz.','PDF aktarımını aç','#/akilli-asistan/pdf-gecmis');
  }

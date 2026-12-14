@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {costCompleteness} from './cost-completeness.js';
 import { validateStoredPart } from "./parts-core.js";
@@ -326,7 +327,7 @@ export function resultReport(d, f = {}) {
   );
   const priced = works.filter((w) => !billed.has(w.id) && w.price_snapshot),
     unpriced = works.filter((w) => !w.price_snapshot);
-  const costless = works.filter(
+  const costless = works.filter(isPhysicalWork).filter(
     (w) =>
       !costs.some(
         (r) =>
@@ -759,7 +760,7 @@ export function localAnswer(question, d) {
     };
   }
   if (/iş|is|sefer|saat/.test(q)) {
-    const rows = live(d, "work_records").filter(
+    const rows = live(d, "work_records").filter(isPhysicalWork).filter(
       (r) =>
         (!customer || r.customer_id === customer.id) &&
         (!vehicle || r.vehicle_id === vehicle.id),

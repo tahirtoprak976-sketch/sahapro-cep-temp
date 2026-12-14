@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {costCompleteness} from './cost-completeness.js';
@@ -487,7 +488,7 @@ export function workFinancials(w, data = null) {
 export function closingSummary(data, date) {
   validDate(date);
   const works = (data.work_records || []).filter(
-      (w) => isActive(w) && w.date === date,
+      (w) => isActive(w) && isPhysicalWork(w) && w.date === date,
     ),
     units = {};
   for (const w of works)

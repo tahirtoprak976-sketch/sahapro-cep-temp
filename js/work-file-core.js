@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading,INCLUDED_LOADING} from './included-loading-core.js';
 // İş Dosyası: yalnız gerçek kimlik ilişkileri. Benzer gün/araç ayrı genel bağlamdır.
@@ -39,7 +40,7 @@ export function workFileModel(d, id) {
   const plan = live(d, "shift_assignments").find(r => r.work_record_id === id || r.id === work.plan_assignment_id) || null;
 
   let dump = null;
-  try { dump = dumpFee(d, work); } catch (e) { dump = { error: e.message || String(e) }; }
+  try { dump = isBillingOnly(work)?null:dumpFee(d, work); } catch (e) { dump = { error: e.message || String(e) }; }
   const issues = [];
   if (work.slip_id && !live(d, "slips").some(s => s.id === work.slip_id)) issues.push("Fiş bağlantısı (slip_id) silinmiş veya artık erişilemiyor; tarih/maliyet yeniden üretilmedi.");
   for (const h of (d.hakedis || []).filter(h => h.deleted_at || h.status === "İptal"))
@@ -51,7 +52,7 @@ export function workFileModel(d, id) {
 
   const billed = claims.length > 0;
   const priceStatus = isFreeWork(work)?'Bedelsiz':isIncludedLoading(work)?INCLUDED_LOADING+" · ayrı ücret yok":work.price_snapshot?.price_source === "Mazot karşılığı" ? "Mazot karşılığı (TL gelir değil)" : work.price_snapshot?.price_source === "Sözleşmeye dahil" ? "Sözleşmeye dahil" : missingCustomerWorkPrice(work, billed) ? "Fiyat bekliyor" : hasWorkPrice(work) ? "Fiyat kayıtlı" : "Fiyat durumu incelenmeli";
-  const slipStatus = attachments.length || work.slip_no || work.digital_slip_no || work.slip_id ? "Fiş / belge dayanağı var" : "Fiş / belge bekliyor";
+  const slipStatus = isBillingOnly(work)?"Fiziksel kayıtta; ek sefer fişi gerekmez":attachments.length || work.slip_no || work.digital_slip_no || work.slip_id ? "Fiş / belge dayanağı var" : "Fiş / belge bekliyor";
   return {
     work, customer, parent, site, plan, attachments, documents, claims, invoices, directPayments, generalPaymentRows, generalCustomerPayments, paymentStatus,
     linkedCosts, allocatedRows, generalContext, allocations, dump, issues, priceStatus, slipStatus,

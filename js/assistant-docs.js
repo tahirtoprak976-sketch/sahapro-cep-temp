@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 import {invalidateConfidenceDate,confidenceReady,workSelectionReady} from './assistant-confidence.js';
 import {VEHICLE_TYPES,canonicalVehicleType,vehicleTypeInText,vehicleTypeMatches,genericVehicleType,documentVehicleType} from "./vehicle-type-core.js";
 // Asistan — fotoğraftan döküm/kantar fişi ve araç/personel belgesi (bitiş tarihi) okuma. SAF katman.
@@ -100,7 +101,7 @@ export function validateTickets(plan, { d, today = todayStr(), photoTexts = [], 
     if (key && live(d, "documents").some((x) => x.category === "Döküm Fişi" && alnum(x.doc_no) === key)) { issues.push("Bu fiş numarası zaten kayıtlı"); r.dup = true; }
     // Bağlanacak iş (fotoğraf ayrı mesajla geldiyse de): önce fiş no'su aynı olan iş (±3 gün); yoksa aynı gün aynı aracın sefer işi.
     // Birden çok aday kalırsa SESSİZ SEÇİM YOK: henüz fişi olmayan tek iş varsa o önerilir, değilse kullanıcı seçer.
-    const allW = r.vehicle_id ? live(d, "work_records").filter((w) => w.vehicle_id === r.vehicle_id && w.unit === "Sefer") : [];
+    const allW = r.vehicle_id ? live(d, "work_records").filter(isPhysicalWork).filter((w) => w.vehicle_id === r.vehicle_id && w.unit === "Sefer") : [];
     const near = (w) => w.date && Math.abs((new Date(w.date + "T12:00:00") - new Date(r.date + "T12:00:00")) / 86400000) <= 3;
     const bySlip = key ? allW.filter((w) => near(w) && alnum(w.slip_no) === key) : [];
     const works = bySlip.length ? bySlip : allW.filter((w) => w.date === r.date);
@@ -121,7 +122,7 @@ export function validateTickets(plan, { d, today = todayStr(), photoTexts = [], 
 // Gün/araç bazında fiş sayısı ↔ kayıtlı sefer (Bugün panosu için)
 export function ticketReconcile(data, { today = todayStr(), days = 7 } = {}) {
   const since = addDays(today, -days);
-  const works = live(data, "work_records");
+  const works = live(data, "work_records").filter(isPhysicalWork);
   const workById = new Map(works.map((w) => [w.id, w]));
   const tickets = new Map();
   for (const doc of live(data, "documents")) {

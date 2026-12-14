@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {recordLocalText,recordNoteText} from './record-notes.js';
 // Mazot (litre hakkı) hesabı DENETİMİ — SAF katman, kayıt yazmaz.
 // Sonuçlar KESİN HATA DEĞİL, "inceleme adayı"dır: kayıtların arkasındaki gerçek anlaşma (litre hakkı mı, TL borcuna karşılık mazot mu,
@@ -43,7 +44,7 @@ export function fuelAudit(d, customerId) {
   const rules = fuelRulesOf(c);
   const billed = new Map();
   for (const h of live(d, "hakedis").filter((h) => h.status !== "İptal")) for (const i of h.items || []) billed.set(i.work_record_id, h);
-  const works = live(d, "work_records").filter((w) => w.customer_id === customerId);
+  const works = live(d, "work_records").filter(isPhysicalWork).filter((w) => w.customer_id === customerId);
   const tlWorks = [], lockedTl = [], mixed = [];
   for (const w of works) {
     const amt = workAmount(w, d), L = Number(w.customer_fuel_allowance_l) || 0;
@@ -81,7 +82,7 @@ const ruleText = (r) => `${r.per} L / ${String(r.unit || "Sefer").toLocaleLowerC
 export function fixPreview(d, customerId, workIds) {
   const c = live(d, "customers").find((x) => x.id === customerId);
   const L0 = customerFuelLedger(d, customerId);
-  const ws = live(d, "work_records").filter((w) => workIds.includes(w.id));
+  const ws = live(d, "work_records").filter(isPhysicalWork).filter((w) => workIds.includes(w.id));
   const veh = (id) => live(d, "vehicles").find((v) => v.id === id)?.name || "";
   let dTL = 0, dL = 0;
   const money = { net: 0, kdv: 0, gross: 0, booked: 0 };

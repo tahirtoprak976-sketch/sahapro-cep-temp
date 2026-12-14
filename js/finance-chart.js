@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 import {financeQuality} from './finance-quality.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
 import {pendingFuelSummary} from './historical-fuel.js';
@@ -46,7 +47,7 @@ function financialBuckets(data,keys,opts={},keyOf=monthKey){
     if (!isActive(w) || !inRange(w.date)) continue;
     const r = rows.get(keyOf(w.date));
     if (!r) continue;
-    r.works++;
+    r.works+=Number(isPhysicalWork(w));
     if (claimWorkResolution(data, w).issue) r.financialReview = (r.financialReview || 0) + 1;
     if (!internal.has(w.customer_id) && missingCustomerWorkPrice(w,billed.has(w.id))) r.unpriced++;
     r.work += toKurus(workAmount(w, data));
@@ -124,7 +125,7 @@ export function vehicleSeries(data, opts = {}) {
     if (!rows.has(id)) rows.set(id, { id, works: 0, liters: 0, cost: 0 });
     return rows.get(id);
   };
-  for (const w of data.work_records || []) if (inRange(w)) { const r = get(w.vehicle_id); if (r) r.works++; }
+  for (const w of data.work_records || []) if (isPhysicalWork(w)&&inRange(w)) { const r = get(w.vehicle_id); if (r) r.works+=Number(isPhysicalWork(w)); }
   for (const f of data.fuel_records || [])
     if (inRange(f)) {
       const r = get(f.vehicle_id);

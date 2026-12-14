@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import referenceCatalog from '../data/reference-dump-sites.json' with {type:'json'};
 import {dumpReceiptRows,companyDumpReceipt} from "./dump-ledger-core.js";
 import { isActive } from "./core.js";
@@ -13,7 +14,7 @@ export const FEE_UNITS = ["Ton", "Sefer"];
 
 // Only saved assumptions may price saved work. Never backfill a historical load from today's card.
 export function calculatedDumpFee(d, w) {
-  if (!w) return null;
+  if (!w || isBillingOnly(w)) return null;
   const site = (d.dump_sites || []).find(s => s.id === w.dump_site_id);
   const manual = Number(w.dump_cost) > 0;
   if (!manual && live(d,"customers").find(c=>c.id===w.customer_id)?.internal) return null;
@@ -42,7 +43,7 @@ export function calculatedDumpFee(d, w) {
 // One company-cost projection: actual receipts replace only their covered trips.
 // The remainder is an allocation of the saved estimate, never a measured residual tonnage.
 export function dumpFee(d,w) {
-  if (!w) return null;
+  if (!w || isBillingOnly(w)) return null;
   const receipts = dumpReceiptRows(d).filter(e=>w.id && e.work_record_id===w.id);
   const company = receipts.filter(companyDumpReceipt);
   const expected = w.unit==='Sefer' ? Number(w.quantity) : 1;
@@ -79,7 +80,7 @@ export function unassignedDumpCosts(d,{from="",to=""}={}) {
 }
 export function dumpFeeRows(d, {from="",to=""}={}) {
   const out=[];
-  for (const w of live(d,'work_records')) {
+  for (const w of live(d,'work_records').filter(isPhysicalWork)) {
     if (!w.date || (from&&w.date<from) || (to&&w.date>to)) continue;
     const f=dumpFee(d,w); if(f) out.push({w,...f});
   }

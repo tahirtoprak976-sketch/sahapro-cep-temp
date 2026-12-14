@@ -1,3 +1,4 @@
+import {assertBillingChanges,assertBillingState} from './work-billing-core.js';
 import {assertCustomerFuelReceiptApproval} from './customer-fuel-statement.js';
 import {assertBarterEdit} from './fuel-barter-core.js';
 import {assertPaidFuelEdit,linkedPaidFuel} from './customer-paid-fuel.js';
@@ -147,7 +148,7 @@ function hasIdentityHistory(data, type, id) {
   return Object.entries(data).some(([store, rows]) => rows.some(row => !(store === own && row.id === id) && identityReference(row, type, id)));
 }
 const CLAIM_WORK_FIELDS = ['date', 'customer_id', 'site_id', 'vehicle_id', 'personnel_id', 'work_type', 'material',
-  'quantity', 'unit', 'price_snapshot', 'time_start', 'time_end', 'break_minutes', 'customer_fuel_allowance_l', 'customer_fuel_rule',
+  'quantity', 'unit', 'billing_only', 'physical_work_id', 'billing_source_snapshot', 'price_snapshot', 'time_start', 'time_end', 'break_minutes', 'customer_fuel_allowance_l', 'customer_fuel_rule',
   'dump_site_id', 'dump_cost', 'dump_tariff_snapshot', 'dump_estimate_snapshot', 'tonnage', 'tonnage_scope', 'dump_payer', 'deleted_at'];
 const CASH_MONEY_FIELDS = ['amount', 'date', 'customer_id', 'cash_type', 'payment_method', 'bank_account_id', 'bank_movement_id',
   'personnel_id', 'request_id', 'driver_entry_id', 'event_id', 'deleted_at'];
@@ -159,7 +160,7 @@ function linkedWorkSlip(data, work) {
 function financeGuardStores(store, delta) {
   if(['fuel_records','cari_movements'].includes(store))return ['meta'];
   if (store === 'sites' && 'customer_id' in delta) return HISTORY_STORES;
-  if (store === 'work_records') return ['hakedis', 'slips', 'cash_records'];
+  if (store === 'work_records') return ['hakedis', 'slips', 'cash_records', 'work_records'];
   if (store === 'fuel_tank_movements') return ['pending_fuel_records'];
   if (store === 'hakedis') return ['cari_movements'];
   if (store === 'cash_records') return ['cari_movements', 'bank_movements', 'settlement_allocations'];
@@ -167,6 +168,7 @@ function financeGuardStores(store, delta) {
 }
 function assertFinancialEdit(store, current, next, delta, data) {
   assertBarterEdit(store,current,next);
+  if(store==='work_records')assertBillingChanges(data,[{store,row:next}]);
   if (!current || current.deleted_at) throw financeError('Kayıt değişmiş veya silinmiş; yeniden açın.', 'STALE');
   if(['fuel_records','cari_movements'].includes(store)&&data.meta?.some(m=>m.key?.startsWith('customer-paid-fuel:')))assertPaidFuelEdit(store,current,next,data.meta);
   const changes = keys => keys.some(key => key in delta && changedField(current, next, key));
@@ -219,6 +221,7 @@ export async function put(store, rec) {
     const t=db.transaction(stores,"readwrite");let error,result;const paid=guarded?t.objectStore('meta').getAll():null;
     const q=t.objectStore(store).get(rec.id);q.onsuccess=()=>{try{assertBarterEdit(store,q.result,rec);if(paid)assertPaidFuelEdit(store,q.result||{id:rec.id},rec,paid.result);}catch(e){error=e;t.abort();return;}if(store==='fuel_records'&&(q.result?.historical_pending_id||rec.historical_pending_id)){error=Error('Geçmiş yakıt mutabakatı doğrudan değiştirilemez.');t.abort();return;}const write=()=>{const w=t.objectStore(store).put(rec);w.onsuccess=()=>{result=w.result;};};
     if(store==='fuel_tank_movements'){const ids=[...new Set([q.result?.fuel_record_id,rec.fuel_record_id].filter(Boolean))];let left=ids.length;if(!left){write();return;}for(const id of ids){const p=t.objectStore('pending_fuel_records').get(id);p.onsuccess=()=>{if(p.result&&['date','liters','move_type','vehicle_id','personnel_id','fuel_record_id','event_id','deleted_at'].some(k=>changedField(q.result,rec,k))){error=Error('Mutabakat depo eş kaydı doğrudan değiştirilemez.');t.abort();return;}if(!--left)write();};}}
+    else if(store==='work_records'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertBillingChanges({work_records:all.result},[{store,row:rec}]);write();}catch(e){error=e;t.abort();}};}
     else if(store==='fuel_records'){const p=t.objectStore('pending_fuel_records').get(rec.id);p.onsuccess=()=>{if(p.result){error=Error('Geçmiş yakıt için ayrılmış kimlik doğrudan kullanılamaz.');t.abort();return;}write();};}else write();};
     t.oncomplete=()=>{recordsCommitted(db.name,[store]);resolve(result);};
     t.onerror=t.onabort=()=>reject(error||personnelTransactionError(t)||t.error||Error("Kayıt işlemi iptal edildi"));
@@ -334,7 +337,7 @@ export async function softDelete(store, id, reason) {
   assertBarterEdit(store,rec,upd);
   const connection = await openDB();
   await new Promise((resolve, reject) => {
-    const historyStores = store === 'customers' ? HISTORY_STORES : store === 'work_records' ? ['hakedis','slips'] : ['vehicles','personnel'].includes(store)?['pending_fuel_records']:[];
+    const historyStores = store === 'customers' ? HISTORY_STORES : store === 'work_records' ? ['hakedis','slips','work_records'] : ['vehicles','personnel'].includes(store)?['pending_fuel_records']:[];
     const t = journalTransaction(connection.transaction([...new Set([store, "maintenance_parts", "dump_entries", "audit_log", ...historyStores, ...(store==="dump_sites"?["expense_records","work_records"]:[])])], "readwrite")); let error;
     if(store==="dump_sites")for(const s of ["expense_records","work_records"]){const q=t.objectStore(s).getAll();q.onsuccess=()=>{if(q.result.some(r=>isActive(r)&&r.dump_site_id===id)){error=Error("Eski döküm geçmişine bağlı saha silinemez");t.abort();}};}
     const dumpCheck=t.objectStore("dump_entries").getAll();
@@ -350,6 +353,7 @@ export async function softDelete(store, id, reason) {
           if (store === 'customers' && hasIdentityHistory(history, 'customer', id)) {
             error = financeError('İş / finans geçmişine bağlı müşteri silinemez; müşteri kartında Durum → Pasif seçin. Mükerrer kartlar için Kartları Birleştir ekranını kullanın.', 'CARD_HISTORY'); t.abort(); return;
           }
+          if(store==='work_records'){try{assertBillingChanges(history,[{store,row:{...get.result,deleted_at:nowISO()}}]);}catch(e){error=e;t.abort();return;}}
           if (store === 'work_records' && (history.hakedis || []).some(claim => isActive(claim) && claim.status !== 'İptal' && (claim.items || []).some(item => item.work_record_id === id))) {
             error = financeError('Hakedişe bağlı iş silinemez; önce ilgili taslağı inceleyin.', 'HAKEDIS_LOCKED'); t.abort(); return;
           }
@@ -416,7 +420,7 @@ export async function restore(store, id) {
   if(store==='fuel_tank_movements'){const move=await get(store,id);if(move?.fuel_record_id)return restoreFuelEvent(move.fuel_record_id);throw Error('Bağlı stok hareketi tek başına geri yüklenemez; ilgili yakıt / teslim işlemini inceleyin.');}
   if(['cash_records','cari_movements'].includes(store))throw Error('Bağlı finans hareketi tek başına geri yüklenemez; işlemin tamamını Geri Al veya tam yedekten geri yükleme ile inceleyin.');
   const connection=await openDB();return new Promise((resolve,reject)=>{
-    const guardStores=store==='hakedis'?['hakedis','work_records','customers','sites','cari_movements']:[];
+    const guardStores=store==='hakedis'?['hakedis','work_records','customers','sites','cari_movements']:store==='work_records'?['work_records']:[];
     const t=connection.transaction([...new Set([store,'audit_log',...guardStores])],'readwrite');let result,error,changed=false;
     const q=t.objectStore(store).get(id);q.onsuccess=()=>{try{
       const rec=q.result;if(!rec||!rec.deleted_at){result=rec||null;return;}
@@ -426,7 +430,7 @@ export async function restore(store, id) {
       if(store==='hakedis')readTransactionRows(t,guardStores,data=>{try{
         if(result.status!=='İptal'){assertHakedisDocument(result);assertHakedisSources(result,data);if(data.cari_movements.some(x=>isActive(x)&&x.ref_id===id))throw Error('Cariye bağlı hakediş tek başına geri yüklenemez.');}
         write();
-      }catch(e){error=e;t.abort();}});else write();
+      }catch(e){error=e;t.abort();}});else if(store==='work_records')readTransactionRows(t,guardStores,data=>{try{assertBillingChanges(data,[{store,row:result}]);write();}catch(e){error=e;t.abort();}});else write();
     }catch(e){error=e;t.abort();}};
     t.oncomplete=()=>{if(changed)recordsCommitted(connection.name,[store]);resolve(result);};t.onerror=t.onabort=event=>reject(error||transactionError(t,event));
   });
@@ -897,6 +901,7 @@ async function putPlainOp(store, fields, auditReason, op) {
   });
 }
 export async function saveNew(store, fields, auditReason, { op = null, fuelReceiptApproval = null } = {}) {
+  if(store==='work_records'&&['billing_only','physical_work_id','billing_source_snapshot','billing_linked_at'].some(k=>Object.hasOwn(fields,k)))throw Error('Ek müşteri bedeli yalnız kendi ekranından oluşturulabilir.');
   if (store === 'work_records' && fields.plan_assignment_id) throw Error('Planlı iş, planla birlikte kaydedilmeli.');
   if(store==='pending_fuel_records')throw Error('Geçmiş yakıt yalnız açık onaylı toplu incelemeden oluşturulabilir.');
   if(store==='fuel_tank_movements'&&fields.fuel_record_id!=null)throw Error('Yakıt / depo eş bağlantısı yalnız yakıt işlemi içinde oluşturulabilir.');
@@ -1137,6 +1142,7 @@ export async function saveWorkSlip(fields, workIds) {
             (w) =>
               !w ||
               !isActive(w) ||
+              w.billing_only===true ||
               w.slip_id ||
               w.customer_id !== fields.customer_id ||
               (w.site_id || null) !== (fields.site_id || null) ||
@@ -1452,6 +1458,7 @@ function assertNumericFields(f) {
   }
 }
 async function validateFields(store, fields, previous = null) {
+  if(store==='work_records'&&!previous&&['billing_only','physical_work_id','billing_source_snapshot','billing_linked_at'].some(k=>Object.hasOwn(fields,k)))throw Error('Ek müşteri bedeli yalnız kendi onay ekranından eklenebilir.');
   assertNumericFields(fields);
   const f = store === "vehicles" ? normalizedVehicleFields(fields,previous) : { ...fields };
   // Only new/explicitly changed estimate inputs are validated here. An ordinary
@@ -2097,13 +2104,14 @@ export async function saveTicketEvent({document:input,work:nullOrWork=null,work_
       if(existing){result={id:existing.id,work_record_id:existing.owner_id,_existing:true};return;}
       const vehicle=d.vehicles.find(x=>x.id===input.ticket_vehicle_id&&isActive(x));if(!vehicle)throw Error('Fişin aracı değişmiş veya silinmiş.');
       let row=work?newRecord(work):d.work_records.find(x=>x.id===work_id&&isActive(x));
+      if(row?.billing_only===true)throw Error('Ek müşteri bedeline döküm fişi bağlanamaz.');
       if(!row||row.date!==input.date||row.vehicle_id!==vehicle.id)throw Error('Fiş ile kaynak işin tarihi / aracı uyuşmuyor; yeniden seçin.');
       if(!d.customers.some(x=>x.id===row.customer_id&&isActive(x))||row.site_id&&!d.sites.some(x=>x.id===row.site_id&&x.customer_id===row.customer_id&&isActive(x)))throw Error('Fişin müşteri / şantiye bağlantısı değişmiş.');
       let updated=false;
       if(work){t.objectStore('work_records').put(row);updated=true;}
       else if(patch){
         const linked=row.price_snapshot?.locked||d.hakedis.some(h=>isActive(h)&&h.status!=='İptal'&&(h.items||[]).some(i=>i.work_record_id===row.id));
-        if(!linked){row={...row,...(!row.slip_no?{slip_no:number}:{}),...(!row.tonnage&&Number(patch.tonnage)>0?{tonnage:Number(patch.tonnage)}:{}),slip_status:row.slip_status||'Fiş Var',updated_at:increasingStamp(row)};t.objectStore('work_records').put(row);updated=true;}
+        if(!linked){row={...row,...(!row.slip_no?{slip_no:number}:{}),...(!row.tonnage&&Number(patch.tonnage)>0?{tonnage:Number(patch.tonnage)}:{}),slip_status:row.slip_status||'Fiş Var',updated_at:increasingStamp(row)};assertBillingChanges(d,[{store:'work_records',row}]);t.objectStore('work_records').put(row);updated=true;}
       }
       const doc=newRecord(normalizedDocument({...input,category:'Döküm Fişi',owner_type:'work',owner_id:row.id,doc_no:number}));
       t.objectStore('documents').put(doc);

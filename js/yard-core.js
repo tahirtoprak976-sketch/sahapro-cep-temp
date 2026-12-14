@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 import {vehicleTypeInfo} from "./vehicle-type-core.js";
 // Kendi depo / stok sahası — SAF katman.
 // Kamyonetimiz müşteriden döküm dahil malzeme (moloz, çöp, hafriyat) alıp kendi depoya döker (stok girer);
@@ -49,7 +50,7 @@ const loads = (w, d, settings) => {
 export function yardMoves(d, { from = "", to = "9999-12-31", settings = {} } = {}) {
   const site = yardSite(d), cust = yardCustomer(d);
   const ins = [], outs = [];
-  for (const w of live(d, "work_records")) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) {
     if (w.date < from || w.date > to) continue;
     if (cust && w.customer_id === cust.id) {
       if(w.yard_receipt===true&&site&&w.dump_site_id===site.id){const l=loads(w,d,settings);ins.push({w,mat:yardMaterial(w),loads:l.n,known:l.known,vehicle:l.vehicle});continue;}

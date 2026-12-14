@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 // Fiyat sağlığı — SAF katman. Her müşteri × iş türü × birim için: şu anki fiyat, ne zamandır aynı, birim başı doğrudan maliyet
 // (mazot + döküm), katkı ve kâr oranı; mazot fiyatı arttıysa ya da kâr düşükse zam önerisi.
@@ -27,7 +28,7 @@ export function priceHealth(d, { today = todayStr(), days = 120, targetMargin = 
   const internal = new Set(live(d, "customers").filter((c) => c.internal).map((c) => c.id));
   const nm = (s, id) => live(d, s).find((x) => x.id === id)?.name || "—";
   const groups = new Map();
-  for (const w of live(d, "work_records")) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) {
     if (internal.has(w.customer_id) || !w.customer_id || Number(w.customer_fuel_allowance_l) > 0) continue;
     const p = grossUnitPrice(w);
     if (!p) continue;
