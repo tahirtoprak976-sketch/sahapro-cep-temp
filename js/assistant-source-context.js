@@ -100,6 +100,19 @@ function workType(unit,vehicle,material){
  if(unit==='Sefer')return {'hafriyat':'Hafriyat Nakliye',moloz:'Moloz Nakliye','çöp':'Çöp Nakliye','mıcır':'Mıcır Nakliye',kum:'Kum Nakliye',gravak:'Gravak Nakliye'}[material]||'Diğer';
  const type=canonicalVehicleType(vehicle?.type),registered=norm(vehicle?.type);return type==='Telehandler'||registered==='manitou'?'Manitou Çalışması':['JCB','Kazıcı Yükleyici'].includes(type)?'JCB Çalışması':registered==='mini ekskavator'?'Mini Kato Çalışması':'Makine Çalışması';
 }
+// Read a stated total and its destination counts from the same source line.
+export function statedTripDistribution(text){
+ const total=/\btoplam\s+(\d+)\s*sefer\b/iu.exec(text);
+ if(!total)return null;
+ const offset=total.index+total[0].length;
+ const parts=text.slice(offset).split(/\b(?:ayrıca|ayrica|artı|arti|bir de)\b/iu,1)[0];
+ const allocations=[...parts.matchAll(/(\d+)\s*(?:tanesi|['’]?(?:ı|i|u|ü|sı|si|su|sü))\s+([^,;.]+?)(?=\s+\d+\s*(?:tanesi|['’]?(?:ı|i|u|ü|sı|si|su|sü))\s|[,;.]|$)/giu)];
+ if(allocations.length<2)return null;
+ for(const match of allocations)match.index+=offset;
+ const assigned=allocations.reduce((sum,match)=>sum+Number(match[1]),0);
+ const issue=assigned===Number(total[1])?'':`Bildirilen toplam ${total[1]} sefer; varış dağılımı ${assigned} sefer. Hangi miktar doğru?`;
+ return {allocations,issue};
+}
 export function sourceCandidates(message,d,today,rulesText=''){
  const rules=businessRules(rulesText),match=sourceMatcher(d);
  const works=[],fuel=[];let prevSender=null,prevHeader=null,prevDatePart=null,context={};
@@ -141,13 +154,7 @@ export function sourceCandidates(message,d,today,rulesText=''){
    const distribution=[...text.matchAll(/(\d+)\s*(?:tanesi|tanesi)\s+([^\n]+?)(?=\d+\s*tanesi|$)/giu)];
    if(!distribution.length)for(const m of text.matchAll(/(?:biri|birisi)\s+([^\n]+?)(?=(?:biri|birisi)\s+|$)/giu)){const entry=[m[0],'1',m[1]];entry.index=m.index;distribution.push(entry);}
    const total=quantities[0];
-   if(!distribution.length&&total?.unit==='Sefer'&&/\btoplam\b/.test(n)){
-    const parts=text.slice(total.end).split(/\b(?:ayrıca|ayrica|artı|arti|bir de)\b/iu,1)[0];
-    for(const m of parts.matchAll(/(\d+)\s*['’]?(?:ı|i|u|ü|sı|si|su|sü)\s+([^,;.]+)/giu)){
-     m.index+=total.end;
-     distribution.push(m);
-    }
-   }
+   if(!distribution.length&&total?.unit==='Sefer')distribution.push(...statedTripDistribution(text)?.allocations||[]);
    const hasExplicitTotal=/\btoplam\b/.test(n);
    if(total?.unit==='Sefer'&&distribution.length>1&&(quantities.length===1||hasExplicitTotal)){
     const assigned=distribution.reduce((sum,m)=>sum+Number(m[1]),0);

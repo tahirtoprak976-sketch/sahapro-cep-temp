@@ -1229,6 +1229,11 @@ function render(ctx, out, v, d, { message, files, ms }) {
         if(r0.price_pending){card.dataset.priceAmb='';box.innerHTML='<b>Fiyat bekliyor</b> · Bu işin fiyatı boş kalacak; kayıtlı fiyat ve güncel anlaşmalar otomatik uygulanmayacak.';return;}
         const up = Number(g("unit_price")), q = Number(g("quantity")) || 0;
         if (up > 0) { box.innerHTML = `💰 <b>Fiyat: elle / mesajdan</b> ${fmtTL(up)} ₺ × ${q} = <b>${fmtTL(up * q)} ₺</b> (KDV ayarlardaki varsayılan oranla hesaplanır)${r0.unit_price_src ? ` · kaynak: “${esc(r0.unit_price_src)}”` : ""}`; return; }
+        if (!q && r0.fieldConfidence?.quantity?.reason?.startsWith("Bildirilen toplam")) {
+          card.dataset.priceAmb = "";
+          box.textContent = r0.fieldConfidence.quantity.reason;
+          return;
+        }
         const cust = g("customer");
         if (cust.startsWith("new:")) { box.innerHTML = "💰 Yeni müşteri: fiyat listesinde kuralı yok — fiyat boş kalır"; return; }
         const veh = (d.vehicles || []).find((x) => x.id === g("vehicle"));

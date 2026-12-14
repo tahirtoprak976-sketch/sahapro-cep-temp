@@ -84,3 +84,12 @@ test('şantiyeden alınan mazot açık depo kanıtı veya işletme ayarı gerekt
  const [configured]=offlinePlan(base+'şantiyeden 28 litre mazot aldım.',{...options,rules}).fuel;
  assert.equal(configured.source,'Depo Tankı');
 });
+
+test('tanınmayan gönderen veya başlıksız metin çelişkili toplamı hazır kayıt yapmaz',()=>{
+ const text="04.11.2026 TEST Atlas TEST JCB Bir toplam 5 sefer hafriyat; 3'ü TEST Depo, 3'ü TEST Uzak Döküm.";
+ for(const input of [text,'[04/11/2026 18:00] Bilinmeyen Gönderen: '+text]){
+  const rows=offlinePlan(input,{d:data(),today,rules}).works;
+  assert(rows.length>0);
+  assert(rows.every(row=>!row.ok&&row.quantity===null&&!row.fieldConfidence.effective_unit_price&&row.issues.some(issue=>issue.includes('toplam 5 sefer'))));
+ }
+});

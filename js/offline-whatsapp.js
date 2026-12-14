@@ -1,5 +1,5 @@
 import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
-import {sourceProof,carrySourceProof} from './assistant-source-context.js';
+import {sourceProof,carrySourceProof,statedTripDistribution} from './assistant-source-context.js';
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
 import {validatePlan,validateExtras} from './assistant-core.js';
 import {analyzeMessage} from './message-engine.js';
@@ -123,6 +123,19 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
     r.issues=r.issues.filter(x=>!/^Önerilen tarih mesaj\/fiş tarihiyle|^Önerilen tarih mesaj\/fiş ile/.test(x));
     r.ok=!!r.okData&&confidenceReady(r,kind)&&!r.needsApproval&&(r.price_pending||!r.priceInfo?.ambiguous);
     if(field.level!=='KESIN'&&r.priceInfo?.candidates?.some(p=>p.valid_from||p.valid_to)){r.ok=false;r.okData=false;r.dateUnsure=true;r.fieldConfidence.date={value:r.date,level:'BILINMIYOR',reason:'Tarih sınırlı fiyat için yılı doğrulayın',source:'offline_price_date'};r.issues.push('Tarih sınırlı fiyat için iş yılını doğrulayın.');}
+   }
+   if(kind==='work'&&r.unit==='Sefer'){
+    const conflict=statedTripDistribution(contextFor(r,block,contexts)?.text||scope)?.issue;
+    if(conflict){
+     r.quantity=null;
+     r.guessed=true;
+     r.ok=false;
+     r.okData=false;
+     delete r.priceInfo;
+     delete r.fieldConfidence.effective_unit_price;
+     r.fieldConfidence.quantity={value:null,level:'BILINMIYOR',reason:conflict,source:'offline_quantity',rejected:true};
+     if(!r.issues.includes(conflict))r.issues.push(conflict);
+    }
    }
    if(kind==='fuel'&&/\b(?:depoya|tanka|musteriye|musterinin|biz verdik)\b/.test(norm(r.source_quote||block.body))){result._offlineNotices.push('Depo girişi veya müşteriye mazot teslimi yakıt tüketimi olarak yazılmadı; ilgili depo / müşteri mazot ekranında inceleyin.');continue;}
    if(block.sender&&!r.reporter)r.reporter=block.sender;
