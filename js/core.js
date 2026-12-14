@@ -6,7 +6,7 @@ import {pendingFuelSummary} from './historical-fuel.js';
 
 export const APP_ID = "SAHAPRO_SOLO";
 export const LEGACY_APP_IDS = ["SAHAPRO_CEP"];
-export const APP_VERSION = "SAHAPRO SOLO v3.10.63";
+export const APP_VERSION = "SAHAPRO SOLO v3.10.64";
 export const SCHEMA_VERSION = 8;
 export const SOURCE = "SAHAPRO_SOLO";
 export const LEGACY_SOURCES = ["temporary_mobile_logger"];
@@ -347,7 +347,8 @@ export function resolvePrice(entries, ctx) {
 // Uyan bütün kurallar, öncelik sırasıyla (tier: şantiye 3 / müşteri 2 / genel 1). opts.ignoreDate: tarih süzgeci uygulanmaz
 export function rankPrices(entries, ctx, opts = {}) {
   const cands = (entries || []).filter(
-    (e) => isActive(e) && e.active !== false && e.unit === ctx.unit,
+    (e) => isActive(e) && e.active !== false && e.unit === ctx.unit &&
+      (e.formula !== "CRANE_FIRST_HOUR" || e.unit === "Saat"),
   );
   const result = [];
   for (const e of cands) {
@@ -416,6 +417,7 @@ export function priceForQuantity(entry, quantity, craneDefaults) {
   if (!entry) return null;
   const q = Number(quantity) || 0;
   if (entry.formula === "CRANE_FIRST_HOUR") {
+    if (entry.unit != null && entry.unit !== "Saat") return null;
     const fh = Number(entry.first_hour_price ?? craneDefaults?.first ?? 0);
     const nh = Number(entry.next_hour_price ?? craneDefaults?.next ?? 0);
     return calcCranePrice(q, fh, nh);

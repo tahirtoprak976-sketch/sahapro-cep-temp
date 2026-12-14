@@ -35,6 +35,7 @@ import {
   VEHICLE_OWNERSHIP,
   SCHEMA_VERSION,
   tankUnitCost,
+  stableStringify,
   todayStr,
 } from "./core.js";
 
@@ -1587,6 +1588,8 @@ async function validateFields(store, fields, previous = null) {
   if (store === "maintenance_records" && !f.vehicle_id)
     throw Error("Bakım/arıza araca bağlanmalı");
   if (store === "price_book") {
+    if (f.active !== false && f.formula === "CRANE_FIRST_HOUR" && f.unit !== "Saat")
+      throw Error("Vinç saat tarifesi yalnız Saat biriminde kullanılabilir");
     const { PRICE_VEHICLE_GROUPS } = await import("./core.js");
     if (
       f.vehicle_group &&
@@ -1609,23 +1612,31 @@ async function validateFields(store, fields, previous = null) {
     !(Number(f.liters) > 0)
   )
     throw Error("Litre sıfırdan büyük olmalı");
-  if (
-    store === "work_records" &&
-    f.price_snapshot &&
-    !f.price_snapshot.locked
-  ) {
-    const { priceForQuantity } = await import("./core.js");
-    f.price_snapshot = {
-      ...f.price_snapshot,
-      amount: priceForQuantity(
-        { ...f.price_snapshot, price: f.price_snapshot.unit_price },
-        f.quantity,
-        {
-          first: f.price_snapshot.first_hour_price,
-          next: f.price_snapshot.next_hour_price,
-        },
-      ),
-    };
+  if (store === "work_records" && f.price_snapshot && !f.price_snapshot.locked) {
+    const snapshot = f.price_snapshot;
+    const samePrice = previous?.price_snapshot &&
+      stableStringify(previous.price_snapshot) === stableStringify(snapshot);
+    const ruleId = snapshot.price_rule_id;
+    if (previous && previous.unit !== f.unit &&
+        (samePrice || (ruleId && ruleId === previous.price_snapshot?.price_rule_id))) {
+      f.price_snapshot = null;
+    } else if (snapshot.formula === "CRANE_FIRST_HOUR" && f.unit !== "Saat") {
+      if (!samePrice || f.unit !== previous.unit || Number(f.quantity) !== Number(previous.quantity))
+        throw Error("Vinç saat tarifesi yalnız Saat biriminde kullanılabilir");
+    } else {
+      const { priceForQuantity } = await import("./core.js");
+      f.price_snapshot = {
+        ...f.price_snapshot,
+        amount: priceForQuantity(
+          { ...f.price_snapshot, price: f.price_snapshot.unit_price },
+          f.quantity,
+          {
+            first: f.price_snapshot.first_hour_price,
+            next: f.price_snapshot.next_hour_price,
+          },
+        ),
+      };
+    }
   }
   assertNumericFields(f);
   return f;

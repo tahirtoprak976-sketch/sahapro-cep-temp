@@ -1,6 +1,6 @@
 // Read-only bridge between a work tariff (input basis) and a frozen claim charge.
 // Never infer a tax basis from `locked` alone and never rewrite historical rows.
-import { isActive, priceForQuantity, calcHakedisTotals } from './core.js';
+import { isActive, priceForQuantity, calcHakedisTotals, toKurus } from './core.js';
 import { hakedisNumber, hakedisItemIssues } from './hakedis-validation.js';
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -9,6 +9,18 @@ const amountEqual = (a, b) => money(a) != null && money(b) != null && Number(a) 
 const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value+'T12:00:00Z')) && new Date(value+'T12:00:00Z').toISOString().slice(0,10) === value;
 export const CLAIM_REVIEW = 'Hakediş kaynağı ile iş kaydı uyuşmuyor. Hakedişi ve kaynak işi kontrol edin; eski kayıtlar otomatik değiştirilmedi.';
+
+export function hakedisLedgerAmounts(claims, movements, movement) {
+  if (movement.type !== 'Hakedis' || !movement.ref_id) return null;
+  const matches = claims.filter(claim => isActive(claim) && claim.status === 'Kesinleşti' &&
+    claim.id === movement.ref_id && claim.customer_id === movement.customer_id);
+  if (matches.length !== 1 ||
+      movements.filter(row => row.type === 'Hakedis' && row.ref_id === movement.ref_id).length !== 1) return null;
+  const {subtotal, kdv_total, grand_total} = matches[0];
+  if ([subtotal, kdv_total, grand_total, movement.amount].some(value => money(value) == null)) return null;
+  const [net, vat, total, posted] = [subtotal, kdv_total, grand_total, movement.amount].map(toKurus);
+  return net + vat === total && total === posted ? {net, vat} : null;
+}
 
 export function claimWorkResolution(data, work) {
   const snapshot = work?.price_snapshot;

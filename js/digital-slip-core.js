@@ -3,6 +3,42 @@ import {validDate} from './driver-delivery.js';
 
 export const slipWorkIds=s=>[...new Set([...(s?.work_record_ids||[]),s?.work_record_id].filter(x=>typeof x==='string'&&x))];
 export const slipRoot=s=>s.revision_of||s.id;
+export function slipNumberLabel(number) {
+  if (number == null || number === '') return '';
+  return Number.isFinite(Number(number)) ? 'FS-' + String(number).padStart(6, '0') : String(number);
+}
+
+export function signedSlipLabels(data) {
+  const works = new Map((data.work_records || []).map(work => [work.id, work]));
+  const families = new Map();
+  for (const slip of data.slips || []) {
+    if (!isActive(slip) || slip.status !== 'İmzalandı' || !slipNumberLabel(slip.slip_no)) continue;
+    const root = slipRoot(slip);
+    const previous = families.get(root);
+    if (!previous || Number(slip.revision_no || 1) > Number(previous.revision_no || 1)) families.set(root, slip);
+  }
+  const labels = new Map();
+  for (const slip of families.values()) {
+    for (const id of slipWorkIds(slip)) {
+      const work = works.get(id);
+      if (!work || slip.customer_id !== work.customer_id || slip.date !== work.date ||
+          slip.unit !== work.unit || (slip.site_id || null) !== (work.site_id || null) ||
+          (slip.vehicle_id && slip.vehicle_id !== work.vehicle_id)) continue;
+      if (!labels.has(id)) labels.set(id, new Set());
+      labels.get(id).add(slipNumberLabel(slip.slip_no));
+    }
+  }
+  return labels;
+}
+
+export function workSlipLabel(work, signedLabels) {
+  const numbers = new Set();
+  if (work.slip_no) numbers.add(String(work.slip_no));
+  if (work.digital_slip_no && work.digital_slip_no !== work.slip_no) numbers.add('dijital ' + work.digital_slip_no);
+  for (const number of signedLabels.get(work.id) || []) numbers.add(number);
+  return [...numbers].join(' · ');
+}
+
 export function slipSource(s) {
   const {updated_at,work_record_id,work_record_ids,work_linked_at,work_link_mode,...source}=s;
   return source;

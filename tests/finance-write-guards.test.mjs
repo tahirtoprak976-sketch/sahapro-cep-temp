@@ -65,13 +65,13 @@ const matrix=[
   {name:'excluded',price:{unit_price:1000,kdv_rate:20,kdv_included:false},quantity:1,raw:1000,net:1000,tax:200,gross:1200},
   {name:'zero',price:{unit_price:0,kdv_rate:20,kdv_included:true},quantity:2,raw:0,net:0,tax:0,gross:0},
   {name:'zero VAT',price:{unit_price:500,kdv_rate:0,kdv_included:true},quantity:2,raw:1000,net:1000,tax:0,gross:1000},
-  {name:'crane',price:{formula:'CRANE_FIRST_HOUR',unit_price:null,first_hour_price:600,next_hour_price:120,kdv_rate:20,kdv_included:true},quantity:2,raw:720,net:600,tax:120,gross:720},
-  {name:'crane first zero',price:{formula:'CRANE_FIRST_HOUR',unit_price:null,first_hour_price:0,next_hour_price:null,kdv_rate:20,kdv_included:true},quantity:0.5,raw:0,net:0,tax:0,gross:0},
+  {name:'crane',unit:'Saat',price:{formula:'CRANE_FIRST_HOUR',unit_price:null,first_hour_price:600,next_hour_price:120,kdv_rate:20,kdv_included:true},quantity:2,raw:720,net:600,tax:120,gross:720},
+  {name:'crane first zero',unit:'Saat',price:{formula:'CRANE_FIRST_HOUR',unit_price:null,first_hour_price:0,next_hour_price:null,kdv_rate:20,kdv_included:true},quantity:0.5,raw:0,net:0,tax:0,gross:0},
   {name:'cent included',price:{unit_price:0.03,kdv_rate:20,kdv_included:true},quantity:1,raw:0.03,net:0.03,tax:0.01,gross:0.04},
   {name:'fractional canonical line',price:{unit_price:0.01,kdv_rate:20,kdv_included:false},quantity:0.5,raw:0.005,net:0.01,tax:0,gross:0.01},
 ];
 for(const test of matrix){
-  const w=work({quantity:test.quantity,price_snapshot:{...test.price,amount:test.raw},customer_fuel_allowance_l:75});
+  const w=work({unit:test.unit || 'Sefer',quantity:test.quantity,price_snapshot:{...test.price,amount:test.raw},customer_fuel_allowance_l:75});
   const f=fixture(seed(w)),old=structuredClone(f.read('hakedis','H'));await f.finalizeHakedis('H');
   const h=f.read('hakedis','H'),after=f.read('work_records','W'),move=f.data().cari_movements;
   assert.equal(after.price_snapshot.amount,test.raw,test.name);assert.equal(after.customer_fuel_allowance_l,75);

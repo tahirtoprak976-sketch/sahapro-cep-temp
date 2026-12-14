@@ -1,3 +1,4 @@
+import {slipNumberLabel} from './digital-slip-core.js';
 import {unpricedReconciliationSpec} from './unpriced-reconciliation.js';
 import {claimNetItems} from './hakedis-vat.js';
 // Every module delegates to one offline document engine.
@@ -21,7 +22,7 @@ export function slipSpec(s, names, sigBlob) {
   return {
     template: "slip",
     title: "Dijital İş Fişi",
-    number: Number.isFinite(Number(s.slip_no)) ? "FS-" + String(s.slip_no).padStart(6,"0") : s.slip_no,
+    number: slipNumberLabel(s.slip_no),
     audience: "customer",
     filename: `SAHAPRO_Fis_${s.slip_no}.pdf`,
     signatures: sigBlob ? null : ["Hizmeti Veren", "Teslim Alan"],
