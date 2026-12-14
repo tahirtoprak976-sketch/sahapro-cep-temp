@@ -1,3 +1,4 @@
+export const MATERIAL_CONFIRMATION_ISSUE = 'Bu seferin malzemesini doğrulayın?';
 import {validationFields,validateField,FIELD_STATE} from './assistant-field-validation.js';
 import {sourceProof} from './assistant-source-context.js';
 // Phone-side evidence only. Model confidence, counts and explanations are never authority.

@@ -1,6 +1,6 @@
 import {businessRuleGuidance,businessRules,bossDispatch} from './assistant-business-rules.js';
 import {prepareSourcePlan,sourceProof,carrySourceProof,registeredMatches,OPERATIONAL_GUIDANCE} from './assistant-source-context.js';
-import {fillWorkEvidence,annotateConfidence,workSelectionReady} from './assistant-confidence.js';
+import {fillWorkEvidence,annotateConfidence,workSelectionReady,MATERIAL_CONFIRMATION_ISSUE} from './assistant-confidence.js';
 import {isMachineKind,canonicalVehicleType,vehicleTypeRequested} from "./vehicle-type-core.js";
 import {assertAssistantPlan,rowEvidence,PLAN_LIMITS} from './assistant-safety.js';
 import {recordLocalText} from './record-notes.js';
@@ -681,7 +681,7 @@ export function validatePlan(plan, { message: wholeMessage = "", d, today = toda
       if(operational.place){r.site_id=null;r.new_site=null;r._fieldEvidence.site_id={value:null,level:'BILINMIYOR',reason:'Yerin müşterisi henüz doğrulanmadı',source:'source_row',rejected:true};r.place=operational.place;r.description+=(r.description?' · ':'')+'Yer: '+operational.place;}
       if(operational.dateMismatch){r.calendarConflict=true;r.dateUnsure=true;issues.push('Model tarihi mesaj tarihiyle çelişti; '+r.date+' tarihini doğrulayın?');}
       if(operational.weekdayConflict){r.calendarConflict=true;r.dateUnsure=true;issues.push('Tarih ile gün adı çelişiyor; '+r.date+' tarihini doğrulayın?');}
-      if(r.unit==='Sefer'&&!r.material){r.sourceNeedsMaterial=true;issues.push('Bu seferin malzemesini doğrulayın?');}
+      if(r.unit==='Sefer'&&!r.material){r.sourceNeedsMaterial=true;issues.push(MATERIAL_CONFIRMATION_ISSUE);}
     }
     if(batchPolicy.date&&!fromDriver&&!batchPolicy.dateIssue)(r._fieldEvidence??={}).date={value:r.date,level:'KESIN',reason:'Mesajdaki açık toplu iş tarihi',source:'batch_date'};
     if(explicitChild?.id===r.customer_id)(r._fieldEvidence??={}).customer_id={value:r.customer_id,level:'KESIN',reason:'Mesajdaki Alt firma (Ana firma) ve kayıtlı bağlantı',source:'parent_link'};

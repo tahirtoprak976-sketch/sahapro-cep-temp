@@ -28,7 +28,9 @@ export function bindAssistantReview(ctx,out,v,d){
   const workflows=readDraftRows(out,v,d);
   return cards.filter(c=>c.isConnected).map(card=>{const kind=card.dataset.kind,index=Number(card.dataset.i),r=v[groups[kind]]?.[index]||{},draft=workflows.find(w=>w.kind===kind&&w.index===index),pick=qs('[data-pick]',card);
    const issueText=[...card.querySelectorAll('[data-row-issues],[data-fuelout-issues]')].map(el=>el.textContent.trim()).filter(Boolean).join(' · ');
-   return {card,kind,index,label:labels[kind]||'Kayıt',selected:!!pick?.checked,disabled:!!pick?.disabled,saved:card.dataset.saved==='1',missing:[...(draft?draftMissing(draft):[]),...(kind==='work'&&r.priceInfo?.ambiguous&&!r.priceQuestion?['unit_price']:[])],issues:!!issueText,issueText,duplicate:!!r.driverDup||/mükerrer|zaten kayıtlı|daha önce kaydedil/i.test(issueText),r,fields:draft?.fields||{},options:draft?.options||{},key:draft?.key};});
+   // The registered sender's assigned vehicle remains visible as an inference, without blocking a complete draft.
+   const blockingIssue=issueText.replace(/^⚠\s*/,'').split(' · ').some(issue=>issue&&(!r.vehicleNote||r.vehicleGuess||issue!==r.vehicleNote));
+   return {card,kind,index,label:labels[kind]||'Kayıt',selected:!!pick?.checked,disabled:!!pick?.disabled,saved:card.dataset.saved==='1',missing:[...(draft?draftMissing(draft):[]),...(kind==='work'&&r.priceInfo?.ambiguous&&!r.priceQuestion?['unit_price']:[])],issues:blockingIssue,issueText,duplicate:!!r.driverDup||/mükerrer|zaten kayıtlı|daha önce kaydedil/i.test(issueText),r,fields:draft?.fields||{},options:draft?.options||{},key:draft?.key};});
  };
  const value=(card,name)=>{const e=qs('[name="'+name+'"]',card);if(!e)return '';return e.tagName==='SELECT'?(e.value?e.selectedOptions[0]?.textContent||'':''):e.type==='checkbox'?e.checked:e.value;};
  const renderRow=row=>{

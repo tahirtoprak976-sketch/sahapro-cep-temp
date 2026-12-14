@@ -22,7 +22,22 @@ def put_old():
         for f in fs: os.utime(os.path.join(dp, f), (now, now))
 put_new()
 s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port)], cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+server_code = """
+import sys
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+class TestServer(ThreadingHTTPServer):
+    request_queue_size = 256
+TestServer(('127.0.0.1', int(sys.argv[1])), SimpleHTTPRequestHandler).serve_forever()
+"""
+srv = subprocess.Popen([sys.executable, "-c", server_code, str(port)], cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for attempt in range(100):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+            break
+    except OSError:
+        if srv.poll() is not None or attempt == 99:
+            raise RuntimeError("Historical TEST server did not start")
+        time.sleep(0.05)
 U = f"http://localhost:{port}/app/"
 FAIL = []; NOTE = []
 def check(c, m):
@@ -31,11 +46,20 @@ def check(c, m):
 def note(m): print("  ⚠ " + m); NOTE.append(m)
 def switch(pg, label):
     # Kullanıcının yaptığı gibi: güncelleme bulunur → "Güncelle" (bekleyen çalışana SKIP_WAITING) → uygulama yeniden açılır
-    pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>0)"); pg.wait_for_timeout(4000)
-    st = pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>{const w=r&&(r.waiting||r.installing);if(w)w.postMessage({type:'SKIP_WAITING'});return w?'güncelle':'bekleyen yok'})")
-    pg.wait_for_timeout(3000)
-    pg.goto(U + "index.html"); pg.wait_for_timeout(4000); pg.reload(); pg.wait_for_timeout(4000)
-    print(f"     {label}: Güncelle → {st}")
+    expected_cache = re.search(r'const CACHE\s*=\s*"([^"]+)"', open(APP + "/sw.js").read()).group(1)
+    pg.evaluate("async()=>{const registration=await navigator.serviceWorker.getRegistration();await registration.update()}")
+    pg.wait_for_function("""async()=>{
+        const registration=await navigator.serviceWorker.getRegistration();
+        return !!registration?.waiting;
+    }""")
+    pg.evaluate("""async()=>{const registration=await navigator.serviceWorker.getRegistration();
+        const activated=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+        registration.waiting.postMessage({type:'SKIP_WAITING'});
+        await activated;
+    }""")
+    pg.reload()
+    pg.wait_for_function("async cache=>(await caches.keys()).includes(cache)&&!!navigator.serviceWorker.controller", arg=expected_cache)
+    print(f"     {label}: Güncelle → etkin")
     v = pg.evaluate("(async()=>(await import('./js/core.js')).APP_VERSION)()")
     caches = pg.evaluate("caches.keys()")
     print(f"     {label}: yüklenen sürüm {v} · önbellekler {caches}")
@@ -45,7 +69,7 @@ try:
         b = launch_chromium(p); ctx = b.new_context(); ctx.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         install_catalog(pg,U)
-        pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
+        pg.goto(U + "index.html"); pg.wait_for_function("()=>!!navigator.serviceWorker.controller")
         v0 = pg.evaluate("(async()=>(await import('./js/core.js')).APP_VERSION)()")
         print("1) v3.9.05 ile veri:", v0)
         made = pg.evaluate("""async()=>{const db=await import('./js/db.js');const sec=await import('./js/security.js');const dc=await import('./js/driver-core.js');const u=await import('./js/undo.js');const b=await import('./js/backup.js');const bc=await import('./js/backup-crypt.js');

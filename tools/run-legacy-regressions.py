@@ -41,6 +41,10 @@ def main():
         for row in pool.map(run, FILES):
             rows.append(row); report.write_text(json.dumps(rows, indent=2) + '\n')
             print(('PASS ' if row['pass'] else 'FAIL ') + row['file'], flush=True)
+            if not row['pass']:
+                lines = Path(row['log']).read_text().splitlines()
+                print('\n'.join(lines[-18:]), flush=True)
+
     return int(any(not row['pass'] for row in rows))
 
 if __name__ == '__main__':

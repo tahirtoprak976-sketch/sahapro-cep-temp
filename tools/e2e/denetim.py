@@ -1,3 +1,4 @@
+from support.browser_runtime import launch_chromium, open_assistant
 from support.synthetic_catalog import install_catalog
 # SAHAPRO denetim e2e (v3.9.04): gerçek ekranlar + taklit Gemini. TEST VERİSİ kullanır (temiz tarayıcı profili).
 # Çalıştırma: python3 -m http.server 8841 (depo kökünde) açıkken  python3 tools/e2e/denetim.py
@@ -16,7 +17,7 @@ def unlock_if(pg):
         pg.fill("#lock-root [data-pw]", PIN); pg.click("#lock-root [data-go-un]"); pg.wait_for_timeout(1200)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox"]); errs = []
+    b = launch_chromium(p); errs = []
     ctx = b.new_context(viewport={'width': 412, 'height': 900}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
     PLANS = []; CALLS = []
     def gem(route):
@@ -40,7 +41,7 @@ with sync_playwright() as p:
     def count(store): return ev(f"async()=>{{const db=await import('./js/db.js');return (await db.listActive('{store}')).length}}")
     def assistant(msg, plan=None):
         if plan is not None: PLANS.append(plan)
-        pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+        pg.goto("about:blank"); open_assistant(pg, U, PIN)
 
         try: pg.wait_for_selector("[data-msg]")
         except Exception:
@@ -237,7 +238,7 @@ with sync_playwright() as p:
     c1 = wcount(); check(c1 == 1, f"ilk kayıt yazıldı ({c1})")
     # b) uygulama yeniden açıldı, aynı mesaj + bu kez fotoğrafla tekrar: iş yeniden yazılmaz, eksik foto tamamlanır
     PW2 = json.loads(json.dumps(PW)); PW2["works"][0]["photos"] = [0]
-    pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+    pg.goto("about:blank"); open_assistant(pg, U, PIN)
     ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
     PLANS.append(PW2); pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"]); pg.wait_for_timeout(500)
     pg.fill("[data-msg]", M); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
@@ -246,7 +247,7 @@ with sync_playwright() as p:
     check(wcount() == 1, f"aynı mesaj tekrar: iş yeniden oluşturulmadı ({wcount()})")
     a1 = acount(); check(a1 == 1, f"eksik fotoğraf mevcut işe eklendi ({a1})")
     # c) aynı mesaj + aynı fotoğraf bir kez daha: fotoğraf da çiftlenmez
-    pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+    pg.goto("about:blank"); open_assistant(pg, U, PIN)
     ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
     PLANS.append(json.loads(json.dumps(PW2))); pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"]); pg.wait_for_timeout(500)
     pg.fill("[data-msg]", M); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
@@ -266,7 +267,7 @@ with sync_playwright() as p:
     pg2 = ctx.new_page(); pg2.route("https://generativelanguage.googleapis.com/**", gem); pg2.on("pageerror", lambda e: errs.append("TAB2 " + str(e)))
     for pp in (pg, pg2):
         PLANS.append(json.loads(json.dumps(P2)))
-        pp.goto(U + "index.html#/akilli-asistan"); pp.reload(); pp.wait_for_timeout(2500); unlock_if(pp)
+        pp.goto("about:blank"); open_assistant(pp, U, PIN)
         pp.evaluate("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
         pp.fill("[data-msg]", M2); pp.click("[data-ask]"); pp.wait_for_timeout(3000)
     pg.evaluate("document.querySelector('[data-save]').click()"); pg2.evaluate("document.querySelector('[data-save]').click()"); pg.wait_for_timeout(3500)

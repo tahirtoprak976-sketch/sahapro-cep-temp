@@ -1,4 +1,4 @@
-import {CONFIDENCE,confidenceValue} from './assistant-confidence.js';
+import {CONFIDENCE,confidenceValue,MATERIAL_CONFIRMATION_ISSUE} from './assistant-confidence.js';
 const groups={work:'works',expense:'expenses',fuel:'fuel',fuelout:'fuelOut',tank:'tankIn',collection:'collections',maintenance:'maintenance',personnel:'personnel'};
 const raw={customer:'customer_id',vehicle:'vehicle_id',site:'site_id',personnel:'personnel_id',fuel_customer:'customer_id',bank:'bank_account_id',supplier:'supplier_id',pay:'payment_option'};
 const labels={KESIN:'Kesin',CIKARIM:'Çıkarım',BILINMIYOR:'Doğrulayın'};
@@ -34,6 +34,13 @@ export function mountConfidenceInputs(out,v){
    if(el.name==='material'&&card.dataset.kind==='work'&&(r.sourceNeedsMaterial||r.unit==='Sefer')){
     const value=el.value.trim();
     r.sourceNeedsMaterial=!value;
+    const hadWarning=r.issues?.includes(MATERIAL_CONFIRMATION_ISSUE);
+    if(Boolean(hadWarning)===Boolean(value)){
+     r.issues=(r.issues||[]).filter(issue=>issue!==MATERIAL_CONFIRMATION_ISSUE);
+     if(!value)r.issues.push(MATERIAL_CONFIRMATION_ISSUE);
+     const warnings=card.querySelector('[data-row-issues]');
+     if(warnings)warnings.textContent=r.issues.length?'⚠ '+r.issues.join(' · '):'';
+    }
     r.fieldConfidence.material={value:value||null,level:value?CONFIDENCE.CERTAIN:CONFIDENCE.UNKNOWN,reason:value?'Sizin açık düzeltmeniz':'Malzeme boş',source:'user'};
    }
    const value=field==='material'?el.value.trim():el.value;

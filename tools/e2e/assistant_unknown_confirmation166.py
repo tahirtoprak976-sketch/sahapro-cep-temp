@@ -39,7 +39,8 @@ with sync_playwright() as w:
         assert 'imrek mustafa' in page.locator('[data-review-questions]').inner_text().lower()
         def field_state():
             return page.locator('[data-kind]').evaluate_all("cards=>cards.map(c=>({kind:c.dataset.kind,index:c.dataset.i,fields:Object.fromEntries([...c.querySelectorAll('[name]')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]))}))")
-        initial=field_state()
+        for card in [first,second]:
+            assert 'Bu seferin malzemesini doğrulayın?' in card.locator('[data-review-warning]').inner_text()
         if scenario=='manual_material_preserved':
             first.locator('[name=material]').fill('Moloz');first.locator('[name=material]').dispatch_event('change')
             second.locator('[name=description]').fill('TEST user description stays');second.locator('[name=description]').dispatch_event('change')
@@ -49,6 +50,8 @@ with sync_playwright() as w:
         assert ('1 kart' if scenario=='manual_material_preserved' else '2 kart') in question.inner_text()
         question.locator('input').fill('Hafriyat');question.get_by_role('button',name='Uygula',exact=True).click()
         after=field_state()
+        for card in [first,second]:
+            assert 'Bu seferin malzemesini doğrulayın?' not in card.locator('[data-review-warning]').inner_text()
         targets={'4'} if scenario=='manual_material_preserved' else {'3','4'}
         for old,new in zip(protected,after):
             expected=json.loads(json.dumps(old))
@@ -72,6 +75,8 @@ with sync_playwright() as w:
             first.locator('[name=material]').fill('   ');first.locator('[name=material]').dispatch_event('change')
             reopened=page.locator('[data-question]').filter(has_text='Hangi malzeme?')
             assert reopened.count()==1 and '1 kart' in reopened.inner_text()
+            assert 'Bu seferin malzemesini doğrulayın?' in first.locator('[data-review-warning]').inner_text()
+            assert 'Bu seferin malzemesini doğrulayın?' not in second.locator('[data-review-warning]').inner_text()
             assert second.locator('[name=material]').input_value()=='Hafriyat'
             assert not first.locator('[data-pick]').is_checked()
             assert first.locator('[data-field-confidence=material]').get_attribute('data-level')=='BILINMIYOR'
