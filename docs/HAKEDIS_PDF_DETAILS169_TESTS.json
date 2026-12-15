@@ -73,5 +73,16 @@
     "service_worker_upgrade": "passed",
     "financial_values_visible": false,
     "records_changed": false
+  },
+  "publication_preflight": {
+    "user_authorized": true,
+    "node_files": 262,
+    "node_failed": [],
+    "actual_pdf_download": "passed",
+    "unpriced_regression": "passed",
+    "upgrade169c": "passed",
+    "signature_closing_same_page": "passed",
+    "previous_ci_failure": "Cloud-specific sample copy directory absent in CI; now portable output directory; assertions retained",
+    "ci": "pending new head"
   }
 }
