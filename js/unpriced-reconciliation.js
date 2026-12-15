@@ -1,3 +1,4 @@
+import {hakedisPdfDetails} from './hakedis-pdf-details.js';
 // Read-only quantity reconciliation. Never creates a claim, price, VAT or balance.
 import {isActive,stableStringify,uuid,trDate} from './core.js';
 import {validDate} from './driver-delivery.js';
@@ -46,29 +47,31 @@ export function prepareUnpricedReconciliation(data,selection,items,{claimId=null
   if(r.site_id&&(!actualSite||actualSite.customer_id!==s.customer_id))fail('Seçili işin şantiye/müşteri bağlantısı doğrulanamadı.');
  }
  rows.sort((a,b)=>a.date.localeCompare(b.date)||String(a.work_record_id||'').localeCompare(String(b.work_record_id||'')));
- return {h,names,key:stableStringify({h,customer:names.customers[s.customer_id],sites:rows.map(r=>names.sites[r.site_id]||''),headerSite:names.sites[s.site_id]||''})};
+ const details=hakedisPdfDetails(h,names,data,{pricesHidden:true});
+ return {h,names,details,key:stableStringify({h,details,customer:names.customers[s.customer_id],sites:rows.map(r=>names.sites[r.site_id]||''),headerSite:names.sites[s.site_id]||''})};
 }
 const safe=s=>{
  const cleaned=String(s||'').normalize('NFKC').replace(/[^\p{L}\p{N} _.-]/gu,'_').replace(/\s+/g,'_').replace(/^\.+/,'');
  let name='';for(const ch of cleaned){if(new TextEncoder().encode(name+ch).length>60)break;name+=ch;}
  return name||'Tum_Santiyeler';
 };
-export function unpricedReconciliationSpec(h,names){
+export function unpricedReconciliationSpec(h,names,{data=null,details=null}={}){
  validate(h,names);
+ details ||= hakedisPdfDetails(h,names,data,{pricesHidden:true});
  // Letters-only random suffix: separate exports cannot reuse an Android download name.
  const token=uuid().replace(/-/g,'').slice(0,16).split('').map(c=>String.fromCharCode(65+parseInt(c,16))).join('');
  const customer=names.customers[h.customer_id],sites=new Map(h.items.map(i=>[i.site_id||('name:'+(i.site_name||'')),i.site_name||names.sites?.[i.site_id]||'']));
  const onlySite=sites.size===1?[...sites.values()][0]:'';
  const site=names.sites?.[h.site_id]||onlySite||(sites.size>1?'Birden çok şantiye · iş satırlarında':'Şantiye belirtilmemiş');
  const fileSite=names.sites?.[h.site_id]||onlySite||(sites.size>1?'Coklu_Santiye':'Santiye_Belirtilmemis');
- return {template:'work',title:'İş / Miktar Mutabakatı',audience:'customer',filename:`SAHAPRO_Mutabakat_${safe(customer)}_${safe(fileSite)}_${h.date_from}_${h.date_to}_${token}.pdf`,orientation:'landscape',sections:[{pairs:[['Müşteri',customer],['Şantiye',site],['Dönem',trDate(h.date_from)+' — '+trDate(h.date_to)],['İş sayısı',String(h.items.length)]]},{headers:['Tarih','İş / Şantiye','Araç','Miktar','Birim'],widths:[15,40,20,12,13],rows:h.items.map(i=>[trDate(i.date),[i.site_name,i.work_type||i.work_text,i.material].filter(Boolean).join(' · '),i.vehicle_name||'—',hakedisNumber(i.quantity).toLocaleString('tr-TR',{maximumFractionDigits:20}),i.unit])},{text:'Yalnız yapılan iş ve miktar mutabakatıdır; fiyat onayı veya cari borç kaydı değildir.'}],signatures:['İşveren Kontrolü','Yüklenici']};
+ return {template:'work',title:'İş / Miktar Mutabakatı',audience:'customer',filename:`SAHAPRO_Mutabakat_${safe(customer)}_${safe(fileSite)}_${h.date_from}_${h.date_to}_${token}.pdf`,orientation:'landscape',sections:[{pairs:[['Müşteri',customer],['Şantiye',site],['Dönem',trDate(h.date_from)+' — '+trDate(h.date_to)],['İş sayısı',String(h.items.length)],...details.pairs]},{headers:['Tarih','İş / Şantiye','Araç','Miktar','Birim'],widths:[15,40,20,12,13],rows:h.items.map(i=>[trDate(i.date),[i.site_name,i.work_type||i.work_text,i.material].filter(Boolean).join(' · '),i.vehicle_name||'—',hakedisNumber(i.quantity).toLocaleString('tr-TR',{maximumFractionDigits:20}),i.unit])},...details.sections,{text:'Yalnız yapılan iş ve miktar mutabakatıdır; fiyat onayı veya cari borç kaydı değildir.'}],signatures:['İşveren Kontrolü','Yüklenici']};
 }
 export async function exportUnpricedReconciliation({db,selection,items,isCurrent,claimId=null,expectedClaim=null}){
  const {buildDocument}=await import('./document-engine.js'),{downloadBlob}=await import('./ui.js');
  const prepare=()=>db.dumpAll().then(d=>prepareUnpricedReconciliation(d,selection,items,{claimId,expectedClaim}));
  if(!isCurrent())fail('Seçim değişti. İşleri yeniden getirin; PDF hazırlanmadı.');
  const prepared=await prepare();if(!isCurrent())fail('Seçim değişti. İşleri yeniden getirin; PDF hazırlanmadı.');
- const spec=unpricedReconciliationSpec(prepared.h,prepared.names),blob=await buildDocument(spec);
+ const spec=unpricedReconciliationSpec(prepared.h,prepared.names,{details:prepared.details}),blob=await buildDocument(spec);
  const latest=await prepare();
  if(!isCurrent()||latest.key!==prepared.key)fail('İşler veya müşteri bilgisi değişti. Yeniden kontrol edin; PDF indirilmedi.');
  downloadBlob(blob,spec.filename);

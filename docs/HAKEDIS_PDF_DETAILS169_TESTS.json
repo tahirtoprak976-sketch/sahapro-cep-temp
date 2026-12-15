@@ -1,0 +1,68 @@
+{
+  "base_commit": "e2ff0ae31d785aed7ae917667a398ef767c7e9ba",
+  "candidate_version": "3.10.66",
+  "schema": 8,
+  "node_files": 262,
+  "node_failed": [],
+  "node_seconds": 48.71,
+  "new_node_cases": 7,
+  "existing_browser_cases": [
+    {
+      "name": "hakedis_preparation",
+      "exit": 0,
+      "seconds": 15.28
+    },
+    {
+      "name": "hakedis_price_probe",
+      "exit": 0,
+      "seconds": 17.33
+    },
+    {
+      "name": "unpriced_reconciliation164",
+      "exit": 0,
+      "seconds": 23.74
+    },
+    {
+      "name": "manual_units160",
+      "exit": 0,
+      "seconds": 8.76
+    },
+    {
+      "name": "customer_snapshot",
+      "exit": 0,
+      "seconds": 6.66
+    },
+    {
+      "name": "finance_integrity",
+      "exit": 0,
+      "seconds": 48.9
+    },
+    {
+      "name": "price_application_finance",
+      "exit": 0,
+      "seconds": 14.54
+    },
+    {
+      "name": "work_file",
+      "exit": 0,
+      "seconds": 10.94
+    }
+  ],
+  "new_pdf_download_and_long_document": "passed",
+  "upgrade": {
+    "old_version": "SAHAPRO SOLO v3.10.64",
+    "new_version": "SAHAPRO SOLO v3.10.66",
+    "schema": 8,
+    "legacy_works_claims_drafts_attachment_bytes_unchanged": true,
+    "offline_claim_screen": true,
+    "exact_preservation": true,
+    "offline": true,
+    "worker": "sahapro-solo-v3-20261215-hakedis-pdf-details169",
+    "errors": []
+  },
+  "real_model_requests": 0,
+  "production_records_written": 0,
+  "physical_android_tested": false,
+  "all_repository_browser_files_run": false,
+  "live_deployed": false
+}
