@@ -40,3 +40,5 @@ Fiyatsız mutabakat ek kontrolü: ayrı MUTABAKAT belge profili ve üstte tek mi
 Fiyatsız takip doğrulaması: tüm262 Node dosyası, gerçek fiyatlı/fiyatsız indirme testi, mevcut fiyatsız mutabakat tarayıcı testi ve169b yükseltmesi başarılıdır.
 
 Yayın hazırlığı: kullanıcı hem fiyatlı hakediş hem fiyatsız mutabakat için açık yayın onayı verdi. Önceki CI hatası PDF doğrulamalarından sonraki örnek dosya kopyasında Cloud'a özgü `/workspace/shared/downloads` yolunun CI'da bulunmamasından kaynaklandı. Çıktı yolu artık taşınabilir; doğrulama assertion'ları korunur. Fiyatsız kapanış cümlesi imzalarla birlikte tutulur; salt imza için boş sayfa oluşması engellenir. Önbellek169c. Yayın ancak güncel CI başarılı olduktan sonra yapılır.
+
+CI yayın kontrolü: taşınabilir örnek yolu düzeltmesinden sonra gerçek PDF ve hakediş hazırlık testleri CI üzerinde geçti. Sonraki eski mutabakat testi için eksik `pypdf` bağımlılığı, mevcut ana CI ile aynı6.10.0 sürümünde eklendi. Tüm seçili senaryoların üçüncü taraf importları envantere alındı; assertion veya test kapsamı kaldırılmadı.
