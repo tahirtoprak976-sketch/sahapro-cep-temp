@@ -1,0 +1,32 @@
+"""Local synthetic real-IDB invoice import: consent, atomicity, retry, race, backup."""
+import base64,hashlib,io,json,uuid,sys
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+from PIL import Image
+url=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8870/'
+assert urlsplit(url).hostname in ('localhost','127.0.0.1')
+buf=io.BytesIO();Image.new('RGB',(20,20),(20,80,130)).save(buf,format='PNG');source=buf.getvalue()
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':850});ctx.add_init_script("localStorage.setItem('sp_role','boss')");external=[]
+ ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else (external.append(r.request.url),r.abort())[-1]);p=ctx.new_page();p.goto(url+'index.html?db=TEST_invoice170_'+uuid.uuid4().hex+'#/daha');p.wait_for_selector('#screen[data-view-ready="1"]')
+ result=p.evaluate('''async({base64,sha256})=>{
+ const db=await import('./js/db.js'),{commitApprovedPacket}=await import('./js/remote-approved-db.js'),{setRemoteInvoiceEnabled}=await import('./js/invoiced-work-db.js'),{customerOpenItems}=await import('./js/collect-core.js'),{uninvoicedWorks}=await import('./js/invoice-core.js');
+ const channel=crypto.randomUUID();await db.metaSet('remote_approved_authority',{channel,enabled:true});await db.put('vehicles',{id:'TEST_V',name:'TEST crane',type:'Vinç'});await db.put('personnel',{id:'TEST_P',name:'TEST operator'});
+ const packet={format:'SAHAPRO_INVOICED_WORK_V1',id:crypto.randomUUID(),approved:{confirmed:true,at:new Date().toISOString(),summary:'TEST explicit invoice approval',create_customer:true},row:{row_id:'TEST-invoice-work',kind:'work',date:'2026-12-15',customer:'TEST buyer',vehicle:'TEST crane',personnel:'TEST operator',work_type:'Vinç Çalışması',quantity:1,unit:'Adet',unit_price:1000,kdv_rate:20,kdv_included:false,settlement_status:'unbilled_unpaid'},invoice:{number:'TST2026000000001',date:'2026-12-15',ettn:crypto.randomUUID(),net:1000,vat_rate:20,vat:200,total:1200},file:{name:'TEST invoice.png',mime:'image/png',base64,sha256},target:{work_id:'',revision:''}};
+ const check=(v,m)=>{if(!v)throw Error(m)},reject=async(fn)=>{try{await fn();}catch{return;}throw Error('Expected rejection');};
+ await reject(()=>commitApprovedPacket(packet,channel,{canWrite:()=>true}));check((await db.getAll('work_records')).length===0,'permission wrote');await setRemoteInvoiceEnabled(true);
+ const original=IDBObjectStore.prototype.add;IDBObjectStore.prototype.add=function(...args){if(this.name==='documents')throw Error('TEST injected document write failure');return original.apply(this,args)};
+ try{await reject(()=>commitApprovedPacket(packet,channel,{canWrite:()=>true}));}finally{IDBObjectStore.prototype.add=original;}
+ for(const s of ['work_records','customers','documents','attachments','hakedis','cari_movements'])check((await db.getAll(s)).length===0,'rollback '+s);
+ let calls=0;await reject(()=>commitApprovedPacket(packet,channel,{canWrite:()=>++calls<2}));check((await db.getAll('work_records')).length===0,'revocation wrote');
+ const results=await Promise.all([commitApprovedPacket(packet,channel,{canWrite:()=>true}),commitApprovedPacket(packet,channel,{canWrite:()=>true})]);check(results.some(r=>r.replayed),'race not idempotent');
+ const snap=await db.dumpAll(),atts=await db.getAll('attachments');for(const s of ['work_records','customers','documents','hakedis','cari_movements'])check(snap[s].length===1,'duplicate '+s);check(atts.length===1,'duplicate attachment');check(customerOpenItems(snap,snap.customers[0].id,'2026-12-15').debit===1200,'wrong gross debit');check(uninvoicedWorks(snap).length===0,'invoice queue');check(snap.cash_records.length===0,'cash written');
+ const backup=await(await import('./js/backup.js')).fullBackup(db);check(backup.attachments.length===1&&backup.data.work_records[0].invoice_no===packet.invoice.number,'backup link missing');check(backup.attachments[0].base64===base64,'backup changed bytes');
+ const diff=structuredClone(packet);diff.approved.summary+=' changed';await reject(()=>commitApprovedPacket(diff,channel,{canWrite:()=>true}));const twice=structuredClone(packet);twice.id=crypto.randomUUID();await reject(()=>commitApprovedPacket(twice,channel,{canWrite:()=>true}));
+ const binding=structuredClone(packet);binding.id=crypto.randomUUID();binding.row.row_id='TEST-existing-source';binding.row.customer='TEST existing buyer';binding.invoice.number='TST2026000000002';binding.invoice.ettn=crypto.randomUUID();binding.approved.create_customer=false;
+ const pdf=new TextEncoder().encode(['%PDF-1.4','TEST second invoice','startxref','0','%%EOF'].join(String.fromCharCode(10)));binding.file={name:'TEST existing.pdf',mime:'application/pdf',base64:btoa(String.fromCharCode(...pdf)),sha256:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pdf))).map(x=>x.toString(16).padStart(2,'0')).join('')};
+ await db.put('customers',{id:'TEST_C2',name:binding.row.customer});const {approvedPlan}=await import('./js/remote-approved-core.js');const pkg={format:'SAHAPRO_CHAT_APPROVED_V1',id:crypto.randomUUID(),approved:{confirmed:true,at:new Date().toISOString(),summary:'TEST prior work',unpriced_rows:[],tank_rows:[],new_cards:[]},pkg:{format:'SAHAPRO_HISTORY_V1',title:'TEST prior work',rows:[binding.row]}};const prior=approvedPlan(pkg,await db.dumpAll()).plan;check(prior.ready,'prior work not ready');const w=prior.writes.work_records[0];w.description='TEST preserve old source';await db.put('work_records',w);binding.target={work_id:w.id,revision:w.updated_at};const bound=await commitApprovedPacket(binding,channel,{canWrite:()=>true});check(bound.works===0&&bound.matched_works===1,'existing work duplicated');check((await db.get('work_records',w.id)).description===w.description,'old source changed');check(customerOpenItems(await db.dumpAll(),'TEST_C2','2026-12-15').debit===1200,'bound gross debit');
+ await setRemoteInvoiceEnabled(false);await reject(()=>commitApprovedPacket(packet,channel,{canWrite:()=>true}));
+ return {saved:true,concurrent_retry:true,permission_revocation:true,atomic_rollback:true,existing_work_binding:true,backup_original:true,net:1000,vat:200,single_gross_debit:1200,invoice_queue:0,zero_cash:true};
+ }''',{'base64':base64.b64encode(source).decode(),'sha256':hashlib.sha256(source).hexdigest()})
+ assert not external,external;print(json.dumps(result));browser.close()

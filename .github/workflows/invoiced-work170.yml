@@ -1,0 +1,33 @@
+name: Invoiced work atomic transfer
+on:
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'sw.js'
+      - 'tests/**'
+      - 'tools/e2e/invoiced_work170.py'
+      - '.github/workflows/invoiced-work170.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: node tests/invoiced-work170.test.mjs
+      - name: Browser dependencies
+        run: |
+          apt-get update
+          apt-get install -y chromium python3-venv
+          python3 -m venv /tmp/invoice170-env
+          /tmp/invoice170-env/bin/pip install playwright==1.62.0 Pillow==12.0.0
+      - name: Atomic IndexedDB and invoice attachment proof
+        shell: bash
+        run: |
+          python3 -m http.server 8870 --bind 127.0.0.1 >/tmp/invoice170-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          /tmp/invoice170-env/bin/python tools/e2e/invoiced_work170.py http://127.0.0.1:8870/
