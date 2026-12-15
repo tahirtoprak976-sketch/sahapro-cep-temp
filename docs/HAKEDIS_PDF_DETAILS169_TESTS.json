@@ -5,7 +5,7 @@
   "node_files": 262,
   "node_failed": [],
   "node_seconds": 48.71,
-  "new_node_cases": 7,
+  "new_node_cases": 8,
   "existing_browser_cases": [
     {
       "name": "hakedis_preparation",
@@ -64,5 +64,14 @@
   "production_records_written": 0,
   "physical_android_tested": false,
   "all_repository_browser_files_run": false,
-  "live_deployed": false
+  "live_deployed": false,
+  "unpriced_followup": {
+    "node_files": 262,
+    "node_failed": [],
+    "actual_pdf_download": "passed",
+    "existing_unpriced_regression": "passed",
+    "service_worker_upgrade": "passed",
+    "financial_values_visible": false,
+    "records_changed": false
+  }
 }

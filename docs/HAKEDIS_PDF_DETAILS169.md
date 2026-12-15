@@ -34,3 +34,7 @@ Kısa açıklama yalnız `customer_note` veya iş türü/malzeme alanlarından g
 Sonuç envanteri: `HAKEDIS_PDF_DETAILS169_TESTS.json`. GitHub CI yerel doğrulamadan ayrı izlenir. Taslak PR açılması canlı yayın anlamına gelmez.
 
 Yerel son sonuç: **262 Node dosyası / 0 hata**, 7 yeni kontrol; mevcut8 + yeni2 tarayıcı senaryosu başarılı. Finansal snapshot ve gerçek IndexedDB salt-okunurluk denetimleri geçti. GitHub CI henüz ayrı değerlendirilmelidir.
+
+Fiyatsız mutabakat ek kontrolü: ayrı MUTABAKAT belge profili ve üstte tek miktar özeti kullanılır; hakedişin net/KDV/genel toplam açıklamaları bu dosyada yer almaz. Ortak salt-okunur fiş/güzergâh/tonaj/açıklama ayrıntıları korunur. Ek regresyonla yeni durum sayısı8 oldu. Service worker aday önbellek anahtarı169b yapıldı.
+
+Fiyatsız takip doğrulaması: tüm262 Node dosyası, gerçek fiyatlı/fiyatsız indirme testi, mevcut fiyatsız mutabakat tarayıcı testi ve169b yükseltmesi başarılıdır.

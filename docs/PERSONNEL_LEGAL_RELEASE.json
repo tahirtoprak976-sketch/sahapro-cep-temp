@@ -72,7 +72,7 @@
     "js/fuel-receipt-review.js": "91ff656f86f70a74f8d4d075d15ba7a8395e14a56ea1ce0eabc0cf344fb49e3e",
     "js/fuel-receipt-source.js": "4c82710178ce3d525f575394de3adcf215d3dbf7ba7de42d129c4e7b61f3db87",
     "js/hakedis-finance.js": "ccdafd0d9822f9644536d96efde3e79d94b10d375178363f7034731a5741dda8",
-    "js/hakedis-pdf-details.js": "59b72395c2125781b62ced890ac90844730e75ce0266d3767a0c81000ee8249a",
+    "js/hakedis-pdf-details.js": "0a7927baf11b983d96ee9a07c15fab9aaecd4946df7a93dc36aa771f31f14f29",
     "js/hakedis-preparation-ui.js": "7b99124a6dcf5433a07f348f1625deb7899d11eb8f9036efe154cbe9d36f44f6",
     "js/hakedis-preparation.js": "f1ec558f5770f1459371165834e9bbf86d37c9041bd734015c4c20884e4384c1",
     "js/hakedis-validation.js": "efce37573259c8bdf24cd87ff88dfeb39c17f4694f04780893e3e0e099a2814b",
@@ -107,6 +107,7 @@
     "js/paid-work-ui.js": "9ec62025c27986327d2dd5c50a7b2bde9de16d13f5a5a45d19dfe48663e2371e",
     "js/payroll-core.js": "ea6db7d6f1a8dd2dc863089a858dc226870ab6e86fc4f2f97737c9fdc0340503",
     "js/payroll.js": "5f1d46da7f74e2eb011081ffed6f873fc584716157303d860bb3ecd0971d98b4",
+    "js/pdf-templates.js": "00585539706ddc460cc92e968b2202efa550453af8b545c2cb4e95bba54eb549",
     "js/pdf.js": "c1f6f1735d2e64ad6a2d0c3fbf905d14c5a8ecd5a4f92eaa8d6a7170c4a1388f",
     "js/personal-expense-core.js": "5ac91f40f1d5130283265ec722651b5ba6e2e3f3d9791f62f8ea9ae83475c3a2",
     "js/personal-expense-db.js": "683b8b733a3464ac8bbcc70417b2d3bcc57c9f9a51ae4813f6ddac9243876da3",
@@ -145,7 +146,7 @@
     "js/statement.js": "cb31e15d18d7ce8dbb86a6d7f5f5ba424a4cfcb7002594470af3a60e42bd8cfe",
     "js/tank-report.js": "250dce16925e1ba593810aa68f32c78c5f3655fd4233aed6838bd0a1632214ab",
     "js/today.js": "71b5f035336bb1dbb52c38074268bf9effcbda63a9488ec1276af62a5b823486",
-    "js/unpriced-reconciliation.js": "9f62fd4b5926e8d4668dd9f43e580d470662993a183b0cf6bf5a279dfaf101bf",
+    "js/unpriced-reconciliation.js": "67fc204e9ff100de1be4de48ea69722c38e92167d86a4ecd49ad30929fcb02a8",
     "js/weekly-finance-core.js": "0d1a40e45831a747d901f44a45fc14e451c3cc3046cf5234575bdc66da853ef2",
     "js/weekly-finance-ui.js": "d6f86176907c568d1cfcc0a8fde63f1ef78c82e44d360e938027ba77d4bd602a",
     "js/work-day-review.js": "284a547a9e85acdb8c52c3272b86b95ca13d566bca48a25678bfd11f7c899083",
@@ -156,6 +157,6 @@
     "kilavuz/izin-puantaj.html": "5699e62652a1c42baef2994cc540c366e9b0ee272b9d7e61f8dcb2ef1040c885",
     "kilavuz/izin-puantaj.pdf": "f6071f60c1996362089faceb3ad7897ea1042626b8bb0627312313a1c8692890",
     "styles.css": "aa8499ed7c358ccebe212f7fada4775cf5db509dcf57b7f044410edfe454e501",
-    "sw.js": "a39d05d82b744a1e2e008280939769d0839eefa13844de3dacccf8cbbe2b91d9"
+    "sw.js": "ccf8acf812c9b7a6fa554c3db8ba7033fca0e1299931e40da848bb9ebf6c8d64"
   }
 }

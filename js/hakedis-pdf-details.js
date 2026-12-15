@@ -61,7 +61,7 @@ export function hakedisPdfDetails(h,names={},data=null,{pricesHidden=false}={}){
  if(estimatedTon)pairs.push(['Tahmini tonaj (ayrı)',fmtNum(estimatedTon)+' ton']);
  if(extra)pairs.push(['Ek müşteri bedeli',String(extra)+' kalem; fiziksel miktara eklenmez']);
  const sections=[{title:'Fiş, Güzergâh ve Çalışma Ayrıntıları',headers:['Tarih','Araç','Miktar','Fiş no','Güzergâh','Tonaj','Kısa açıklama','Kontrol notu'],widths:[11,14,13,18,24,22,25,18],rows}];
- if(live)sections.push({layout:'notice',text:'Ek bilgiler PDF hazırlanırken güncel iş/fiş kayıtlarından doğrulandı; tarihî hakedişte dondurulmuş bilgi değildir. Kayıtlı hakediş miktarı, net tutar, KDV ve genel toplam değiştirilmedi.'});
+ if(live)sections.push({layout:'notice',text:pricesHidden?'Fiş, güzergâh ve tonaj bilgileri güncel iş kayıtlarından alınmıştır. Miktarlar bu mutabakatta seçili işlere aittir.':'Ek bilgiler PDF hazırlanırken güncel iş/fiş kayıtlarından doğrulandı; tarihî hakedişte dondurulmuş bilgi değildir. Kayıtlı hakediş miktarı, net tutar, KDV ve genel toplam değiştirilmedi.'});
  for(const warning of warnings)sections.push({layout:'notice',text:warning});
  return {pairs,sections,units,knownTon,estimatedTon,missingTon,uncertainTon,missingPrices,missingTotals};
 }

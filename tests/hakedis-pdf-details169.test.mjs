@@ -40,3 +40,5 @@ test('unpriced PDF shares quantity/ton scope but exposes no prices, raw notes, c
 });
 
 test('missing legacy header totals never render as zero or get recomputed',()=>{const h=claim([row('x')]);h.grand_total=null;const before=JSON.stringify(h),s=hakedisSpec(h,names);assert.equal(s.sections.find(x=>x.layout==='totals').pairs.at(-1)[1],'Belirtilmemiş');assert.equal(JSON.stringify(h),before);});
+
+test('unpriced reconciliation has its own document identity and no financial header explanations',()=>{const h=claim([row('a')]),d=data(h.items),p=prepareUnpricedReconciliation(d,h,h.items),s=unpricedReconciliationSpec(p.h,p.names,{details:p.details});assert.equal(s.template,'reconciliation');assert.doesNotMatch(JSON.stringify(s),/net tutar|KDV ve genel toplam|price_snapshot|unit_price/);});
