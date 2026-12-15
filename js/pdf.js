@@ -1,3 +1,4 @@
+import {hakedisPdfDetails,hakedisPriceKnown} from './hakedis-pdf-details.js';
 import {slipNumberLabel} from './digital-slip-core.js';
 import {unpricedReconciliationSpec} from './unpriced-reconciliation.js';
 import {claimNetItems} from './hakedis-vat.js';
@@ -136,15 +137,17 @@ export function commercialSpec(t, names, tot, contract = false) {
 export async function quotePdf(t, names, tot) {
   return exportDocument(commercialSpec(t, names, tot));
 }
-export function hakedisSpec(h, names, {unpriced=false,account=null}={}) {
-  if(unpriced)return unpricedReconciliationSpec(h,names);
+export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}) {
+  if(unpriced)return unpricedReconciliationSpec(h,names,{data});
+  const details=hakedisPdfDetails(h,names,data);
+  const storedMoney=v=>["number","string"].includes(typeof v)&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0?tl(v):"Belirtilmemiş";
   const row = (i) => [
     trDate(i.date),
     [i.site_name, i.work_type, i.material].filter(Boolean).join(" · "),
     i.vehicle_name,
     fmtNum(i.quantity),
     i.unit,
-    i.formula
+    !hakedisPriceKnown(i)?"Fiyat belirtilmemiş":i.formula
       ? "Vinç tarifesi"
       : tl(i.unit_price) + (i.kdv_included ? " (KDV dahil)" : Number(i.kdv_rate)>0 ? " (+KDV)" : " (hariç)"),
     tl(i.total),
@@ -163,6 +166,7 @@ export function hakedisSpec(h, names, {unpriced=false,account=null}={}) {
           ["Şantiye", name(names, "sites", h.site_id)],
           ["Dönem", trDate(h.date_from) + " — " + trDate(h.date_to)],
           ["Durum", h.status],
+          ...details.pairs,
         ],
       },
       ...["Sefer", "Makine"]
@@ -190,13 +194,14 @@ export function hakedisSpec(h, names, {unpriced=false,account=null}={}) {
             )
             .map(row),
         })),
+      ...details.sections,
       {
-        title: "Hakediş Bedel Özeti",
+        title: details.missingPrices||details.missingTotals?"Kayıtlı Bedel Özeti — fiyat incelemesi gerekli":"Hakediş Bedel Özeti",
         layout: "totals",
         pairs: [
-          ["Ara toplam", tl(h.subtotal)],
-          ["KDV", tl(h.kdv_total)],
-          ["Genel toplam", tl(h.grand_total)],
+          ["Ara toplam", storedMoney(h.subtotal)],
+          ["KDV", storedMoney(h.kdv_total)],
+          ["Genel toplam", storedMoney(h.grand_total)],
 
         ],
       },

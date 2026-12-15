@@ -1,0 +1,54 @@
+name: Claim PDF detail integrity
+on:
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'sw.js'
+      - 'tests/**'
+      - 'tools/e2e/**'
+      - '.github/workflows/hakedis-pdf169.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-local-only:
+    runs-on: ubuntu-latest
+    container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Synthetic unit cases
+        run: node --test tests/hakedis-pdf-details169.test.mjs
+      - name: Browser runtime
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends chromium python3-venv poppler-utils
+          python3 -m venv /tmp/pdf169-venv
+          /tmp/pdf169-venv/bin/pip install playwright==1.62.0 pypdf==6.10.0
+      - name: Real IndexedDB, financial regressions and offline upgrade
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 -m http.server 8869 --bind 127.0.0.1 >/tmp/pdf169-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          python3 - <<'PY'
+          import time,urllib.request
+          for attempt in range(30):
+              try:
+                  urllib.request.urlopen('http://127.0.0.1:8869/',timeout=2).close()
+                  break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise RuntimeError('Local TEST server unavailable')
+          PY
+          py=/tmp/pdf169-venv/bin/python
+          "$py" tools/e2e/hakedis_pdf169.py http://127.0.0.1:8869/
+          for scenario in hakedis_preparation unpriced_reconciliation164 manual_units160 customer_snapshot finance_integrity price_application_finance work_file; do
+            "$py" "tools/e2e/$scenario.py" http://127.0.0.1:8869/
+          done
+          "$py" tools/e2e/hakedis_price_probe.py http://127.0.0.1:8869/ --require-fixed
+          "$py" tools/e2e/upgrade_pdf169.py --source-root . --baseline-ref e2ff0ae31d785aed7ae917667a398ef767c7e9ba --baseline-version 'SAHAPRO SOLO v3.10.64' --artifacts /tmp/pdf169-upgrade
