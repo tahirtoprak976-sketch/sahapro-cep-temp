@@ -1,8 +1,10 @@
+import {showRequests,closeRequests} from "./requests.js";
+import {showTeam,closeTeam} from './team.js';
 import {createClient} from '@supabase/supabase-js';
 import {list,enqueue,remove} from './queue.js';
 
 const client=createClient(FIELD_URL, FIELD_KEY, {
-  auth:{storage:sessionStorage,detectSessionInUrl:false},
+  auth:{storage:FIELD_TEST?sessionStorage:localStorage,storageKey:'solo-saha-172-session',detectSessionInUrl:false},
   realtime:{vsn:'1.0.0'}
 });
 const $=id=>document.getElementById(id);
@@ -18,6 +20,10 @@ const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'})
 const human=day=>day.split('-').reverse().join('.');
 const fmt=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:3});
 const errors={
+  FIELD_TIME:'Saat ve mola sürelerini kontrol et. Başlangıç ve bitiş aynı gün olmalı.',
+  FIELD_LIMIT:'Bugünkü saha talep sınırına ulaştın.',
+  FIELD_STORAGE:'Fotoğraf alanı dolu. Yöneticiye haber ver.',
+  FIELD_PHOTO:'16 MB veya daha küçük bir JPEG, PNG ya da WebP fotoğraf seç.',
   FIELD_ACCESS:'Bu hesabın saha erişimi kapalı. Yöneticinle görüş.',
   FIELD_PROPOSAL:'Müşteri, şantiye ve yapılan işi kontrol et.',
   FIELD_MATCH:'Bu müşteriye bağlı bir şantiye seç.',
@@ -43,6 +49,8 @@ function clear(){
   if(prev?.channel)void client.removeChannel(prev.channel);
   $('editor').close(); $('action').reset(); $('action').onsubmit=null;$('details').replaceChildren();
   resetDirectory();
+  closeTeam();
+  closeRequests();
   closeCash();
   $('board').replaceChildren();
   $('login').hidden=false;
@@ -65,24 +73,47 @@ async function rpc(s,cmd){
 }
 function render(s){
   if(s!==current||!s.data)return;
-  const {tasks,reports,today,manager,fleet,cash}=s.data;
-  const all=[...reports,...cash];
+  const {tasks,today,manager,fleet}=s.data;
+  const match=r=>(!s.worker||s.worker===r.worker)&&(!s.waiting||r.state==='pending')&&(!s.todayOnly||r.day===today);
+  const reports=s.data.reports.filter(match), cash=s.data.cash.filter(match);
+  const requests=(s.data.requests||[]).filter(match);
+  const all=[...s.data.reports,...s.data.cash,...(s.data.requests||[])];
   const board=$('board');
   board.replaceChildren();
   $('role').textContent=(manager?'Yönetici':'Personel')+' · '+(s.online?(s.live?'Canlı':'Bağlı'):'Çevrimdışı');
   board.append(text('p',human(today),'date'),text('h1',manager?'Saha bildirimleri':'Günlük faaliyetim'));
+  if(s.data.name)board.append(text('p',s.data.name,'workerName'));
   const stats=text('div','','stats');
-  for(const [label,num] of [['Bekleyen',all.filter(r=>r.state==='pending').length],['Düzeltme',all.filter(r=>r.state==='correct').length],['Onaylanan',all.filter(r=>r.state==='accepted').length]]){
+  for(const [label,num] of [['Bekleyen',all.filter(r=>r.state==='pending').length],['Düzeltme',all.filter(r=>r.state==='correct').length],['İncelenen',all.filter(r=>r.state==='accepted'||r.state==='rejected').length]]){
     const v=text('div','');v.append(text('b',num),label); stats.append(v);
   }
   board.append(stats);
   if(manager){
+    board.append(button('Ekibi ve görevleri yönet',()=>showTeam(s,{rpc,sync,active:()=>current===s,explain}),'manage'));
     const scheduled=tasks.filter(a=>a.starts<=today&&today<=a.ends);
     const missing=scheduled.filter(a=>!reports.some(r=>r.task===a.id&&r.day===today));
     const daily=text('div','','daily');
     daily.append(text('b',scheduled.length?'Bugün bildirim gelen görevler · '+(scheduled.length-missing.length)+' / '+scheduled.length:'Bugün planlı görev yok'));
     for(const a of missing)daily.append(text('p',a.worker+' · '+a.site+' için bildirim bekleniyor.'));
     board.append(daily);
+    const filters=text('div','','filters');
+    const worker=text('select','');
+    worker.setAttribute('aria-label','Personel filtresi');
+    worker.add(new Option('Tüm ekip',''));
+    for(const t of s.data.team)worker.add(new Option(t.label,t.label));
+    worker.value=s.worker||'';
+    worker.onchange=()=>{s.worker=worker.value;s.inboxOpen=undefined;render(s);};
+    filters.append(worker);
+    for(const [key,label] of [['todayOnly','Bugün'],['waiting','Bekleyenler']]){
+      const b=button(label,()=>{s[key]=!s[key];s.inboxOpen=undefined;render(s);});
+      b.setAttribute('aria-pressed',String(!!s[key]));filters.append(b);
+    }
+    board.append(filters);
+    if(s.worker||s.todayOnly||s.waiting){
+      const reset=button('Filtreleri kaldır',()=>{s.worker='';s.todayOnly=s.waiting=false;s.inboxOpen=undefined;render(s);});
+      const info=text('div','','row');
+      info.append(text('small',String(reports.length+cash.length+requests.length)+' sonuç · sayaçlar tüm ekip'),reset);board.append(info);
+    }
   }
   if(!manager){
     const shortcuts=text('div','','shortcuts');
@@ -90,6 +121,7 @@ function render(s){
       button('Nakit tahsilat bildir',()=>cashForm(s),'collect'));
     board.append(shortcuts);
   }
+  showRequests(board,s,{rpc,sync,explain,requests});
   if(cash.length){
     const pending=cash.filter(n=>n.state==='pending');
     board.append(text('h2','Nakit tahsilatlar · '+pending.length+' bekliyor'));
@@ -131,7 +163,7 @@ function render(s){
     }
   }
   board.append(text('h2',manager?'İnceleme listesi':'Bildirimlerim'));
-  if(!reports.length)board.append(text('p','Henüz bildirim yok.'));
+  if(!reports.length)board.append(text('p','Bu listede iş bildirimi yok.'));
   const priority=manager?'pending':'correct';
   for(const r of [...reports].sort((x,y)=>Number(y.state===priority)-Number(x.state===priority))){
     const a=r.proposal?{id:null,worker:r.worker,...r.proposal}:taskOf(r.task);
@@ -185,6 +217,7 @@ async function sync(s){
     if(current!==s)return;
     if(e.message==='FIELD_ACCESS'||['PGRST301','PGRST303','42501'].includes(e.code))return signOut(explain(e));
     s.online=false;
+    if(!s.data){$('role').textContent='Bağlantı bekleniyor';}
     notify(s.data?'Bağlantı kurulamadı. Son görülen bilgiler gösteriliyor.':'Görevler yüklenemedi. Bağlantını ve tarayıcı depolama iznini kontrol et.');
   }finally{
     s.busy=false;render(s);
@@ -396,24 +429,50 @@ async function enter(uid){
       if(s.live)void sync(s);else render(s);
     });
 }
+if(FIELD_TEST){
+  $('codeEntry').hidden=true;$('testEntry').hidden=false;
+  $('login').querySelector('button').textContent='Giriş yap';
+  $('intro').textContent='Yalnız sentetik hesaplarla yerel deneme.';
+}else{
+  $('login').device.required=true;
+  $('logout').textContent='Cihazı ayır';
+}
 $('login').onsubmit=async e=>{
   e.preventDefault();
   const login=e.currentTarget, button=login.querySelector('button');
   button.disabled=true;
   try{
-    const {data,error}=await client.auth.signInWithPassword({email:login.email.value.trim(),password:login.password.value});
-    if(error)throw error;
-    login.reset();await enter(data.user.id);
-  }catch{notify('Giriş yapılamadı. Hesabını ve bağlantını kontrol et.');}
+    let res;
+    notify('Bağlanıyor…');
+    if(FIELD_TEST)res=await client.auth.signInWithPassword({email:login.email.value.trim(),password:login.password.value});
+    else{
+      const code=login.device.value.replace(/\s+/g,'').toLowerCase();
+      if(!/^[a-f0-9]{32,64}$/.test(code))throw Error('CODE');
+      const {data,error}=await client.functions.invoke('solo-field-activate',{body:{code}});
+      if(error||!data?.access_token||!data?.refresh_token)throw Error('CODE');
+      res=await client.auth.setSession(data);
+    }
+    if(res.error||!res.data.user)throw Error('SESSION');
+    login.reset();await enter(res.data.user.id);
+  }catch{notify('Giriş yapılamadı. Bağlantıyı ve kodun süresini kontrol et. Kullanılmış kod tekrar açılmaz.');}
   finally{button.disabled=false;}
 };
-$('logout').onclick=()=>signOut();
+$('logout').onclick=async()=>{
+  if(!FIELD_TEST){
+    if(!navigator.onLine||!current?.online||current?.busy||current?.queue.length){notify('Önce internete bağlanıp bekleyen bildirimleri kontrol et.');return;}
+    if(!confirm('Bu cihazın bağlantısı kesilecek. Yeniden giriş için yeni cihaz kodu gerekir. Devam edilsin mi?'))return;
+  }
+  await signOut();
+};
 $('refresh').onclick=()=>sync(current);
 $('cancel').onclick=()=>$('editor').close();
-client.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')clear();});
+client.auth.onAuthStateChange((ev,session)=>{
+  if(ev==='SIGNED_OUT'||(current&&session&&session.user.id!==current.uid))clear();
+});
 for(const event of ['online','offline','pageshow'])window.addEventListener(event,()=>sync(current));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void sync(current);});
 setInterval(()=>{if(!document.hidden&&navigator.onLine)void sync(current);},60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Çevrimdışı açılış hazırlanamadı.'));
+if(window.top!==window.self){document.body.replaceChildren();throw Error('FRAME');}
 const {data:{session}}=await client.auth.getSession();
 if(session)await enter(session.user.id);else clear();

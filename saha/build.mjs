@@ -11,10 +11,12 @@ if(!test && (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publisha
 const dir=test?'dist/test':'dist/app';
 await mkdir(dir,{recursive:true});
 await build({entryPoints:['src/app.js'],bundle:true,minify:true,format:'esm',outfile:dir+'/app.js',
- define:{FIELD_URL:JSON.stringify(url),FIELD_KEY:JSON.stringify(key)}});
-await copyFile('src/style.css',dir+'/style.css');
-const html=(await readFile('src/index.html','utf8')).replace('NETWORK',url+' '+url.replace(/^http/,'ws'));
+ define:{FIELD_TEST:String(test),FIELD_URL:JSON.stringify(url),FIELD_KEY:JSON.stringify(key)}});
+const files=['style.css','manifest.webmanifest','ekip.svg'];
+for(const name of files)await copyFile('src/'+name,dir+'/'+name);
+let html=(await readFile('src/index.html','utf8')).replace('NETWORK',url+' '+url.replace(/^http/,'ws'));
+if(!test)html=html.replace(/<div id="testEntry" hidden>[\s\S]*?<\/div>/,'');
 await writeFile(dir+'/index.html',html);
 const hash=createHash('sha256');
-for(const path of ['app.js','style.css','index.html','../../src/sw.js'])hash.update(await readFile(dir+'/'+path));
+for(const path of ['app.js',...files,'index.html','../../src/sw.js'])hash.update(await readFile(dir+'/'+path));
 await writeFile(dir+'/sw.js',(await readFile('src/sw.js','utf8')).replace('VERSION',hash.digest('hex').slice(0,16)));

@@ -49,3 +49,28 @@ article .row+small{margin-top:10px}
 #editor .actions{position:sticky;bottom:-17px;background:#fff;padding:9px 0 14px;margin:0 0 -10px}
 #editor .actions button{min-width:0}
 #editor #details p{font-size:14px;margin:4px 0}
+button.manage{width:100%;background:#1b4c67;color:white;margin:14px 0 0}
+.workerName{font-weight:650;margin:-4px 0 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.tabs button{flex:1;padding:8px;font-size:14px}
+.tabs .selected{background:#183950;color:white}
+#teamDialog form>button{width:100%}
+.feedback:not(:empty){background:#e9f3ef;color:#174d40;border-radius:10px;padding:12px}
+#teamDialog textarea{font-family:monospace;font-size:15px}
+#teamDialog>.row{position:sticky;top:-17px;background:white;padding-block:9px;z-index:2}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+.choices button{background:white;border:1px solid #d2dee7;padding:8px 4px;line-height:1.25;color:#1c4563}
+.choices button:last-child{grid-column:span 3}
+.inbox{margin-top:10px}
+.problem:not(:empty){color:#96312b;font-size:14px}
+#requests img{width:100%;border-radius:9px;margin:5px 0}
+#requests button.primary{width:100%;margin-top:8px}
+#requests label{margin:10px 0}
+#requests input{min-width:0;max-width:100%}
+#requests input[type=file]{font-size:14px}
+
+.filters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;margin-bottom:12px}
+.filters select{margin:0;font-size:15px;padding:8px}
+.filters button{padding:8px;color:#244961;background:white;border:1px solid #ccd9e2}
+.filters [aria-pressed=true]{color:white;background:#184c67}
+@media(max-width:359px){.filters{grid-template-columns:1fr 1fr}.filters select{grid-column:span 2}}

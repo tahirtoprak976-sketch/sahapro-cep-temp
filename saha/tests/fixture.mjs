@@ -9,9 +9,10 @@ export const feed={op:'feed'};
 export async function fixture(){
   const db=await PGlite.create();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role service_role; create role anon; create role authenticated;
     create schema auth;
     create table auth.users(id uuid primary key);
+    create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id));
     create function auth.uid() returns uuid language sql as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     grant usage on schema auth to authenticated;
@@ -23,6 +24,8 @@ export async function fixture(){
   const [dates]=(await db.query("select (current_date-7)::text as starts, (current_date+7)::text as ends")).rows;
   plan.tasks.forEach(t=>Object.assign(t,dates));
   await db.exec(prepare(plan));
+  await db.exec(await readFile(new URL('../db/team.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../db/requests.sql',import.meta.url),'utf8'));
   const as=(uid,sql,args=[],role='authenticated')=>db.transaction(async tx=>{
     await tx.exec('set local role '+role);
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[uid]);

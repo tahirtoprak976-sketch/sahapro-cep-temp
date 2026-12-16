@@ -1,56 +1,44 @@
-# SAHAPRO SOLO • Personel saha pilotu
+# SAHAPRO Saha · Davetli ekip pilotu
 
-**Karar** — Bir yönetici ve iki personelle yedi günlük karşılaştırma yapın. Mevcut iş girişini bu hafta aynen sürdürün. Pilotta onaylanan kayıtlar ayrı kalır. SOLO'nun iş, yakıt, müşteri, kasa, banka, ücret ve puantaj kayıtlarına yazma bağlantısı yoktur.
+[Yönetici ve personel girişi](https://tahirtoprak976-sketch.github.io/sahapro-cep-temp/ekip/)
 
-## Bir vardiya nasıl geçer?
+Giriş sayfası herkese açıktır. Yalnız yetkilendirilmiş cihazlar saha verisi görür. Yönetici tek cihazla başlar. İlk hafta iki çalışanla sonuçları günlük kontrol edin. Saha onayı SOLO’da yeni müşteri, iş, hakediş, tahsilat, gider, stok, ücret, izin, puantaj veya banka kaydı oluşturmaz. Asıl kayıtları mevcut SOLO akışında kontrol ederek girin.
 
-1. Yönetici sabah personel, şantiye, planlanan faaliyet, önerilen birim ve geçerli tarihleri kontrol eder. Herkes aynı personel ekranını kullanır. Pilotun ilk görevleri kurulumda tanımlanır. Bu sürümde yönetici ekranından yeni görev açılmaz.
-2. Çalışan kendi hesabıyla girer. O gün kullandığı aracı veya makineyi ortak listeden seçer. Birimi kontrol eder ve **o görevde o araçla yaptığı günlük toplamı** gönderir. Aynı gün iş makinesinden kamyona geçerse “Başka araçla iş bildir” ile seferlerini ayrıca girer. Dört seferin ardından bir sefer daha yapıldıysa düzeltme alanına 5 yazılır. Makinenin bildirilen saati personel çalışma süresi yerine geçmez.
-3. Çalışan ekranında “Telefonda bekliyor” yazıyorsa yönetici henüz görmemiş olabilir. Bağlantı döndüğünde aynı hesapla açık sayfada eşitleme yapılır. “Onay bekliyor” bildirimin sunucuya ulaştığını gösterir.
-4. Yönetici günün eksik görevlerini ve tüm inceleme listesini kontrol eder. Düzeltme isteğinde gerekçe yazar. Çalışan aynı bildirimi yeniden sunar. Yanlış miktarda düzeltme isteyin. Onay ve ret bu pilotta son karardır. Karar öncesi gün ve miktar tekrar gösterilir.
-5. Akşam yönetici sonuçları normal iş kayıtlarıyla karşılaştırır. Eksik bildirim devamsızlık veya sıfır faaliyet sayılmaz. Saha notuna ücret, kimlik, telefon, sağlık bilgisi, müşteri sırrı veya parola yazılmaz.
+## Yönetici
 
-## Görev listesinde olmayan müşteri veya şantiye
+1. Android’de bağlantıyı doğrudan Chrome’da açın. Gizli sekme veya geçici mesajlaşma tarayıcısı kullanmayın. İlk yönetici kodunu yapıştırın ve **Telefonu bağla** düğmesine dokunun. **Cihazı ayır** oturumu sonlandırır. Bu işlemden sonra yeni kod gerekir. Sayfadan çıkmak için sekmeyi kapatmanız yeterli.
+2. **Ekibi ve görevleri yönet → Personel** içinde her kişiye ayırt edici bir kısa ad verin. **Cihaz kodu ver** ile 24 saat geçerli, tek kullanımlık kod oluşturun. Bağlantı ortak, kod kişiye özeldir. Kodu yalnız ilgili kişiye özel olarak iletin. Kullanılmayan daveti iptal edebilirsiniz. Kod yenileme önceki daveti geçersiz kılar.
+3. **Araçlar** bölümüne araç ve makinelerin kısa adlarını girin. Ekip ortak havuzdan seçer. Araç zimmeti, şoför veya operatör rolü aranmaz. Seçim, sürüş yetkisi veya mesleki uygunluk onayı vermez.
+4. **Müşteri** ve **Şantiye** ile saha dizinini hazırlayın. Yalnızca gereken kısa adları kullanın. SOLO’daki kayıtlar içe aktarılmaz. **Görev** sekmesinde bağlı çalışanı, şantiyeyi, günü, önerilen birimi ve işi seçin. Gün bugünden en fazla 90 gün sonrası olabilir. Son bağlanan kişi görünmüyorsa kapatıp **Yenile** ile listeyi açın.
+5. **Saha bildirimleri** ekranında görev sayısı, eksikler ve bekleyenleri kontrol edin. İsim, **Bugün** veya **Bekleyenler** ile listeyi daraltın. Sayaçlar tüm ekibi gösterir. **Filtreleri kaldır** ile geçmişi tekrar görün. Bildirim gelmemesi devamsızlık anlamına gelmez.
+6. Planlı işleri **Onayla**, **Düzeltme iste** veya **Reddet** ile sonuçlandırın. Düzeltme ve ret için gerekçe gerekir. Yeni işlerde **İncele** ile mevcut müşteri ve şantiyeyi eşleştirin veya yeni müşteri ya da şantiye önerisini kayda alın. Aynı adlı kaydı yeniden önermeyin. Öneriler kendiliğinden dizine veya cariye yazılmaz.
+7. Nakit bildirimini kişi ve tutarı tek tek kontrol ederek inceleyin. Onay, nakdin kasaya ulaştığını göstermez. Yanlışsa gerekçeyle reddedin. **Saha ve talepler** içindeki diğer bildirimleri açıp fotoğrafı ve açıklamayı inceleyin. Gerekirse personele yanıt yazın. “İncelendi” bir ödeme, izin onayı, kesinleşmiş puantaj veya resmi belge anlamına gelmez.
+8. Kayıp telefon veya ayrılan personelde hemen **Erişimi kapat** düğmesini kullanın. Sonraki veri isteği engellenir. Eski çevrimdışı ekran ve gönderilmemiş yerel kopyalar uzaktan silinemez. Yeni kod kullanıldığında eski oturum veriye erişemez. Yeniden bağlantıda geçmiş aynı üyeye aittir. Başka bir çalışana eski üyeliği devretmeyin.
 
-1. Personel **Yeni iş bildir** ile müşteri veya alt firma adını, şantiyeyi ve yaptığı işi yazar. Araç, birim ve miktarı seçerek gönderir. Kayıtlı görev olmasa da gönderim yapılabilir. Daha önce giriş yapılmış açık ekranda bağlantı kesilirse iş aynı kişiye ait cihaz kuyruğunda bekler.
-2. Yönetici **İnceleme listesi → İncele** ile bildirimdeki özgün adları görür. Kayıtlı müşteri ve ona bağlı şantiyeyi seçer, kayıtlı müşteriye yeni şantiye önerir veya yeni müşteri ve şantiye önerir. Karar boş başlar. Alt firmalar ana firma etiketiyle görünür. Belirsizlikte **Düzeltme iste** veya gerekçeli ret kullanılır.
-3. Sunucu seçilen şantiyenin müşteriye ait olduğunu kontrol eder. Aynı adlı kayıt varken yeni kart önerisini durdurur. Benzer yazımlar ve farklı kişilerden gelen tekrarlar için yönetici kontrolü gerekir. Yeni işler planlanan görev sayısını değiştirmez.
-4. Çalışan yalnız kendi bildirimlerini ve karar durumunu görür. Pilotun müşteri ve şantiye dizini ile yöneticinin seçtiği kimlikler çalışana gönderilmez. Kayıtlı müşterinin adını yanıt metnine yazarsanız çalışan bu yanıtı görebilir.
-5. Karar yalnız pilotta tutulur. Reddedilen veya onaylanan öneriden kendiliğinden müşteri kartı, şantiye, iş, kasa veya borç doğmaz. Yöneticinin dizini kuruluma verilen sınırlı test listesidir. Tüm SOLO kayıtlarıyla otomatik eşitlenmez.
+## Personel
 
-## Elden tahsilat bildirimi
+- **Görevlerim** alanında görevi aç. O işte gerçekten kullandığın aracı seç ve günlük toplamını kontrol et. Aynı gün kamyondan makineye geçtiysen **Başka araçla iş bildir** ile ayrı bildir. Görev, araç ve gün başına tek toplam tutulur. 4 seferden sonra bir sefer daha yapıldıysa yönetici düzeltme istediğinde 5 yaz.
+- Görev yoksa **Yeni iş bildir** ile müşteri, şantiye, faaliyet, araç, birim ve miktar yaz. Müşteriyi bilmiyorsan tahmin etme. Muhatabı yöneticinle netleştir.
+- **Nakit tahsilat bildir** yalnız bugün elden aldığın para içindir. Ödeyen adı ve tutarı gir. Binlik ayırıcı kullanma. Ödeme sözü, havale ve kart işlemi bu alana girilmez. Parayı ayrıca teslim et.
+- **Mazot** bölümünde aracı, depo veya istasyonu ve litreyi belirt. **Fiş / fotoğraf**, **Masraf** ve **Arıza** ile birer fotoğraf ekleyebilirsin. JPEG, PNG veya WebP seç. Acil tehlikede çalışmayı durdur ve sorumlu kişiye doğrudan haber ver.
+- **Çalışma saati** kendi aynı gün içindeki fiilî mesain ve toplam molan içindir. Günde bir bildirim yapılabilir. Geceye sarkan vardiyayı yöneticinle görüş. **İzin talebi** için ilk ve son izin gününü, **Avans talebi** için tutarı belirt. Sonucu yöneticinle teyit et.
+- Açıklamaları yazabilir veya telefon klavyesinin diktesini kullanabilirsin. Göndermeden önce metni kontrol et. Uygulama ses saklamaz. Kimlik, sağlık, parola veya banka bilgisi paylaşma. Diktesi bulut kullanan klavyeye özel veri söyleme.
+- **Telefonda bekliyor** sunucunun henüz teyit vermediğini gösterir. **Onay bekliyor** sunucuya ulaştığını belirtir. İnternet açıkken kontrol et. İş dışındaki bildirimler için bağlantı gerekir. Sayfayı kapatmak gönderilmemiş talep formunu kaybettirir.
 
-- Görev atanmamış olsa bile her çalışan **Nakit tahsilat bildir** ile ödeyen kişi veya firmayı ve elden aldığı tutarı yazar. Örneğin 3500,25 TL için kutuya 3500,25 girer. Tutar boş gelir, kuruşla saklanır. Alındı kutusunu çalışan kendisi işaretler. Ödeyen ya da tutar değişirse işaret kalkar.
-- Bu alan yalnız bugün fiziken alınan nakit içindir. Ödeme sözü, havale veya kart işlemi burada bildirilmez. Sunucu parayı alan kişiyi oturumdan belirler. Ödeyen adı serbest metindir. Müşteri rehberi açılmaz ve otomatik cari eşleştirme yapılmaz.
-- Yönetici bildirimi tek tek inceler. Onay nakdin kasaya teslim edildiğini göstermez. Bu pilotta nakit teslimi ve mali kayıtlar mevcut SOLO sürecinde ayrıca takip edilir. Hata varsa yönetici gerekçeyle reddeder ve çalışan doğru tutarı yeniden bildirir. Kararlar olay geçmişinde tutulur.
-- Nakit bildirimi internet gerektirir. Ana ekranı yenileyip sonucu kontrol etmeden aynı parayı tekrar bildirmeyin. Aynı çalışan, gün, ödeyen adı ve tutar için ikinci etkin bildirim engellenir. Aynı tutarda gerçekten iki ödeme varsa ayrı kontrol gerekir. İsim farklı yazıldıysa veya iki kişi aynı tahsilatı bildirdiyse sistem her tekrarı saptayamaz.
-- Bu değişiklik canlıya kurulmamış pilotun başlangıç SQL dosyası içindir. Eski bir denemede oluşturulmuş tabloların üzerine uygulamayın. Boş, ayrı bir deneme ortamı kullanın.
+## Güvenlik ve işletim
 
-## Aşamalar ve geçiş koşulları
+- Yeni alan SOLO için ayrılmış Supabase projesinin özel solo_field şemasını kullanır. Başka projeye, şifreli merkezi kopyaya veya SOLO iş tablolarına erişim yoktur. Üyelik anahtarları saha kapsamındadır. Bu listeler bordro, cari veya filo ana verisinin yerini almaz.
+- Kimlik, etkin üyelik, cihaz oturumu, görev sahibi ve işlem yetkisi her komutta sunucuda denetlenir. İstemcinin tablolara doğrudan yetkisi yoktur. Realtime yalnız kişiye özel yenileme sayacı taşır. Açık sayfa görünür olduğunda ve her dakika yeniden kontrol eder. Telefon kapalıyken bildirim gönderilmez.
+- pilot.sql, team.sql ve requests.sql sırayla yalnız boş saha kurulumu için bir kere uygulanır. Pilot şemasını API’ye açmayın. Edge işlevi solo-field-activate için edge/activate.ts kullanılır. Oturum öncesi bu işlev kendi tek kullanımlık yetki kodunu doğrular. Yönetici kodunu sunucuda yalnız yetkili işletmeci üretir. Güvenli rastgele en az 24 baytın hex gösteriminin SHA-256 özeti, @owner hedefi ve kısa son kullanım tarihi ticket tablosuna eklenir. Kodun kendisi, oturumlar ve hizmet anahtarları repoya, URL’ye veya günlük çıktısına yazılmaz. Yönetici cihaz kaybında operatör ilgili üyeliği kapatır, bekleyen biletleri iptal eder ve sahibini doğrulayarak kodu yeniler.
+- Gün İstanbul saatindedir. Nakit, iş ve talepler tekrar gönderim ve durum kontrolünden geçer. Belirsiz ağ sonucunda önce listeyi yenileyin. Aynı kişinin aynı gündeki eşit tutarlı ikinci masrafı veya aynı kaynaktan aynı araca aynı litre ikinci teslimatı inceleme gerektirir. Ayrı talepler günde kişi başı 50 ile sınırlıdır.
+- İstemci fotoğrafı JPEG olarak yeniden kodlar ve 280 kB altında tutar. Fotoğraf yalnız ayrı yetkili istekte indirilir. Toplam 120 MB fotoğraf sınırı vardır. Sonuçlanan ek talepler yaklaşık 30 gün görünür. Bu süre otomatik silme veya yedekleme süresi değildir. SOLO yerel yedeği bu ayrı alanı içermez.
+- Çevrimdışı kuyruk yalnız açık oturumdaki iş bildirimleri içindir. İlk giriş ve yeniden açılışta görevleri almak için ağ gerekir. Çalışanlar farklı hesap kullanır. İş kuyruğu IndexedDB’de, oturum tarayıcıda tutulur. Önbellekte yalnız statik kabuk vardır. Kuyruk ayrıca şifrelenmez. Kilitli ve kişiye ait cihaz kullanın. Tarayıcı verilerini temizlemeyin.
+- /ekip/ ayrı çalışma kapsamı, önbellek ve veri anahtarları kullanır. GitHub Pages alanı SOLO ile aynı web kökenindedir. Dizinler tarayıcı güvenlik sınırı sağlamaz. Bu kökendeki tüm yayın yetkilerini kısıtlayın. Yetki ihlali şüphesinde erişimi durdurun, oturumları iptal edin ve kayıtları inceleme için koruyun.
+- Gerçek çalışan bilgileri kullanılmadan önce veri sorumlusu aydınlatma, yurt dışı aktarım ve barındırma şartlarını (Londra), erişim, yedekleme, saklama ve silme planını değerlendirmelidir. Ücretsiz servis sürekliliği garanti edilmez.
 
-| Aşama | Yapılacak kontrol | Sonraki aşamaya geçiş |
-|---|---|---|
-| Yerel prova | Yapay test kayıtları, iki çalışan, yönetici ve izinsiz hesap. Yetkiler, düzeltme, kesinti ve tekrarlı gönderim | Başkasının verisini okuma, mükerrer bildirim ve muhasebe hareketi sıfır |
-| Ayrı test ortamı | Supabase Auth, PostgREST ve Realtime ile iki fiziksel Android telefon ve yönetici tarayıcısı. Wi-Fi, mobil veri, ekran kilidi, oturum süresi, yetki iptali, yeniden açılış ve veri geri yükleme | 20 çevrimiçi denemede en az 19'u 5 saniye içinde görünür. Her kesintiden sonra bildirim kimliği başına tek sonuç. Yetki iptalinden sonra sunucudan veri alınamaz |
-| 1 ve 2. gün | İki personel sefer ve saat toplamlarını normal yöntemle paralel bildirir | Her akşam her görev için durum açıklanır |
-| 3–6. gün | Düzeltmeler, sahadaki bağlantı kesintileri ve günlük kapanış takibi | Açıklanamayan fark ve kayıp sıfır. Geciken iletiler ayrıca incelenir |
-| 7. gün | Yönetici normal kayıtlarla karşılaştırır ve ekibi dinler | Yetki ihlali, kayıp, mükerrer kayıt ve açıklanamayan fark yoksa önce beş, sonra yaklaşık on kişiye kademeli geçiş değerlendirilir |
+## Geliştirici denetimi
 
-Yetki ihlalinde pilotu durdurun, üyeliği ve oturumları kapatın, kayıtları inceleme için koruyun. Eski yöntemle çalışmaya devam edin. Saha onayını SOLO'ya aktarma ileride ayrıca incelenmelidir. Kaynak kimliği, tekrar önleme ve ikinci yönetici kontrolü doğrulanmadan otomatik aktarım açılmaz.
-
-## Erişim ve veri sınırları
-
-- Uygulamanın giriş sayfası bir HTTPS adresinde bulunabilir. Bağlantıya sahip olmak yetki vermez. Her çalışana ayrı hesap verilir. Kayıt olma kapalıdır. Aynı kullanıcıyı veya parolayı ekip grubunda paylaşmayın. Yönetici yetkisi yalnız sunucudaki eşleştirmeden gelir.
-- Supabase Auth kimliği ile mevcut SOLO personel kimliği bire bir eşleştirilir. Araç zimmeti aranmaz. Pilot listesine eklenen bütün etkin araçlar herkese açıktır. Bir çalışan başka çalışanın şantiyesini veya bildirimlerini göremez. Araç seçimi sürüş yetkisi veya mesleki yeterlilik onayı vermez. Filo ve personel durumu değişirse pilot listesi ayrıca güncellenir. Eski görevin sahibini değiştirmeyin.
-- Veriler özel şemada tutulur. Uygulama rollerinin tabloya doğrudan erişimi yoktur. Yetki kontrolü her komutta yapılır. Realtime yalnız alıcı kimliği ve değişiklik sayacı taşır. Açık ekran bağlantı yenilendiğinde ve dakikada bir de kontrol eder. Kapalı telefona bildirim gönderilmez.
-- Sunucu günün tarihini İstanbul saatinde belirler. Her görev, araç ve gün için tek toplam tutulur. Aynı komut kimliği ve içerik önceki sonucu döndürür. Çelişen içerik ve eski sürüm reddedilir. Sonuç geçmişi görev bildirimlerinden ayrı olay tablosundadır.
-- Oturum sekmeye, bekleyen gönderimler o tarayıcıdaki hesap kimliğine bağlıdır. Açık görevde kesinti sırasında gönderim kuyruğa alınır. İlk giriş ve yeniden açılışta görev yükleme için ağ gerekir. Cihazdaki bekleyen veri uygulama tarafından ayrıca şifrelenmez. Kişisel ekran kilitli cihaz kullanın. Çıkış, kuyruğu silmez. Tarayıcı depolamasını temizlemek gönderilmemiş bilgiyi kaybettirir.
-- Erişim iptalinde yönetici ilgili üyeliği solo_field.access içinde enabled=false yapar ve Auth oturumlarını kapatır. Yeni çağrı reddedilir. Çevrimdışı açık ekrandaki eski bilgiler ve bekleyen kopyalar uzaktan silinemez. Cihaz tesliminde kuyruk ve tarayıcı verisi kontrol edilir.
-- Gerçek kullanımdan önce kurumun veri sorumlusu erişim, KVKK aydınlatması, barındırma bölgesi ve aktarım şartları, saklama süresi, yedekleme ve silme planını onaylamalıdır. Bu sürüm otomatik silme yapmaz. Ücret ve kapasite sınırları pilot öncesi kontrol edilir.
-
-## Teknik prova
-
-Node 24, Python 3, Playwright 1.62 ve Chromium gerekir. Komutları saha klasöründe çalıştırın.
+Node 24, Python 3, Playwright ve Chromium ile saha dizininde çalıştırın.
 
 ```sh
 npm ci
@@ -58,20 +46,8 @@ npm test
 python3 -m venv /tmp/solo-saha
 /tmp/solo-saha/bin/pip install playwright==1.62.0
 CHROMIUM=/usr/bin/chromium /tmp/solo-saha/bin/python tests/mobile.py
-npm audit
+node release.mjs
+git diff --exit-code -- ../ekip
 ```
 
-Tarayıcı deneyi 360 × 800 çözünürlükte dört ayrı oturum açar. Ekran görüntüleri dist/evidence altına yazılır. Gerçek PostgreSQL kuralları PGlite içinde çalışır. Auth, PostgREST ve Realtime için yalnız yerel test sunucusu kullanılır. PGlite tek bağlantılı olduğundan bağımsız sunucu oturumları arasındaki yarış ayrıca test edilmelidir. Test sunucusu ve test derlemesi yayımlanmaz.
-
-## Ayrı test kurulumu
-
-1. Yalnız yetkilendirilmiş ve izole bir SOLO deneme projesinde kullanıcı kaydını ve anonim girişi kapatın. PostgREST'e solo_field şemasını açmayın. Realtime yayını için yalnız public.solo_field_signal gereklidir. Mevcut canlı sistemin migration dizini bu paketi çalıştırmaz.
-2. Önce db/pilot.sql dosyasını boş pilotta bir kez uygulayın. SQL aynı adlı nesneler varsa durur. Deneme hesaplarını yönetici üzerinden oluşturun, doğrulayın ve her hesaba bağımsız giriş imkânı tanımlayın. Parola kurtarma ve davet bağlantısı bu istemcide uygulanmadı.
-3. tests/roster.json örneğindeki sentetik UUID ve tarihleri test ortamı ile eşleştirin. İlgili personel, araç, müşteri ve şantiye için yalnız listelenen alanları alın. Müşteri eşleştirmesi için ana firma bağlantılarını ve şantiyenin müşteri kimliğini koruyun. Görevsiz denemede tasks alanına boş liste verilebilir. Tam yedeği kullanmayın. Girdi ve çıktıyı depoya eklemeyin. Aşağıdaki komut yalnız SQL üretir. Çıktıyı yönetici inceler. Mevcut üyeliklerin üzerine yazmaz.
-
-```sh
-node provision.mjs < tests/roster.json
-```
-
-4. FIELD_URL ve FIELD_PUBLISHABLE_KEY ortam değişkenlerini ayrı test projesinden verip npm run build çalıştırın. İstemciye yönetici veya service_role anahtarı konulmaz. Yalnız dist/app içeriği, ana SOLO ile aynı tarayıcı depolamasını paylaşmayan ayrı HTTPS kökünde kullanılır. Barındırma katmanında çerçeve içine alınmayı engelleyin ve kaynak haritaları, ayar dosyaları ve test kodunu yayımlamayın. Vercel zorunlu değildir. Ticari iç kullanım için barındırma koşulları önceden doğrulanmalıdır.
-5. Önce takma adlı hesaplarla gerçek yetki, kesinti ve kurtarma sınamalarını tamamlayın. Bu taslak bir yayın talimatı veya canlı kabul kaydı değildir.
+Yerel testler geçici hesaplar ve PGlite kullanır. Ekran görüntüleri dist/evidence altındadır. release.mjs yalnız herkese açık proje adresi ve yayınlanabilir anahtarla statik dosyaları üretir. Yeni dağıtımda /ekip/ altındaki altı dosyanın özetlerini kontrol edin. SOLO çekirdeğine sürüm veya şema değişikliği gerekmez.

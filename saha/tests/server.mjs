@@ -15,9 +15,9 @@ const server=createServer(async(req,res)=>{
   try{
     if(req.method==='GET'){
       const name=path==='/'?'index.html':path.slice(1);
-      if(!['index.html','app.js','style.css','sw.js'].includes(name))return respond(404,{});
+      if(!['index.html','app.js','style.css','sw.js','manifest.webmanifest','ekip.svg'].includes(name))return respond(404,{});
       const file=await readFile(new URL(name,root));
-      res.setHeader('content-type',name.endsWith('html')?'text/html':name.endsWith('.css')?'text/css':'text/javascript');
+      res.setHeader('content-type',name.endsWith('webmanifest')?'application/manifest+json':name.endsWith('svg')?'image/svg+xml':name.endsWith('html')?'text/html':name.endsWith('.css')?'text/css':'text/javascript');
       return res.end(file);
     }
     let body='';for await(const bytes of req)body+=bytes;

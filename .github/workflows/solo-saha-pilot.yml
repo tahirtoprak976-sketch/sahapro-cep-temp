@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'saha/**'
+      - 'ekip/**'
       - '.github/workflows/solo-saha-pilot.yml'
 permissions:
   contents: read
@@ -22,6 +23,8 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci && npm test
+      - name: Validate public bundle
+        run: node release.mjs && git diff --exit-code -- ../ekip
       - name: Mobile Chromium with loopback-only disposable services
         run: |
           export CHROMIUM="$(command -v google-chrome)"
