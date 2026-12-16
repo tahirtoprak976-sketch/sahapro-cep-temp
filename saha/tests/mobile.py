@@ -47,6 +47,14 @@ try:
         for p in [boss,a,b]: has(p,'Canlı')
         assert 'Güney' not in a.inner_text('body') and 'Kuzey' not in b.inner_text('body')
         has(boss,'0 / 2')
+        click(boss,'Ekibi ve görevleri yönet')
+        for label in ['Personel','Araçlar','Müşteri','Şantiye','Görev']:
+            click(boss,label)
+            assert boss.evaluate('''() => {
+                const d=document.querySelector('#teamDialog');
+                return d.scrollWidth<=d.clientWidth && [...d.querySelectorAll('.tabs button')].every(b=>b.scrollWidth<=b.clientWidth&&b.clientHeight<=48);
+            }''')
+        click(boss,'Kapat')
         shot(a,'01-gorev')
         click(a,'Günlük toplamı bildir')
         assert not a.input_value('[name=vehicle]')
