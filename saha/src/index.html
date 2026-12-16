@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' NETWORK; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#102437">
+<link rel="icon" href="./ekip.svg"><link rel="manifest" href="./manifest.webmanifest">
+<title>SAHAPRO • Saha</title><link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script></head>
+<body>
+<header><div class="bar">
+<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#ffb134"/><path d="M6 11H20V23H6Z M20 15H26L31 20V23H20M8 26H30" fill="none" stroke="#102335" stroke-width="2.3"/><circle cx="12" cy="26" r="3" fill="#102335"/><circle cx="26" cy="26" r="3" fill="#102335"/></svg>
+<div><strong>SAHA<span>PRO</span></strong><small>SAHA • EKİP</small></div>
+<button id="logout" hidden>Çıkış</button></div></header>
+<main>
+<div id="session" hidden><span id="role"></span><button id="refresh">Yenile</button></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<form id="login" hidden>
+<p class="eyebrow">EKİP GİRİŞİ</p><h1>Günlük saha bildirimi</h1>
+<p id="intro">Sana özel tek kullanımlık cihaz kodunu yapıştır. Personel veya yönetici ekranın otomatik açılır.</p>
+<div id="codeEntry">
+<label>Cihaz kodu<input name="device" type="password" autocapitalize="off" autocomplete="one-time-code" spellcheck="false" maxlength="90" placeholder="Kodu buraya yapıştır"></label>
+<p class="date">Yalnız kişisel ve ekran kilitli bir telefonda kullan. Bu cihaz bağlı kalır.</p>
+</div>
+<div id="testEntry" hidden>
+<label>E-posta<input autocomplete="username" name="email" required type="email"></label>
+<label>Şifre<input autocomplete="current-password" name="password" required type="password"></label>
+</div><button class="primary">Telefonu bağla</button>
+</form>
+<section id="board"></section>
+<dialog id="requests" aria-label="Saha bildirimi"></dialog>
+<dialog id="teamDialog" aria-label="Saha yönetimi"></dialog>
+<dialog id="editor" aria-labelledby="title"><form id="action">
+<h2 id="title"></h2><div id="details"></div>
+<fieldset id="proposalFields" hidden disabled>
+<label>Müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
+<label>Şantiye<input name="place" autocomplete="off" maxlength="90" required placeholder="Şantiye veya konum adı"></label>
+<label>Yapılan iş<input name="activity" autocomplete="off" maxlength="90" required placeholder="Örn. temel kazısı"></label>
+</fieldset>
+<fieldset id="resolutionFields" hidden disabled>
+<label>Müşteri ve şantiye kararı<select name="mode" required>
+<option value="">Karar seç</option>
+<option value="existing">Kayıtlı şantiyeyle eşleştir</option>
+<option value="new_site">Yeni şantiye öner</option>
+<option value="new_customer">Yeni müşteri ve şantiye öner</option>
+</select></label>
+<label id="customerLabel">Kayıtlı müşteri<select name="customerId" required></select></label>
+<label id="siteLabel">Bu müşterinin şantiyesi<select name="siteId" required></select></label>
+<p class="note">Karar pilotta saklanır. SOLO’da müşteri, şantiye veya borç oluşturulmaz.</p>
+</fieldset>
+<div id="vehicleFields">
+<label>Kullandığın araç veya makine<select name="vehicle" required></select></label>
+<label>Birim<select name="unit" required></select></label>
+</div>
+<label id="number">Miktar<input name="quantity" inputmode="decimal" autocomplete="off" maxlength="10"></label>
+<label><span id="noteLabel"></span><textarea rows="2" maxlength="240" name="note"></textarea></label>
+<p id="error" role="alert"></p>
+<div class="actions"><button id="cancel" type="button">Vazgeç</button><button id="confirm" class="primary"></button></div>
+</form></dialog>
+<dialog id="cashDialog" aria-labelledby="cashTitle"><form id="cashForm" autocomplete="off">
+<h2 id="cashTitle"></h2><div id="cashDetails"></div>
+<div id="receiptFields">
+<label>Kimden aldın?<input name="payer" maxlength="90" placeholder="Müşteri veya firma adı"></label>
+<label>Elden alınan tutar (TL)<input name="amount" inputmode="decimal" maxlength="12" placeholder="Örn. 2500,50"></label>
+</div>
+<label id="reasonField">Ret nedeni<textarea name="feedback" rows="2" maxlength="240"></textarea></label>
+<p class="note">Bu bildirim kasa teslimi oluşturmaz. Cari ve banka kayıtlarını değiştirmez.</p>
+<label class="check"><input name="verified" type="checkbox" required><span id="cashCheck"></span></label>
+<p id="cashError" role="alert"></p>
+<div class="actions"><button type="button" id="cashCancel">Vazgeç</button><button class="primary" id="cashSend"></button></div>
+</form></dialog>
+<footer>İç kullanım · Saha onayı SOLO’da iş, maaş, puantaj veya kasa kaydı oluşturmaz.</footer>
+</main></body></html>

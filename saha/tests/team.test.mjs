@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {fixture,owner,driver,feed,stranger} from './fixture.mjs';
+test('only owner can invite, assign, disable, revoke and replace a phone',async t=>{
+ const {db,as,command}=await fixture();t.after(()=>db.close());
+ const admin=(op,params={})=>command(owner,{op,...params});
+ const {today:day,team}=await admin('feed');
+ assert.equal(team.length,2);
+ assert.equal((await command(driver,feed)).team,null);
+ for(const op of ['staff','vehicle','invite','assign','disable','party','site','cancel_invite','retire_vehicle'])
+  await assert.rejects(command(driver,{op,id:'TEST_PERSON_B'}),/ROLE/);
+ await assert.rejects(as(driver,"select solo_field.run('{}')"),/permission denied/);
+ await assert.rejects(as(driver,"select public.solo_field_activate('x',gen_random_uuid())"),/permission denied/);
+ const {id}=await admin('staff',{label:'TEST Üç'});
+ const {id:v}=await admin('vehicle',{label:'TEST Kamyon 03'});
+ const {id:c}=await admin('party',{label:'TEST C'});
+ const {id:site}=await admin('site',{label:'TEST S',party:c});
+ assert.ok((await command(driver,feed)).fleet.some(x=>x.id===v));
+ await admin('retire_vehicle',{id:v});
+ assert.ok(!(await command(driver,feed)).fleet.some(x=>x.id===v));
+ const issue=async()=>{
+   const {code}=await admin('invite',{id});
+   return [createHash('sha256').update(code).digest('hex'),randomUUID()];
+ };
+ const use=async (params)=>db.query('select public.solo_field_activate('+params.map((_,i)=>'$'+(i+1)).join(',')+')',params);
+ const canceled=await issue();await admin('cancel_invite',{id});
+ await assert.rejects(use(canceled),/TICKET/);
+ const code=await issue();
+ await use(code);
+ await assert.rejects(use(code),/TICKET/);
+ const session=randomUUID();
+ await db.query('insert into auth.sessions values ($1,$2)',[session,stranger]);
+ await assert.rejects(use([code[0],randomUUID(),stranger,session]),/TICKET/);
+ await use([...code,stranger,session]);
+ await assert.rejects(use(code),/TICKET/);
+ await assert.rejects(command(stranger,feed),/ACCESS/);
+ const read=async sid=>db.transaction(async tx=>{
+   await tx.exec('set local role authenticated');
+   await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[stranger,JSON.stringify({session_id:sid})]);
+   return (await tx.query("select public.solo_field_command('{ \"op\": \"feed\" }') result")).rows[0].result;
+ });
+ assert.equal((await read(session)).name,'TEST Üç');
+ const job={id,site,day,unit:'Saat',label:'Yükleme'};
+ await admin('assign',job);await assert.rejects(admin('assign',job),/CONFLICT/);
+ assert.equal((await read(session)).tasks.length,1);
+ await admin('disable',{id});await assert.rejects(read(session),/ACCESS/);
+ const re=await issue(), next=randomUUID();
+ await db.query('insert into auth.sessions values ($1,$2)',[next,stranger]);
+ await use(re);await use([...re,stranger,next]);
+ await assert.rejects(read(session),/ACCESS/);
+ assert.equal((await read(next)).tasks[0].site,'TEST S');
+});

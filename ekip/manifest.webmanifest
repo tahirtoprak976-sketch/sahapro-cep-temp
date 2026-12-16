@@ -1,0 +1,6 @@
+{
+  "id":"./", "start_url":"./", "scope":"./", "lang":"tr",
+  "name":"SAHAPRO Saha • Ekip", "short_name":"Saha Ekip",
+  "theme_color":"#102437","background_color":"#eff3f7","display":"standalone",
+  "icons":[{"src":"./ekip.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}
