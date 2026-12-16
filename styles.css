@@ -1376,3 +1376,12 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
 
 /* Compact mobile owner home; details live in their own workspaces. */
 .home-periods,.home-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-periods .btn,.home-actions .btn{min-height:44px;white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center}.home-priority{display:block;padding:12px 0;border-bottom:1px solid var(--border);color:inherit;text-decoration:none}.home-priority small{display:block;color:var(--muted);margin:4px 0}.home-priority span{display:block;color:var(--accent);font-size:13px}.home-day .statgrid{margin-top:8px}.executive-home summary,.home-day a,.finance-text-link{min-height:44px}.finance-net-details{margin-top:12px}.finance-net-details .kv{font-variant-numeric:tabular-nums}
+/* Keep mobile finance navigation within the existing density budget without hiding
+   balances, warnings or actions; minimum touch target sizes stay unchanged. */
+@media(max-width:600px){
+  .finance-workspace .finance-actions{margin-bottom:14px}
+  .finance-workspace :is(.finance-panel,.finance-overview){margin-bottom:8px}
+  .finance-workspace .finance-stat{padding:8px 12px}
+  .finance-workspace .finance-task{padding-top:6px;padding-bottom:6px}
+  .finance-workspace .finance-caption{margin-top:2px;margin-bottom:2px}
+}
