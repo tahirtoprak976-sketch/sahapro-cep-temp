@@ -19,7 +19,7 @@ export function remoteBillingPlan(value,data,options={}){
  const p=readRemoteBilling(value,options),work=[...(data.work_records||[])],writes=[],reused=[];
  for(const r of p.rows){const parent=work.find(w=>w.id===r.source.id&&isActive(w));if(!parent||stableStringify(billingScope(parent))!==stableStringify(r.source))fail('Fiziksel kaynak değişmiş veya silinmiş; ek bedel yazılmadı');
   // A previously separate legacy customer fee must be linked explicitly, not billed twice.
-  if(work.some(w=>isActive(w)&&!isBillingOnly(w)&&w.customer_id===r.customer_id&&['date','vehicle_id','personnel_id'].every(k=>(w[k]??null)===(parent[k]??null))))fail('Aynı kapsamda mevcut müşteri kaydı var; ikinci bedel yerine mevcut kaydı inceleyin');
+  if(work.some(w=>isActive(w)&&!isBillingOnly(w)&&w.customer_id===r.customer_id&&['date','vehicle_id'].every(k=>(w[k]??null)===(parent[k]??null))&&(!w.personnel_id||!parent.personnel_id||w.personnel_id===parent.personnel_id)))fail('Aynı kapsamda mevcut müşteri kaydı var; ikinci bedel yerine mevcut kaydı inceleyin');
   const plan=createBillingPlan({...data,work_records:work},{...r,physical_work_id:parent.id,source_stamp:billingStamp(parent)});
   if(plan.existing)reused.push(plan.existing.id);else{work.push(plan.record);writes.push(plan.record);}
  }

@@ -178,7 +178,7 @@
     "js/pdf-templates.js": "00585539706ddc460cc92e968b2202efa550453af8b545c2cb4e95bba54eb549",
     "js/invoiced-work-core.js": "c2fc2bf41a0e0291c45b8afc37c334dfe62679927badc7ba3aa03781c950b1dc",
     "js/invoiced-work-db.js": "cafb2e371a736cf74372a53032e62b0ae80606405d8c70999fff764c51133740",
-    "js/remote-work-billing-core.js": "5bff52412db97c56132ebf2b03d3f03e0817399094bd56b1d4bf5cf53af1f436",
+    "js/remote-work-billing-core.js": "e0fa44fa58d887ac157cf92227cc69d39f8ec7f8733ae56888e9cf47c4f33294",
     "js/remote-work-billing-db.js": "3fbc7e7af5aea4931f7207db168e4b78685f0092a959c092e8100a8ecbae7223"
   }
 }
