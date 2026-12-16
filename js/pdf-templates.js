@@ -1,6 +1,7 @@
 // Document presentation only: never calculates, changes, or persists business data.
 const profile = (code, category, subtitle, identity, detail, groups = []) => ({code, category, subtitle, identity, detail, groups});
 export const PDF_TEMPLATES = {
+  reconciliation: profile('MT', 'MUTABAKAT', 'Fiyatsız iş ve miktar dökümü', 'Mutabakat ve Dönem Bilgileri', 'Çalışma Kalemleri'),
   work: profile('IS', 'OPERASYON', 'Saha çalışma kaydı', 'İş ve Saha Bilgileri', 'Çalışma Kalemleri', [['Çalışma ve Miktar', /iş tür|yapılan iş|miktar|birim$|malzeme|sefer|saat|mola|başlangıç saati|bitiş saati/i], ['Fiyatlandırma', /fiyat|kdv|tutar/i]]),
   slip: profile('FS', 'OPERASYON', 'Hizmet ve teslim kaydı', 'Teslim ve İş Bilgileri', 'Gerçekleşen Hizmetler'),
   quote: profile('TK', 'TİCARİ', 'Hizmet ve fiyat teklifi', 'Teklif ve Muhatap Bilgileri', 'Teklif Kalemleri'),

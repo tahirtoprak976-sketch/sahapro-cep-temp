@@ -1152,7 +1152,7 @@ async function hakedisDetail(ctx, id) {
     const pdf = await import("./pdf.js");
     const d=await db.dumpAll(),{customerLedgerMovements,customerBalances}=await import('./collect-core.js');
     const collected=-customerLedgerMovements(d,h.customer_id).filter(m=>m.type==='Tahsilat').reduce((sum,m)=>sum+Number(m.amount),0);
-    await pdf.hakedisPdf(h, names,{account:{collected,balance:customerBalances(d).bal[h.customer_id]||0}});
+    await pdf.hakedisPdf(h, names,{data:d,account:{collected,balance:customerBalances(d).bal[h.customer_id]||0}});
   });
   let exportingUnpriced=false;
   qs('[data-unpriced]',root).onclick=async()=>{

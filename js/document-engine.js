@@ -242,6 +242,12 @@ export async function buildDocument(input) {
     }y+=9;
   }
   for(const section of spec.sections){
+    if(section.keepWithSignatures===true&&section.text&&spec.signatures?.length&&!signaturesRendered){
+      const gap=20,width=(contentWidth-gap*(spec.signatures.length-1))/spec.signatures.length;
+      const signatureHeight=Math.max(...spec.signatures.map(s=>wrap(typeof s==='string'?s:s.label,width,9,fb).length))*12+(land?34:65);
+      const size=section.layout==='notice'?8.5:9;
+      ensure(wrap(section.text,contentWidth,size,f).length*(size+5)+6+signatureHeight);
+    }
     // Yan yana imza kutuları: [{label, image (Blob|null), name, at}] — imza yoksa boş kutu (ıslak imza için)
     if(section.signs?.length){
       const n=section.signs.length,gap=20,w=(contentWidth-gap*(n-1))/n,boxH=78,h=boxH+58;
