@@ -90,6 +90,7 @@ function render(s){
   board.append(stats);
   if(manager){
     board.append(button('Ekibi ve görevleri yönet',()=>showTeam(s,{rpc,sync,active:()=>current===s,explain}),'manage'));
+    if(!s.data.team.length)board.append(text('p','İlk kurulum için önce personel ve araç ekle. Sonra her çalışana kendi cihaz kodunu ver.','note'));
     const scheduled=tasks.filter(a=>a.starts<=today&&today<=a.ends);
     const missing=scheduled.filter(a=>!reports.some(r=>r.task===a.id&&r.day===today));
     const daily=text('div','','daily');

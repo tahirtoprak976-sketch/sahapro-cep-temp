@@ -128,13 +128,21 @@ export function showRequests(board,s,{rpc,sync,explain,requests}){
       if(['receipt','expense','fault','fuel'].includes(kind)){
         photo=field('imageFile','Fotoğraf'+(kind==='receipt'?'':' (isteğe bağlı)'),'file');
         photo.required=kind==='receipt';photo.accept='image/jpeg,image/png,image/webp';
-        preview=el('img');preview.alt='Gönderilecek fotoğraf';preview.hidden=true;form.append(preview);
+        photo.className='pickFile';
+        const choose=el('span','Fotoğraf çek veya seç','pickPhoto');
+        photo.parentElement.append(choose);
+        const remove=button('Fotoğrafı kaldır',()=>{
+          photo.value='';preview.removeAttribute('src');preview.hidden=remove.hidden=true;
+          choose.textContent='Fotoğraf çek veya seç';
+        });
+        preview=el('img','','previewPhoto');preview.alt='Gönderilecek fotoğraf';preview.hidden=remove.hidden=true;
+        form.append(preview,remove);
         photo.onchange=async()=>{
-          preview.hidden=true;err.textContent='';
+          preview.hidden=remove.hidden=true;err.textContent='';choose.textContent='Fotoğraf çek veya seç';
           const file=photo.files[0];if(!file)return;
           try{
             const data=await jpeg(file);
-            if(photo.files[0]===file){preview.src='data:image/jpeg;base64,'+data;preview.hidden=false;}
+            if(photo.files[0]===file){preview.src='data:image/jpeg;base64,'+data;preview.hidden=remove.hidden=false;choose.textContent='Fotoğrafı değiştir';}
           }catch(e){if(photo.files[0]===file){photo.value='';err.textContent=explain(e);}}
         };
       }

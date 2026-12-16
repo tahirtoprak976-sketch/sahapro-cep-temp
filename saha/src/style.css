@@ -74,3 +74,8 @@ button.manage{width:100%;background:#1b4c67;color:white;margin:14px 0 0}
 .filters button{padding:8px;color:#244961;background:white;border:1px solid #ccd9e2}
 .filters [aria-pressed=true]{color:white;background:#184c67}
 @media(max-width:359px){.filters{grid-template-columns:1fr 1fr}.filters select{grid-column:span 2}}
+
+.pickPhoto{display:block;padding:12px 8px;background:#ebf2f8;color:#20425f;border:1px dashed #85a5bf;border-radius:12px;text-align:center;margin-top:5px;cursor:pointer}
+#requests input.pickFile{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;border:0;margin:0}
+.pickFile:focus-visible+.pickPhoto{outline:3px solid #1666ad}
+#requests .previewPhoto{max-height:24dvh;object-fit:contain;background:#f1f4f8}

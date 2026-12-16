@@ -10,7 +10,7 @@ if(!test && (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publisha
  throw Error('FIELD_URL ve yalnızca yayınlanabilir FIELD_PUBLISHABLE_KEY gerekli');
 const dir=test?'dist/test':'dist/app';
 await mkdir(dir,{recursive:true});
-await build({entryPoints:['src/app.js'],bundle:true,minify:true,format:'esm',outfile:dir+'/app.js',
+await build({entryPoints:['src/app.js'],bundle:true,minify:true,format:'esm',supported:{'template-literal':false},outfile:dir+'/app.js',
  define:{FIELD_TEST:String(test),FIELD_URL:JSON.stringify(url),FIELD_KEY:JSON.stringify(key)}});
 const files=['style.css','manifest.webmanifest','ekip.svg'];
 for(const name of files)await copyFile('src/'+name,dir+'/'+name);
