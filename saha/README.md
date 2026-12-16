@@ -1,0 +1,61 @@
+# SAHAPRO SOLO • Personel saha pilotu
+
+**Karar** — Bir yönetici, bir kamyon şoförü ve bir operatörle yedi günlük karşılaştırma yapın. Mevcut iş girişini bu hafta aynen sürdürün. Pilotta onaylanan kayıtlar ayrı kalır. SOLO'nun iş, yakıt, müşteri, kasa, banka, ücret ve puantaj kayıtlarına yazma bağlantısı yoktur.
+
+## Bir vardiya nasıl geçer?
+
+1. Yönetici sabah personel, zimmetli araç, şantiye, faaliyet, birim ve geçerli tarihleri kontrol eder. Pilotun ilk görevleri kurulumda tanımlanır. Bu sürümde yönetici ekranından yeni görev açılmaz.
+2. Çalışan kendi hesabıyla girer. Her görev için vardiya sonunda **o günün toplamını** gönderir. Dört seferin ardından bir sefer daha yapıldıysa düzeltme alanına 5 yazılır. Makinenin bildirilen saati personel çalışma süresi yerine geçmez.
+3. Çalışan ekranında “Telefonda bekliyor” yazıyorsa yönetici henüz görmemiş olabilir. Bağlantı döndüğünde aynı hesapla açık sayfada eşitleme yapılır. “Onay bekliyor” bildirimin sunucuya ulaştığını gösterir.
+4. Yönetici günün eksik görevlerini ve tüm inceleme listesini kontrol eder. Düzeltme isteğinde gerekçe yazar. Çalışan aynı bildirimi yeniden sunar. Yanlış miktarda düzeltme isteyin. Onay ve ret bu pilotta son karardır. Karar öncesi gün ve miktar tekrar gösterilir.
+5. Akşam yönetici sonuçları normal iş kayıtlarıyla karşılaştırır. Eksik bildirim devamsızlık veya sıfır faaliyet sayılmaz. Saha notuna ücret, kimlik, telefon, sağlık bilgisi, müşteri sırrı veya parola yazılmaz.
+
+## Aşamalar ve geçiş koşulları
+
+| Aşama | Yapılacak kontrol | Sonraki aşamaya geçiş |
+|---|---|---|
+| Yerel prova | Yapay test kayıtları, iki çalışan, yönetici ve izinsiz hesap. Yetkiler, düzeltme, kesinti ve tekrarlı gönderim | Başkasının verisini okuma, mükerrer bildirim ve muhasebe hareketi sıfır |
+| Ayrı test ortamı | Supabase Auth, PostgREST ve Realtime ile iki fiziksel Android telefon ve yönetici tarayıcısı. Wi-Fi, mobil veri, ekran kilidi, oturum süresi, yetki iptali, yeniden açılış ve veri geri yükleme | 20 çevrimiçi denemede en az 19'u 5 saniye içinde görünür. Her kesintiden sonra bildirim kimliği başına tek sonuç. Yetki iptalinden sonra sunucudan veri alınamaz |
+| 1 ve 2. gün | Şoför sefer ve operatör saat toplamını normal yöntemle paralel bildirir | Her akşam her görev için durum açıklanır |
+| 3–6. gün | Düzeltmeler, sahadaki bağlantı kesintileri ve günlük kapanış takibi | Açıklanamayan fark ve kayıp sıfır. Geciken iletiler ayrıca incelenir |
+| 7. gün | Yönetici normal kayıtlarla karşılaştırır ve ekibi dinler | Yetki ihlali, kayıp, mükerrer kayıt ve açıklanamayan fark yoksa önce beş, sonra yaklaşık on kişiye kademeli geçiş değerlendirilir |
+
+Yetki ihlalinde pilotu durdurun, üyeliği ve oturumları kapatın, kayıtları inceleme için koruyun. Eski yöntemle çalışmaya devam edin. Saha onayını SOLO'ya aktarma ileride ayrıca incelenmelidir. Kaynak kimliği, tekrar önleme ve ikinci yönetici kontrolü doğrulanmadan otomatik aktarım açılmaz.
+
+## Erişim ve veri sınırları
+
+- Uygulamanın giriş sayfası bir HTTPS adresinde bulunabilir. Bağlantıya sahip olmak yetki vermez. Her çalışana ayrı hesap verilir. Kayıt olma kapalıdır. Aynı kullanıcıyı veya parolayı ekip grubunda paylaşmayın. Yönetici yetkisi yalnız sunucudaki eşleştirmeden gelir.
+- Supabase Auth kimliği ile mevcut SOLO personel kimliği bire bir eşleştirilir. Araç ve şantiye etiketleri göreve kopyalanır. Değişiklikler kendiliğinden eşitlenmez. Zimmet veya personel durumu değiştiğinde erişim elle gözden geçirilir. Eski görevin sahibini değiştirmeyin.
+- Veriler özel şemada tutulur. Uygulama rollerinin tabloya doğrudan erişimi yoktur. Yetki kontrolü her komutta yapılır. Realtime yalnız alıcı kimliği ve değişiklik sayacı taşır. Açık ekran bağlantı yenilendiğinde ve dakikada bir de kontrol eder. Kapalı telefona bildirim gönderilmez.
+- Sunucu günün tarihini İstanbul saatinde belirler. Her görev ve gün için tek toplam tutulur. Aynı komut kimliği ve içerik önceki sonucu döndürür. Çelişen içerik ve eski sürüm reddedilir. Sonuç geçmişi görev bildirimlerinden ayrı olay tablosundadır.
+- Oturum sekmeye, bekleyen gönderimler o tarayıcıdaki hesap kimliğine bağlıdır. Açık görevde kesinti sırasında gönderim kuyruğa alınır. İlk giriş ve yeniden açılışta görev yükleme için ağ gerekir. Cihazdaki bekleyen veri uygulama tarafından ayrıca şifrelenmez. Kişisel ekran kilitli cihaz kullanın. Çıkış, kuyruğu silmez. Tarayıcı depolamasını temizlemek gönderilmemiş bilgiyi kaybettirir.
+- Erişim iptalinde yönetici ilgili üyeliği solo_field.access içinde enabled=false yapar ve Auth oturumlarını kapatır. Yeni çağrı reddedilir. Çevrimdışı açık ekrandaki eski bilgiler ve bekleyen kopyalar uzaktan silinemez. Cihaz tesliminde kuyruk ve tarayıcı verisi kontrol edilir.
+- Gerçek kullanımdan önce kurumun veri sorumlusu erişim, KVKK aydınlatması, barındırma bölgesi ve aktarım şartları, saklama süresi, yedekleme ve silme planını onaylamalıdır. Bu sürüm otomatik silme yapmaz. Ücret ve kapasite sınırları pilot öncesi kontrol edilir.
+
+## Teknik prova
+
+Node 24, Python 3, Playwright 1.62 ve Chromium gerekir. Komutları saha klasöründe çalıştırın.
+
+```sh
+npm ci
+npm test
+python3 -m venv /tmp/solo-saha
+/tmp/solo-saha/bin/pip install playwright==1.62.0
+CHROMIUM=/usr/bin/chromium /tmp/solo-saha/bin/python tests/mobile.py
+npm audit
+```
+
+Tarayıcı deneyi 360 × 800 çözünürlükte dört ayrı oturum açar. Ekran görüntüleri dist/evidence altına yazılır. Gerçek PostgreSQL kuralları PGlite içinde çalışır. Auth, PostgREST ve Realtime için yalnız yerel test sunucusu kullanılır. PGlite tek bağlantılı olduğundan bağımsız sunucu oturumları arasındaki yarış ayrıca test edilmelidir. Test sunucusu ve test derlemesi yayımlanmaz.
+
+## Ayrı test kurulumu
+
+1. Yalnız yetkilendirilmiş ve izole bir SOLO deneme projesinde kullanıcı kaydını ve anonim girişi kapatın. PostgREST'e solo_field şemasını açmayın. Realtime yayını için yalnız public.solo_field_signal gereklidir. Mevcut canlı sistemin migration dizini bu paketi çalıştırmaz.
+2. Önce db/pilot.sql dosyasını boş pilotta bir kez uygulayın. SQL aynı adlı nesneler varsa durur. Deneme hesaplarını yönetici üzerinden oluşturun, doğrulayın ve her hesaba bağımsız giriş imkânı tanımlayın. Parola kurtarma ve davet bağlantısı bu istemcide uygulanmadı.
+3. tests/roster.json örneğindeki sentetik UUID ve tarihleri test ortamı ile eşleştirin. İlgili personel, araç ve şantiye için yalnız listelenen alanları alın. Tam yedeği kullanmayın. Girdi ve çıktıyı depoya eklemeyin. Aşağıdaki komut yalnız SQL üretir. Çıktıyı yönetici inceler. Mevcut üyeliklerin üzerine yazmaz.
+
+```sh
+node provision.mjs < tests/roster.json
+```
+
+4. FIELD_URL ve FIELD_PUBLISHABLE_KEY ortam değişkenlerini ayrı test projesinden verip npm run build çalıştırın. İstemciye yönetici veya service_role anahtarı konulmaz. Yalnız dist/app içeriği, ana SOLO ile aynı tarayıcı depolamasını paylaşmayan ayrı HTTPS kökünde kullanılır. Barındırma katmanında çerçeve içine alınmayı engelleyin ve kaynak haritaları, ayar dosyaları ve test kodunu yayımlamayın. Vercel zorunlu değildir. Ticari iç kullanım için barındırma koşulları önceden doğrulanmalıdır.
+5. Önce takma adlı hesaplarla gerçek yetki, kesinti ve kurtarma sınamalarını tamamlayın. Bu taslak bir yayın talimatı veya canlı kabul kaydı değildir.

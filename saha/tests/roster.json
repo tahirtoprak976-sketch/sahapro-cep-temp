@@ -1,0 +1,16 @@
+{
+  "managerUid":"00000000-0000-4000-8000-000000000001",
+  "workers":[
+    {"uid":"00000000-0000-4000-8000-000000000002","personnelId":"TEST_PERSON_A"},
+    {"uid":"00000000-0000-4000-8000-000000000003","personnelId":"TEST_PERSON_B"}
+  ],
+  "tasks":[
+    {"id":"00000000-0000-4000-8000-000000000005","personnelId":"TEST_PERSON_A","vehicleId":"TEST_V1","siteId":"TEST_SITE_1","activity":"Hafriyat nakliyesi","unit":"Sefer","starts":"2026-12-14","ends":"2026-12-20"},
+    {"id":"00000000-0000-4000-8000-000000000006","personnelId":"TEST_PERSON_B","vehicleId":"TEST_V2","siteId":"TEST_SITE_2","activity":"Kazı","unit":"Saat","starts":"2026-12-14","ends":"2026-12-20"}
+  ],
+  "data":{
+    "personnel":[{"id":"TEST_PERSON_A","name":"TEST Şoför"},{"id":"TEST_PERSON_B","name":"TEST Operatör"}],
+    "vehicles":[{"id":"TEST_V1","name":"Kamyon 01","assignee_id":"TEST_PERSON_A"},{"id":"TEST_V2","name":"Makine 02","assignee_id":"TEST_PERSON_B"}],
+    "sites":[{"id":"TEST_SITE_1","name":"Kuzey Şantiyesi"},{"id":"TEST_SITE_2","name":"Güney Şantiyesi"}]
+  }
+}

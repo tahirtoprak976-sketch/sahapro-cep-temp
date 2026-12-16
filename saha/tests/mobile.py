@@ -1,0 +1,106 @@
+"""Temporary local logins, real browser storage & HTTP clients, no external service."""
+from pathlib import Path
+import os
+from subprocess import Popen, run, PIPE
+from playwright.sync_api import sync_playwright, expect
+
+root=Path(__file__).resolve().parents[1]
+os.chdir(root)
+out=Path(os.environ.get('FIELD_PROOF',root/'dist/evidence'))
+out.mkdir(parents=True,exist_ok=True)
+run(['node','build.mjs','--test'],check=True)
+server=Popen(['node','tests/server.mjs'],stdout=PIPE,text=True)
+try:
+    assert server.stdout.readline().strip()=='TEST READY'
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+        errors=[]
+        def start(name):
+            ctx=browser.new_context(viewport={'width':360,'height':800},is_mobile=True,has_touch=True,timezone_id='Europe/Istanbul',locale='tr-TR')
+            p=ctx.new_page()
+            p.set_default_timeout(6500)
+            p.on('pageerror',lambda e:errors.append(str(e)))
+            p.goto('http://127.0.0.1:3172/')
+            login(p,name)
+            return p
+        def login(p,name):
+            p.fill('[name=email]',name+'@example.test')
+            p.fill('[name=password]','TEST-only')
+            p.click('#login button')
+        def shot(p,name):
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            p.screenshot(path=out/(name+'.png'),full_page=True)
+        def click(p,title):
+            p.get_by_role('button',name=title,exact=True).first.click()
+        def has(p,txt):
+            expect(p.locator('body')).to_contain_text(txt,timeout=8500)
+        no=start('uninvited')
+        has(no,'erişimi kapalı')
+        assert not no.locator('article').count()
+        boss=start('manager')
+        a=start('driver')
+        b=start('operator')
+        for p in [boss,a,b]: has(p,'Canlı')
+        assert 'Güney' not in a.inner_text('body') and 'Kuzey' not in b.inner_text('body')
+        has(boss,'0 / 2')
+        shot(a,'01-gorev')
+        click(a,'Günlük toplamı bildir')
+        a.fill('[name=quantity]','2,5')
+        a.click('#confirm')
+        has(a,'Miktar seçilen birime uygun değil')
+        a.fill('[name=quantity]','4')
+        a.fill('[name=note]','Son sefer depo teslimi')
+        a.click('#confirm')
+        has(boss,'4 Sefer')
+        has(a,'Onay bekliyor')
+        assert '4 Sefer' not in b.inner_text('body')
+        has(boss,'1 / 2')
+        shot(boss,'02-inceleme')
+        click(boss,'Düzeltme iste')
+        boss.fill('[name=note]','Depo teslimi dahil toplamı teyit et.')
+        boss.click('#confirm')
+        has(a,'Depo teslimi dahil toplamı teyit et.')
+        shot(a,'03-duzeltme')
+        click(a,'Bildirimi düzelt')
+        a.fill('[name=quantity]','5')
+        a.click('#confirm')
+        has(boss,'5 Sefer')
+        click(boss,'Onayla')
+        boss.click('#confirm')
+        has(a,'Onaylandı')
+        shot(a,'04-onay')
+        print('PASS · sign-in scope, real-time hints, review, correction and acceptance',flush=True)
+        b.evaluate('async()=>await navigator.serviceWorker.ready')
+        b.context.set_offline(True)
+        has(b,'Çevrimdışı')
+        click(b,'Günlük toplamı bildir')
+        b.fill('[name=quantity]','7,5')
+        b.click('#confirm')
+        has(b,'Telefonda bekliyor')
+        shot(b,'05-cevrimdisi')
+        assert '7,5 Saat' not in boss.inner_text('body')
+        b.reload()
+        b.context.set_offline(False)
+        b.evaluate("window.dispatchEvent(new Event('online'))")
+        has(boss,'7,5 Saat')
+        has(b,'7,5 Saat')
+        assert boss.locator('article').count()==2
+        assert 'Güney' not in a.inner_text('body')
+        click(boss,'Reddet')
+        boss.fill('[name=note]','Görev başka güne ait.')
+        boss.click('#confirm')
+        has(b,'Görev başka güne ait.')
+        has(boss,'2 / 2')
+        shot(boss,'06-sonuc')
+        click(a,'Çıkış')
+        expect(a.locator('#login')).to_be_visible()
+        assert 'Kuzey' not in a.inner_text('body')
+        login(a,'operator')
+        has(a,'Görev başka güne ait.')
+        assert 'Kuzey' not in a.inner_text('body') and '5 Sefer' not in a.inner_text('body')
+        assert not errors, errors
+        print('PASS · offline storage and reload, reconnect once, no cross-person data, rejection, logout')
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=8)

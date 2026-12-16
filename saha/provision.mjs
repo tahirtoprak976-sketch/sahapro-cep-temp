@@ -1,0 +1,57 @@
+// Local administrator tool. Input via stdin, no network, no privileged keys.
+import {pathToFileURL} from 'node:url';
+import {isActive} from '../js/core.js';
+
+function requireValid(ok,reason){
+  if(!ok)throw Error(reason);
+}
+function value(s){
+  requireValid(typeof s==='string'&&s.trim()===s&&s.length&&s.length<=100&&!/[\u0000-\u001f\u007f]/u.test(s),'Boş, uzun veya geçersiz alan');
+  return "'"+s.replaceAll("'","''")+"'";
+}
+function uuid(s){
+  requireValid(typeof s==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(s),'UUID geçersiz');
+  return value(s);
+}
+function find(list,id){
+  const matches=list.filter(r=>r.id===id);
+  requireValid(matches.length===1&&isActive(matches[0])&&matches[0].active!==false,'Tek bir etkin kayıt gerekli');
+  return matches[0];
+}
+function date(s){
+  requireValid(typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s,'Geçersiz tarih');
+  return value(s);
+}
+// Create the initial roster only. Deliberately no upsert or reassignment.
+export function prepare({managerUid,workers,tasks,data}){
+  requireValid(workers?.length>0&&tasks?.length>0,'Ekip ve görev gerekli');
+  const lines=['begin;','set local standard_conforming_strings = on;',
+    'insert into solo_field.access(uid,is_manager) values ('+uuid(managerUid)+',true);'];
+  const roster=new Set(),ids=new Set([managerUid]);
+  for(const w of workers){
+    const p=find(data.personnel,w.personnelId);
+    requireValid(!roster.has(p.id)&&!ids.has(w.uid),'Mükerrer hesap veya personel');
+    roster.add(p.id); ids.add(w.uid);
+    lines.push('insert into solo_field.access(uid,personnel_id) values ('+uuid(w.uid)+','+value(p.id)+');');
+  }
+  const seen=new Set();
+  for(const t of tasks){
+    const p=find(data.personnel,t.personnelId);
+    const v=find(data.vehicles,t.vehicleId);
+    const s=find(data.sites,t.siteId);
+    requireValid(roster.has(p.id)&&v.assignee_id===p.id,'Görev ile araç zimmeti eşleşmiyor');
+    requireValid(t.starts<=t.ends&&['Sefer','Saat','Ton','Yevmiye'].includes(t.unit),'Tarih aralığı veya birim geçersiz');
+    requireValid(!seen.has(t.id)&&!tasks.some(x=>x!==t&&x.vehicleId===v.id&&x.siteId===s.id&&x.activity===t.activity&&x.starts<=t.ends&&x.ends>=t.starts),'Çakışan görev');
+    seen.add(t.id);
+    const cols=[uuid(t.id),...[p.id,v.id,s.id,v.name,s.name,p.name,t.activity,t.unit].map(value),date(t.starts),date(t.ends)];
+    lines.push('insert into solo_field.assignment(id,personnel_id,vehicle_id,site_id,vehicle,site,worker,activity,unit,starts,ends) values ('+cols.join(',')+');');
+  }
+  return [...lines,'commit;',''].join('\n');
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  let input='';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin)input+=chunk;
+  try{process.stdout.write(prepare(JSON.parse(input)));}
+  catch(e){console.error(e instanceof SyntaxError?'Geçersiz JSON':e.message);process.exitCode=1;}
+}
