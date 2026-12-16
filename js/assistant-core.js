@@ -1,3 +1,4 @@
+import {receiptEvidence} from './collection-receipt-core.js';
 import {businessRuleGuidance,businessRules,bossDispatch} from './assistant-business-rules.js';
 import {prepareSourcePlan,sourceProof,carrySourceProof,registeredMatches,OPERATIONAL_GUIDANCE} from './assistant-source-context.js';
 import {fillWorkEvidence,annotateConfidence,workSelectionReady} from './assistant-confidence.js';
@@ -309,7 +310,8 @@ export function assistantSystem(rules = "") {
     "\"fuel\":[{\"date\",\"vehicle_id\",\"liters\",\"total\",\"km\" (mesajda araç kilometresi yazıyorsa: 'km 245300'),\"machine_hours\" (makine saati yazıyorsa: 'saat 4950'),\"photo\",\"source\":\"Depo Tankı\"|\"Akaryakıt İstasyonu\"|\"Müşteri Verdi\",\"customer_id\" (yalnız Müşteri Verdi ise)}] (araca verilen yakıt; işletme genelde KENDİ DEPO TANKINDAN verir: varsayılan Depo Tankı; istasyon/petrol adı/akaryakıt fişi varsa Akaryakıt İstasyonu),",
     "MÜŞTERİNİN KENDİ FORKLİFTİNE verilen mazot customer_fuel dizisine yazılır: {date,customer_id,liters,unit_price,total,machine:'Forklift',source:'Depo Tankı',quote:mesajdan birebir teslimat cümlesi}. Kendi depomuz azalır ve müşteriye TL borç doğar; fuel/expenses/works/collections/tank_in dizilerine aynı teslimatı tekrar yazma. Bu, müşterinin BİZE verdiği mazotun ters yönüdür. Litre fiyatı veya toplam bedel yoksa null bırak; depo alış fiyatını satış bedeli sayma. Müşteri belirsizse sormadan seçme.",
     "\"tank_in\":[{\"date\",\"liters\",\"unit_price\" (litre fiyatı),\"total\",\"supplier_id\",\"credit\" (petrolcüye veresiye ise true),\"customer_id\" (mazotu müşteri sefer karşılığı verdiyse, ör. Müşteri A’dan depoya),\"note\",\"photo\":fatura fotoğrafı sırası,\"company\":satıcı (petrol firması) tam ünvanı,\"irsaliye_no\",\"invoice_no\":fatura no,\"ettn\",\"seller_tax_no\":satıcı VKN,\"net\":KDV hariç,\"kdv\":KDV tutarı}] (DEPOYA yakıt geldiyse: 'depoya 5000 litre mazot geldi', 'tanker boşalttı'; bunu fuel'e yazma). AKARYAKIT FATURASI (Motorin/Mazot) toplu alımsa (yüzlerce/binlerce litre, plaka bizim araçlarımızdan değilse — tankerin plakasıdır) bu bir DEPO GİRİŞİDİR: tank_in'e yaz, expenses'e ve fuel'e YAZMA. Toplam = Ödenecek Tutar (KDV dahil), unit_price = toplam ÷ litre.",
-    "\"collections\":[{\"date\",\"customer_id\",\"new_customer\",\"amount\",\"method\":\"Nakit\"|\"Havale\",\"bank_account_id\",\"personnel_id\",\"note\"}] (müşteriden alınan para),",
+    "\"collections\":[{\"date\",\"customer_id\",\"new_customer\",\"amount\",\"method\":\"Nakit\"|\"Havale\",\"bank_account_id\",\"personnel_id\",\"note\",\"photo\":dekont dosyasının 0 tabanlı sırası veya null}] (müşteriden alınan para),",
+    "BANKA DEKONTU: yalnız başarılı/gelen ödeme için collections taslağı öner. photo ile doğru dosyayı belirt; photo_texts içine tutar, işlem tarihi, gönderen/alıcı adları, açık alıcı IBAN etiketi ve referansı belgedeki gibi yaz. Ödeme emri/bekleyen/iptal/başarısız işlem tahsilat değildir. Fatura üzerindeki IBAN ödeme kanıtı değildir. Alıcı bizim hesabımız olmalı; gönderen hesabını seçme. Yazmayan tarih ve banka alanını tahmin etme. Dosya ve alanlar kullanıcı kontrolü olmadan kaydedilmez.",
     "\"maintenance\":[{\"date\",\"vehicle_id\",\"maint_type\",\"status\",\"description\",\"cost\",\"service_company\",\"supplier_id\",\"credit\"}] (arıza/bakım; maint_type: " + MAINT_TYPES.join(", ") + "; status: " + MAINT_STATUS.join(", ") + "),",
     "\"personnel\":[{\"date\",\"personnel_id\",\"event_type\",\"amount\",\"hours_days\",\"note\"}] (event_type: " + PERSONNEL_EVENT_TYPES.join(", ") + "),",
     "  Puantaj: 'Personel A bugün gelmedi/işe gelmedi' → Devamsızlık; 'izinli/izin aldı' → İzin; 'raporlu/hastaneye gitti rapor' → Rapor; 'yarım gün çalıştı' → Yarım Gün; '3 saat mesai' → Mesai (hours_days=3); '2000 avans verdim' → Avans (amount). Bu kayıtlar personelin puantajına ve maaşına işlenir.",
@@ -1010,8 +1012,9 @@ export function validateExtras(plan, { message = "", d, today = todayStr(), phot
   for (const c of (Array.isArray(plan.collections) ? plan.collections : []).slice(0, 10)) {
     if(c.quote&&quoteFound(c.quote,message)&&bossDispatch(c.quote,d,rules))continue;
     const issues = [];
-    const r = { source_quote: String(c.quote || "").slice(0, 8000), date: proposalDate(c.date, today, issues), customer_id: byId("customers", c.customer_id)?.id || null, new_customer: null,
-      amount: null, method: c.method === "Havale" ? "Havale" : "Nakit", bank_account_id: byId("bank_accounts", c.bank_account_id)?.id || null,
+    const receipt=receiptEvidence(c,{photoTexts,photoCount,banks:live(d,'bank_accounts')});
+    const r = { photo:receipt.photo, receipt_iban:receipt.iban, source_quote: String(c.quote || "").slice(0, 8000), date: proposalDate(c.date, today, issues), customer_id: byId("customers", c.customer_id)?.id || null, new_customer: null,
+      amount: null, method: c.method === "Havale" ? "Havale" : "Nakit", bank_account_id: receipt.bank_id || byId("bank_accounts", c.bank_account_id)?.id || null,
       personnel_id: byId("personnel", c.personnel_id)?.id || null, note: String(c.note || "").slice(0, 200) };
     if (!r.customer_id && c.new_customer) {
       const twin = similarCard(c.new_customer, customers) || customers.find((x) => x.id === hintCustomer(c.new_customer, customerHints(d))) || null;
@@ -1042,6 +1045,8 @@ export function validateExtras(plan, { message = "", d, today = todayStr(), phot
         r.ownerMismatch = true;
       }
     }
+    if(receipt.blocked){r.notPayment=true;issues.push('Dekont başarısız, iptal veya bekleyen talimat; tahsilat olarak kaydedilemez.');}
+    if(receipt.bank_id)r._fieldEvidence={bank_account_id:{value:receipt.bank_id,level:'KESIN',reason:'Dekonttaki alıcı IBAN ile tek kayıtlı hesap eşleşti',source:'receipt_iban'}};
     r.needsApproval = true;
     if (!r.customer_id && !r.new_customer) issues.push("Müşteri seçilmeli");
     if (r.method === "Havale" && !r.bank_account_id) issues.push("Havale için banka hesabı seçilmeli");
@@ -1057,9 +1062,13 @@ export function validateExtras(plan, { message = "", d, today = todayStr(), phot
     const spans = customerSpans(message, customers, live(d, "aliases"));
     const owns = (m, id) => !!id && ownerOfMention(message, m, spans).ids.includes(id) && ownerOfMention(message, m, spans).how !== "ambiguous";
     const srcs = assignPaymentSources(message, out.collections.map((r) => (r.notPayment ? {} : r)), owns);
+    const receiptPhotos=new Set();
     out.collections.forEach((r, i) => {
+      const repeatedReceipt=r.photo!=null&&receiptPhotos.has(r.photo);
+      if(r.photo!=null)receiptPhotos.add(r.photo);
       r.src = srcs[i].src;
-      if (srcs[i].extra) {
+      if(repeatedReceipt)r.notPayment=true;
+      if (repeatedReceipt || srcs[i].extra && r.photo==null) {
         r.splitDup = true; r.okData = false;
         r.issues.push(`${r.amount.toLocaleString("tr-TR")} TL mesajda bu kadar ödeme olarak geçmiyor — aynı ödeme ikinci karta yazılmış olabilir; tahsilat yazılmaz`);
         r.issues = r.issues.filter((x) => !/^Tahsilat: tutarı ve müşteriyi/.test(x));
@@ -1234,7 +1243,7 @@ export function assistantSchema() {
       customer_fuel: row({ date: NS, customer_id: NS, liters: NN, unit_price: NN, total: NN, machine: NS, source: NS, quote: NS, details_quote: NS, details_quotes: { type: "array", items: { type: "string" } } }),
       tank_in: row({ date: NS, liters: NN, unit_price: NN, total: NN, supplier_id: NS, credit: NB, customer_id: NS, note: NS, photo: { type: ["integer", "null"] }, company: NS, irsaliye_no: NS,
         invoice_no: NS, ettn: NS, seller_tax_no: NS, net: NN, kdv: NN }),
-      collections: row({ date: NS, customer_id: NS, new_customer: NS, amount: NN, method: NS, bank_account_id: NS, personnel_id: NS, note: NS }),
+      collections: row({ photo: {type:["integer","null"]}, date: NS, customer_id: NS, new_customer: NS, amount: NN, method: NS, bank_account_id: NS, personnel_id: NS, note: NS }),
       maintenance: row({ photo: {type:["integer","null"]}, date: NS, vehicle_id: NS, maint_type: NS, status: NS, description: NS, cost: NN, service_company: NS, supplier_id: NS, credit: NB }),
       personnel: row({ date: NS, personnel_id: NS, event_type: NS, amount: NN, hours_days: NN, note: NS }),
       edits: { type: "array", items: { type: "object", properties: { store: NS, id: NS, delete: NB, reason: NS, changes: { type: "object" } } } },

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {receiptEvidence,validTRIban,prepareCollectionReceipt,receiptOwner,assertReceiptPayment} from '../js/collection-receipt-core.js';
+import {validateExtras} from '../js/assistant-core.js';
+import {PNG} from './support/attachment-fixtures.mjs';
+// Synthetic checksum-valid account, not an actual business account.
+const iban='TR'+(()=>{const body='0000000000000000000001';let n=0;for(const c of body+'292700')n=(n*10+Number(c))%97;return String(98-n).padStart(2,'0')+body;})();
+assert.equal(validTRIban(iban),iban);assert.equal(validTRIban(iban.slice(0,-1)+'2'),null);
+const text=`TEST Dekont\n16.12.2026\nAlıcı IBAN: ${iban}\nTutar 1200 TL\nİşlem başarılı`,bank={id:'TEST_B',iban};
+assert.equal(receiptEvidence({amount:1200},{photoTexts:[text],banks:[bank]}).bank_id,'TEST_B');
+for(const photo of [-1,2,'0'])assert.equal(receiptEvidence({amount:1200,photo},{photoTexts:[text],banks:[bank]}).bank_id,null);
+assert.equal(receiptEvidence({amount:1200},{photoTexts:[text],banks:[bank,{...bank,id:'TEST_B2'}]}).bank_id,null);
+assert.equal(receiptEvidence({amount:1200},{photoTexts:[text.replace('Alıcı','Gönderen')],banks:[bank]}).bank_id,null);
+assert.equal(receiptEvidence({amount:1200},{photoTexts:[text.replace('başarılı','beklemede')],banks:[bank]}).blocked,true);
+assert.equal(receiptEvidence({amount:999},{photoTexts:[text],banks:[bank]}).photo,null);
+const d={customers:[{id:'TEST_C',name:'TEST buyer'}],bank_accounts:[bank]};
+const plan={collections:[{date:'2026-12-16',customer_id:'TEST_C',amount:1200,method:'Havale',photo:0}]};
+const row=validateExtras(plan,{d,message:'Dekontu kontrol et',today:'2026-12-16',photoTexts:[text]}).collections[0];
+assert.equal(row.bank_account_id,'TEST_B');assert.equal(row.photo,0);assert.equal(row.splitDup,undefined);assert.equal(row.ok,false);
+assert.equal(validateExtras(plan,{d,photoTexts:[text+'\nİptal edildi']}).collections[0].notPayment,true);
+const twice=validateExtras({collections:[plan.collections[0],plan.collections[0]]},{d,message:'Dekont',photoTexts:[text]}).collections;assert.equal(twice[1].splitDup,true);assert.equal(twice[1].ok,false);
+const conflict=validateExtras({collections:[{...plan.collections[0],date:'2026-12-15'}]},{d,message:'Dekont',today:'2026-12-16',photoTexts:[text]}).collections[0];assert.equal(conflict.dateConflict,true);assert.equal(conflict.ok,false);
+const a=await prepareCollectionReceipt(new File([PNG],'TEST.png',{type:'image/png'}));
+const b=await prepareCollectionReceipt(new File([PNG],'renamed.png',{type:'image/png'}));assert.equal(a.hash,b.hash);assert.deepEqual(new Uint8Array(await a.blob.arrayBuffer()),PNG);
+const cash={id:'TEST_R',cash_type:'Müşteriden Para Alındı',payment_method:'Havale',customer_id:'TEST_C',bank_account_id:'TEST_B',amount:1200,date:'2026-12-16'};
+assert.equal(receiptOwner({attachments:[{record_type:'cash_records',record_id:cash.id,src_sha256:a.hash}],cash_records:[cash]},a.hash),cash);
+assertReceiptPayment(cash,{...cash});assert.throws(()=>assertReceiptPayment(cash,{...cash,amount:1201}),/zaten kayıtlı/);
+assert.throws(()=>receiptOwner({attachments:[{record_type:'cash_records',record_id:'MISSING',src_sha256:a.hash}],cash_records:[]},a.hash),/eksik/);
+console.log('Receipt171: evidence, source index, recipient-only IBAN, explicit approval, original bytes and duplicate conflict passed');
