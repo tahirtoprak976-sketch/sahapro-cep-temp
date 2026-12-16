@@ -28,7 +28,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends chromium python3-venv
           python3 -m venv /tmp/billing168-venv
-          /tmp/billing168-venv/bin/pip install playwright==1.62.0
+          /tmp/billing168-venv/bin/pip install playwright==1.62.0 pypdf==6.10.0
       - name: Real IndexedDB, financial regressions and offline upgrade
         shell: bash
         run: |
