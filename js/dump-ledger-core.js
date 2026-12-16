@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 // Ortak saha bakiyesi: kayıtlı yüklemeler ve doğrulanmış kesintiler. Araç filtresi bakiyeyi değiştirmez.
 import { isActive, toKurus, fromKurus, todayStr } from "./core.js";
 import { validateDumpEstimate } from "./dump-estimate.js";
@@ -112,6 +113,7 @@ export function dumpEntryFields(d, f) {
     r.expense_id = f.expense_id || null;
     if (r.work_record_id) {
       const w = dumpReference(d, "work_records", r.work_record_id);
+      if(isBillingOnly(w))throw Error("Ek müşteri bedeline döküm fişi bağlanamaz.");
       if (w.dump_site_id !== site.id || w.vehicle_id !== r.vehicle_id)
         throw Error("İşin aracı veya döküm sahası farklı");
       r.customer_id = w.customer_id || null;
@@ -297,6 +299,7 @@ export function validateDumpData(d) {
         throw Error("Yedekte döküm sefer/tonaj bilgisi geçersiz");
       if (e.work_record_id) {
         const w = dumpReference(d, "work_records", e.work_record_id);
+        if(isBillingOnly(w))throw Error("Ek müşteri bedeline döküm fişi bağlanamaz.");
         if (
           (w.customer_id || null) !== (e.customer_id || null) ||
           (w.site_id || null) !== (e.site_id || null)
@@ -317,7 +320,7 @@ export function validateDumpData(d) {
     )
       throw Error("Yedekte sahipsiz döküm yükleme gideri");
   }
-  for (const w of (d.work_records || []).filter(isActive)) {
+  for (const w of (d.work_records || []).filter(isActive).filter(isPhysicalWork)) {
     if (w.dump_estimate_snapshot != null) validateDumpEstimate(w.dump_estimate_snapshot, w);
     const s = w.dump_tariff_snapshot;
     if (!s) continue;

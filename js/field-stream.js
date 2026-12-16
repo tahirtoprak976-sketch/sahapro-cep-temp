@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 // Read-only daily operational stream. Business dates, never invented event times.
 import {isActive,matchSearch,todayStr} from './core.js';
 import {realDate} from './work-explorer.js';
@@ -8,7 +9,7 @@ export function fieldStream(data,state={},today=todayStr()){
  const kind=Object.hasOwn(SOURCES,state.kind)?state.kind:'';
  const name=(store,id)=>data[store]?.find(x=>x.id===id)?.name||data[store]?.find(x=>x.id===id)?.plate||'';
  const all=[];let invalid=0;
- for(const [key,[store,label,route]] of Object.entries(SOURCES))for(const r of data[store]||[]){if(!isActive(r))continue;if(!realDate(r.date)){invalid++;continue;}const title=key==='work'?[name('customers',r.customer_id),r.work_type].filter(Boolean).join(' · '):key==='fuel'?r.fuel_source:key==='expense'?r.category:r.maint_type;
+ for(const [key,[store,label,route]] of Object.entries(SOURCES))for(const r of data[store]||[]){if(!isActive(r)||(key==='work'&&!isPhysicalWork(r)))continue;if(!realDate(r.date)){invalid++;continue;}const title=key==='work'?[name('customers',r.customer_id),r.work_type].filter(Boolean).join(' · '):key==='fuel'?r.fuel_source:key==='expense'?r.category:r.maint_type;
  all.push({kind:key,label,date:r.date,id:r.id,hash:'#/'+route+'/'+encodeURIComponent(r.id),title:title||label,vehicle:name('vehicles',r.vehicle_id),personnel:name('personnel',r.personnel_id),description:r.description||'',record:r});}
  const rows=error?[]:all.filter(x=>x.date===date&&(!kind||kind===x.kind)&&(!state.vehicle_id||x.record.vehicle_id===state.vehicle_id)&&(!state.personnel_id||x.record.personnel_id===state.personnel_id)&&matchSearch([x.title,x.vehicle,x.personnel,x.description,x.record.slip_no,x.record.digital_slip_no].join(' '),state.q||'')).sort((a,b)=>a.kind.localeCompare(b.kind)||String(a.id).localeCompare(String(b.id)));
  const units=Object.create(null);let liters=0;const counts={work:0,fuel:0,expense:0,maintenance:0};

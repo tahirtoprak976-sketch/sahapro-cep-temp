@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {isIncludedLoading} from './included-loading-core.js';
 import {legalLeaveEvents} from './leave-core.js';
 // Puantaj ve maaş — SAF katman. Gün durumu: elle işaret (personel hareketi) > iş kaydı (şoför/operatör ya da zimmetli aracı) > pazar.
@@ -25,7 +26,7 @@ export function workDaysOf(d, p, period) {
   const myVehicles = new Set(live(d, "vehicles").filter((v) => v.assignee_id === p.id).map((v) => v.id));
   if (p.vehicle_id) myVehicles.add(p.vehicle_id);
   const out = new Map();
-  for (const w of live(d, "work_records")) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) {
     // Unknown-duration activity proves a task, not a full paid attendance day.
     if(isIncludedLoading(w))continue;
     if (!String(w.date).startsWith(period)) continue;
@@ -74,7 +75,7 @@ export function payrollFor(d, p, period, { today = todayStr() } = {}) {
     basis = salary ? `aylık ${salary.toLocaleString("tr-TR")} ₺${why ? ` − ${why} (${cut.toLocaleString("tr-TR")} ₺)` : ""}` : "";
   } else {
     // A vehicle assignment by itself does not prove who drove that day.
-    const namedDays = new Set(live(d, "work_records").filter(w=>w.personnel_id===p.id&&!isIncludedLoading(w)).map(w=>w.date));
+    const namedDays = new Set(live(d, "work_records").filter(isPhysicalWork).filter(w=>w.personnel_id===p.id&&!isIncludedLoading(w)).map(w=>w.date));
     const unassigned = grid.filter(g=>g.auto&&!namedDays.has(g.date)).length;
     const days = cnt.C - unassigned + cnt.Y * 0.5 + cnt.A;
     base = r2(days * daily);

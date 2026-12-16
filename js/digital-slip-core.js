@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {isActive,WORK_UNITS,WORK_TYPES,stableStringify} from './core.js';
 import {validDate} from './driver-delivery.js';
 
@@ -33,6 +34,7 @@ export function signedSlipLabels(data) {
 
 export function workSlipLabel(work, signedLabels) {
   const numbers = new Set();
+  if(isBillingOnly(work))return 'Fiziksel kayıtta';
   if (work.slip_no) numbers.add(String(work.slip_no));
   if (work.digital_slip_no && work.digital_slip_no !== work.slip_no) numbers.add('dijital ' + work.digital_slip_no);
   for (const number of signedLabels.get(work.id) || []) numbers.add(number);
@@ -48,7 +50,7 @@ export function slipWorkState(data,slip) {
   const ids=[...new Set(family.flatMap(slipWorkIds))];
   const works=ids.map(id=>(data.work_records||[]).find(x=>x.id===id));
   const found=works.filter(Boolean);
-  const mismatch=!!ids.length&&(found.some(w=>w.customer_id!==slip.customer_id||w.date!==slip.date||w.unit!==slip.unit||(w.site_id||null)!==(slip.site_id||null)||(slip.vehicle_id&&w.vehicle_id!==slip.vehicle_id))||found.reduce((n,w)=>n+Number(w.quantity),0)!==Number(slip.quantity));
+  const mismatch=!!ids.length&&(found.some(w=>isBillingOnly(w)||w.customer_id!==slip.customer_id||w.date!==slip.date||w.unit!==slip.unit||(w.site_id||null)!==(slip.site_id||null)||(slip.vehicle_id&&w.vehicle_id!==slip.vehicle_id))||found.reduce((n,w)=>n+Number(w.quantity),0)!==Number(slip.quantity));
   return {root,family,ids,works:found,mismatch,state:!ids.length?'unlinked':works.some(x=>!x||!isActive(x))?'missing':'linked'};
 }
 export function assertSlipService(s) {
@@ -58,7 +60,7 @@ export function assertSlipService(s) {
     throw Error('Fişin durumu, tarihi, müşterisi veya hizmet miktarı geçersiz; fişi yeniden inceleyin.');
 }
 export function compatibleSlipWork(s,w) {
-  return !!w&&isActive(w)&&w.customer_id===s.customer_id&&w.date===s.date&&(w.site_id||null)===(s.site_id||null)&&
+  return !!w&&isActive(w)&&isPhysicalWork(w)&&w.customer_id===s.customer_id&&w.date===s.date&&(w.site_id||null)===(s.site_id||null)&&
     w.unit===s.unit&&Number(w.quantity)===Number(s.quantity)&&(!s.vehicle_id||w.vehicle_id===s.vehicle_id)&&
     (!s.personnel_id||!w.personnel_id||s.personnel_id===w.personnel_id);
 }

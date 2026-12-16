@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 // Teklif asistanı — SAF hesap katmanı. Telefonda fiyat verirken: bu iş bana kaça mal olur, bu müşteriye daha önce kaça yaptım,
 // başkalarına kaça yapıyorum, en az kaça vermeliyim? Rakamlar kayıtlardan hesaplanır; yapay zekâ yalnız formu doldurur ve yorum yazar.
@@ -31,7 +32,7 @@ export function priceHistory(d, { customer_id = null, work_type = "", unit = "",
   const from = addDays(today, -days);
   const internal = new Set(live(d, "customers").filter((c) => c.internal).map((c) => c.id));
   const rows = [];
-  for (const w of live(d, "work_records")) {
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) {
     if (w.date < from || w.date > today || w.unit !== unit || internal.has(w.customer_id)) continue;
     if (work_type && w.work_type !== work_type) continue;
     const p = grossUnitPrice(w);
@@ -56,7 +57,7 @@ export function fuelPerUnit(d, { vehicle_id = null, unit = "Sefer", today = toda
   const one = (v) => {
     if(pendingFuelSummary(d,{from,to:today,vehicle_id:v.id}).count)return null;
     const L = live(d, "fuel_records").filter((f) => f.vehicle_id === v.id && f.date >= from && f.date <= today).reduce((n, f) => n + (Number(f.liters) || 0), 0);
-    const ws = live(d, "work_records").filter((w) => w.vehicle_id === v.id && w.date >= from && w.date <= today);
+    const ws = live(d, "work_records").filter(isPhysicalWork).filter((w) => w.vehicle_id === v.id && w.date >= from && w.date <= today);
     const u = ws.filter((w) => w.unit === unit).reduce((n, w) => n + (Number(w.quantity) || 0), 0);
     const other = ws.filter((w) => w.unit !== unit).length;
     // Başka birimde de çalışıyorsa yakıt ayrıştırılamaz → güvenilmez

@@ -1,7 +1,9 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 // Read-only meaning of an entered weight. Never infer a slip's scope from a mutable vehicle card.
 const positive = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
 export const TONNAGE_SCOPE_UNKNOWN = 'Tonajın tek sefer mi toplam mı olduğu doğrulanmadı';
 export function resolveWorkTonnage(work = {}) {
+  if(isBillingOnly(work))return {totalTon:0,perTripTon:null,trips:0,enteredTon:null,scope:'billing_only',known:true,uncertain:false,measuredTrips:0,reason:null};
   const trips = work.unit === 'Sefer' ? positive(work.quantity) : 1;
   const entered = positive(work.tonnage);
   const scope = work.tonnage_scope || 'unknown';

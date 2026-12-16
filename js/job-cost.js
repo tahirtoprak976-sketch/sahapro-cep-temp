@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
 import {costCompleteness, dumpCostIncomplete} from './cost-completeness.js';
 import {pendingFuelSummary} from './historical-fuel.js';
@@ -33,7 +34,8 @@ export function dailyCost(p) {
 
 export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = {}) {
   const D = dealOf(site);
-  const works = live(d, "work_records").filter((w) => w.site_id === site.id);
+  const financialWorks = live(d, "work_records").filter(w=>w.site_id===site.id);
+  const works = financialWorks.filter(isPhysicalWork);
   const pendingFuel=pendingFuelSummary({pending_fuel_records:(d.pending_fuel_records||[]).filter(f=>works.some(w=>w.vehicle_id===f.vehicle_id))},{from:[works.map(w=>w.date).filter(Boolean).sort()[0]||today,addDays(today,-90)].sort()[0],to:today});
   const vehicles = Object.fromEntries(live(d, "vehicles").map((v) => [v.id, v]));
   const people = Object.fromEntries(live(d, "personnel").map((p) => [p.id, p]));
@@ -54,7 +56,7 @@ export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = 
   // ---- İşçilik (kişi-gün payı)
   const personOf = (w) => w.personnel_id || vehicles[w.vehicle_id]?.assignee_id || null;
   const dayAll = {}; // kişi|gün → tüm kayıt sayısı
-  for (const w of live(d, "work_records")) { const p = personOf(w); if (p && w.date) dayAll[p + "|" + w.date] = (dayAll[p + "|" + w.date] || 0) + 1; }
+  for (const w of live(d, "work_records").filter(isPhysicalWork)) { const p = personOf(w); if (p && w.date) dayAll[p + "|" + w.date] = (dayAll[p + "|" + w.date] || 0) + 1; }
   const dayJob = {};
   for (const w of works) { const p = personOf(w); if (p && w.date) dayJob[p + "|" + w.date] = (dayJob[p + "|" + w.date] || 0) + 1; }
   let laborTL = 0, laborDays = 0, laborMissing = 0;
@@ -88,15 +90,15 @@ export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = 
   else if (D?.basis === "m³") {
     if (D.measurement) { revenue = Number(D.measurement.net) || 0; revenueBasis = "ölçülen metraj"; }
     else if (!revenueIncomplete && rep.est > 0) { revenue = dealMoney(D, rep.est).net; revenueBasis = "tahmini m³ × fiyat"; revenueEst = true; }
-  } else { revenue = works.filter((w) => !w.job_extra).reduce((n, w) => n + netOf(w), 0); revenueBasis = "sefer tutarları"; }
-  const extras = works.filter((w) => w.job_extra).reduce((n, w) => n + netOf(w), 0);
+  } else { revenue = financialWorks.filter((w) => !w.job_extra).reduce((n, w) => n + netOf(w), 0); revenueBasis = "sefer tutarları"; }
+  const extras = financialWorks.filter((w) => w.job_extra).reduce((n, w) => n + netOf(w), 0);
   const scrap = Number(rep.scrap) || 0;
   const income = revenue + extras + scrap;
   const cost = fuelTL + laborTL + dumpTL + otherTL;
   const profit = income - cost;
   // ---- Tahsilat ilerlemesi (brüt, müşterinin bu tarihten beri tüm ödemeleri)
-  const billedGross = (D?.charge?.gross || D?.measurement?.gross || 0) + works.filter((w) => w.job_extra).reduce((n, w) => { const p = w.price_snapshot; const a = Number(p?.amount ?? 0) || 0; const r = Number(p?.kdv_rate ?? 20) || 0; return n + (p?.kdv_included ? a : a * (1 + r / 100)); }, 0)
-    + (D?.basis === "Sefer" ? works.filter((w) => !w.job_extra).reduce((n, w) => { const p = w.price_snapshot; const a = Number(p?.amount ?? 0) || 0; const r = Number(p?.kdv_rate ?? 20) || 0; return n + (p?.kdv_included ? a : a * (1 + r / 100)); }, 0) : 0);
+  const billedGross = (D?.charge?.gross || D?.measurement?.gross || 0) + financialWorks.filter((w) => w.job_extra).reduce((n, w) => { const p = w.price_snapshot; const a = Number(p?.amount ?? 0) || 0; const r = Number(p?.kdv_rate ?? 20) || 0; return n + (p?.kdv_included ? a : a * (1 + r / 100)); }, 0)
+    + (D?.basis === "Sefer" ? financialWorks.filter((w) => !w.job_extra).reduce((n, w) => { const p = w.price_snapshot; const a = Number(p?.amount ?? 0) || 0; const r = Number(p?.kdv_rate ?? 20) || 0; return n + (p?.kdv_included ? a : a * (1 + r / 100)); }, 0) : 0);
   // ---- Günlük seri (son 30 gün içinde, başlangıçtan bu yana)
   const start = D?.start_date || works.map((w) => w.date).filter(Boolean).sort()[0] || today;
   const first = start > addDays(today, -29) ? start : addDays(today, -29);

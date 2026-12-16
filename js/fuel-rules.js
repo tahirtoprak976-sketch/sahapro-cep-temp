@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 // Yakıt kuralları — SAF katman. Yapay zeka gerekmez; telefondaki kayıtlarla hesaplanır.
 // 1) litre × birim fiyat ≠ toplam  2) depodan fazla dolum  3) iş olmayan gün yakıt  4) tüketim kendi ortalamasının %30 üstünde
@@ -9,7 +10,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 export function fuelFlags(data, { today = todayStr(), days = 7 } = {}) {
   const since = addDays(today, -days);
   const fuel = live(data, "fuel_records").filter((f) => f.vehicle_id && Number(f.liters) > 0);
-  const works = live(data, "work_records");
+  const works = live(data, "work_records").filter(isPhysicalWork);
   const out = [];
   const vName = (id) => { const v = live(data, "vehicles").find((x) => x.id === id); return v?.plate || v?.name || "Araç"; };
   for (const f of fuel) {

@@ -1,0 +1,125 @@
+{
+  "base_commit": "e2ff0ae31d785aed7ae917667a398ef767c7e9ba",
+  "candidate_version": "3.10.65",
+  "schema": 8,
+  "node_files": 262,
+  "node_failed": [],
+  "node_seconds": 64.1,
+  "new_node_cases": 7,
+  "existing_browser_scenarios": [
+    {
+      "name": "manual_units160",
+      "exit": 0,
+      "seconds": 18.79
+    },
+    {
+      "name": "work_file",
+      "exit": 0,
+      "seconds": 11.4
+    },
+    {
+      "name": "work_day_review",
+      "exit": 0,
+      "seconds": 28.35
+    },
+    {
+      "name": "work_entry_safety",
+      "exit": 0,
+      "seconds": 55.15
+    },
+    {
+      "name": "work_fuel_refresh",
+      "exit": 0,
+      "seconds": 26.15
+    },
+    {
+      "name": "work_productivity",
+      "exit": 0,
+      "seconds": 4.9,
+      "resolution": "Test uses fixed localhost:8841; rerun there passed."
+    },
+    {
+      "name": "hakedis_preparation",
+      "exit": 0,
+      "seconds": 21.8
+    },
+    {
+      "name": "hakedis_price_probe",
+      "exit": 0,
+      "seconds": 9.81,
+      "resolution": "Run security regression with documented --require-fixed, not vulnerability-reproduction mode; passed."
+    },
+    {
+      "name": "finance_integrity",
+      "exit": 0,
+      "seconds": 160.34
+    },
+    {
+      "name": "finance_workspace106",
+      "exit": 0,
+      "seconds": 27.69
+    },
+    {
+      "name": "dump_cost_reliability",
+      "exit": 0,
+      "seconds": 133.24
+    },
+    {
+      "name": "fuel_statement162",
+      "exit": 0,
+      "seconds": 36.11
+    },
+    {
+      "name": "fuel_barter154",
+      "exit": 0,
+      "seconds": 15.19
+    },
+    {
+      "name": "customer_snapshot",
+      "exit": 0,
+      "seconds": 23.1
+    },
+    {
+      "name": "customer_sites144",
+      "exit": 0,
+      "seconds": 23.0
+    },
+    {
+      "name": "home_finance158",
+      "exit": 0,
+      "seconds": 16.44
+    },
+    {
+      "name": "bulk_pricing153",
+      "exit": 0,
+      "seconds": 21.06
+    },
+    {
+      "name": "paid_work_review130",
+      "exit": 0,
+      "seconds": 26.66
+    },
+    {
+      "name": "price_application_finance",
+      "exit": 0,
+      "seconds": 13.95
+    }
+  ],
+  "new_browser_feature": "passed",
+  "upgrade": {
+    "old_version": "SAHAPRO SOLO v3.10.64",
+    "new_version": "SAHAPRO SOLO v3.10.65",
+    "schema": 8,
+    "legacy_works_claims_drafts_attachment_bytes_unchanged": true,
+    "offline_new_billing_screen": true,
+    "exact_preservation": true,
+    "offline": true,
+    "worker": "sahapro-solo-v3-20261215-multi-customer-transport168",
+    "errors": []
+  },
+  "actual_model_requests": 0,
+  "production_records_written": 0,
+  "all_repository_browser_scenarios_run": false,
+  "physical_android_tested": false,
+  "live_deployed": false
+}

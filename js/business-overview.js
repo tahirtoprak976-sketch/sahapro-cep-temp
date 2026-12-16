@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 import {pdfPending} from './pending-records.js';
 export {pdfPending} from './pending-records.js';
@@ -50,7 +51,7 @@ function timeline(d,r){
  const cash=live(d,'cash_records').filter(x=>inRange(x,r)&&x.cash_type==='Müşteriden Para Alındı');
  const costs=costRows(d,{from:r.from,to:r.to});
  for(const b of out){
-  b.works=works.filter(x=>inRange(x,b)).length;
+  b.works=works.filter(isPhysicalWork).filter(x=>inRange(x,b)).length;
   b.cash=sumMoney(cash.filter(x=>inRange(x,b)),x=>x.amount);
   b.cost=sumMoney(costs.filter(x=>inRange(x,b)),x=>x.amount);
  }
@@ -65,11 +66,11 @@ export function businessOverview(d,{today=todayStr(),period='month',from,to,meta
  const context=workReviewContext(d);
  const priced=works.filter(w=>workPriceState(w,d,context)==='priced');
  const missing=works.filter(w=>workPriceState(w,d,context)==='missing');
- const units={};for(const unit of WORK_UNITS){const a=works.filter(w=>w.unit===unit);if(a.length)units[unit]=Math.round(a.reduce((n,w)=>n+num(w.quantity),0)*100)/100;}
+ const units={};for(const unit of WORK_UNITS){const a=works.filter(isPhysicalWork).filter(w=>w.unit===unit);if(a.length)units[unit]=Math.round(a.reduce((n,w)=>n+num(w.quantity),0)*100)/100;}
  const previous={from:addDays(range.from,-range.days),to:addDays(range.from,-1)};
- const previousCount=live(d,'work_records').filter(x=>inRange(x,previous)).length;
+ const previousCount=live(d,'work_records').filter(isPhysicalWork).filter(x=>inRange(x,previous)).length;
  const group=(store,key)=>live(d,store).map(entity=>{
-  const rows=works.filter(x=>x[key]===entity.id);if(!rows.length)return null;
+  const rows=works.filter(isPhysicalWork).filter(x=>x[key]===entity.id);if(!rows.length)return null;
   const units={};for(const w of rows)if(w.unit)units[w.unit]=Math.round(((units[w.unit]||0)+num(w.quantity))*100)/100;
   return {id:entity.id,name:entity.name||entity.plate||'Adsız',count:rows.length,units};
  }).filter(Boolean).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'tr'));
@@ -80,8 +81,8 @@ export function businessOverview(d,{today=todayStr(),period='month',from,to,meta
  if(due.length)attention.push({key:'maintenance',count:due.length,title:due.length+' bakım kuralı yaklaşıyor veya gecikti',why:'Bakım takvimindeki gün / sayaç kayıtlarına göre.',next:'İlgili aracı ve bakım kuralını kontrol edin.',hash:'#/bakim-takvimi'});
  const pendingFuel=pendingFuelSummary(d,range);
  return {range,works,cash,costs,fuel,priced,missing,units,pendingFuel,costIncomplete:pendingFuel.count>0,
-  totals:{works:works.length,value:sumMoney(priced,workAmount),cash:sumMoney(cash,x=>x.amount),cost:costTotals(costs).total,liters:Math.round(fuel.reduce((n,f)=>n+num(f.liters),0)*100)/100},
-  comparison:{...previous,count:previousCount,change:works.length-previousCount,percent:previousCount?Math.round((works.length-previousCount)/previousCount*100):null},
+  totals:{works:works.filter(isPhysicalWork).length,value:sumMoney(priced,workAmount),cash:sumMoney(cash,x=>x.amount),cost:costTotals(costs).total,liters:Math.round(fuel.reduce((n,f)=>n+num(f.liters),0)*100)/100},
+  comparison:{...previous,count:previousCount,change:works.filter(isPhysicalWork).length-previousCount,percent:previousCount?Math.round((works.filter(isPhysicalWork).length-previousCount)/previousCount*100):null},
   timeline:timeline(d,range),customers:group('customers','customer_id'),vehicles:group('vehicles','vehicle_id'),
   attention,pending,fuelAccounts:fuelSummaries(d)};
 }

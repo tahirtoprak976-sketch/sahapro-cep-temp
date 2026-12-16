@@ -1,3 +1,4 @@
+import {REMOTE_BILLING_FORMAT,readRemoteBilling} from './remote-work-billing-core.js';
 import {INVOICED_WORK_FORMAT,readInvoicedWork} from './invoiced-work-core.js';
 import {FUEL_DELIVERY_FORMAT,readFuelDeliveryPacket} from './fuel-delivery-core.js';
 import {BARTER_FORMAT,readBarterPacket} from './fuel-barter-core.js';
@@ -18,6 +19,7 @@ const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&new Date(s).t
 const name=s=>normKey(String(s||'')).replace(/[^a-z0-9çğıöşü]/g,'');
 export function readApprovedPacket(value,{now=Date.now()}={}){
  const p=typeof value==='string'?JSON.parse(value):value;
+ if(p?.format===REMOTE_BILLING_FORMAT)return readRemoteBilling(p,{now});
  if(p?.format===INVOICED_WORK_FORMAT)return readInvoicedWork(p,{now});
  if(p?.format===FUEL_DELIVERY_FORMAT)return readFuelDeliveryPacket(p,{now});
  if(p?.format===BARTER_FORMAT)return readBarterPacket(p,{now});

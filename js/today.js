@@ -1,3 +1,4 @@
+import {isPhysicalWork} from './work-role.js';
 // "Bugün" panosu: bugün dikkat edilmesi gerekenleri tek listede toplayan saf fonksiyon.
 // Ekrana dokunmaz; m-dash.js sonucu çizer. Testlenebilir olması için veri parametre olarak gelir.
 import { dumpAccountAlerts } from "./dump-account.js";
@@ -62,7 +63,7 @@ export function todayBoard(data, opts = {}) {
   // 1b) Son 30 günde işte çalışan ama hiç ehliyet kaydı olmayan personel (yasal zorunluluk varsayılmaz; sadece kayıt eksikliği)
   const since = addDays(today, -30);
   const worked = new Set(
-    act(data.work_records)
+    act(data.work_records).filter(isPhysicalWork)
       .filter((w) => w.date >= since && w.date <= today && w.personnel_id)
       .map((w) => w.personnel_id),
   );

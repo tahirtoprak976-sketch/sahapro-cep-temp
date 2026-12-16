@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 export {fuelLitersText,fuelStatementSummary} from './customer-fuel-statement.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
@@ -47,7 +48,7 @@ export function customerReportData(d, id, { today = todayStr(), from = "", to = 
   const works = live(d, "work_records").filter((w) => ids.has(w.customer_id) && inR(w.date))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created_at || "").localeCompare(String(b.created_at || "")))
     .map((w) => { const weight = resolveWorkTonnage(w); return {
-      ...(isFreeWork(w)?{freeWork:true}:{}), ...(isIncludedLoading(w)?{activityIncluded:true}:{}), id: w.id, priced:hasWorkPrice(w), unpriced:missingCustomerWorkPrice(w,billed.has(w.id)), date: w.date, customer: w.customer_id !== id ? nm("customers", w.customer_id) : "", vehicle: nm("vehicles", w.vehicle_id), personnel: nm("personnel", w.personnel_id),
+      billingOnly:isBillingOnly(w), ...(isFreeWork(w)?{freeWork:true}:{}), ...(isIncludedLoading(w)?{activityIncluded:true}:{}), id: w.id, priced:hasWorkPrice(w), unpriced:missingCustomerWorkPrice(w,billed.has(w.id)), date: w.date, customer: w.customer_id !== id ? nm("customers", w.customer_id) : "", vehicle: nm("vehicles", w.vehicle_id), personnel: nm("personnel", w.personnel_id),
       type: w.work_type || "", qty: Number(w.quantity) || 0, unit: w.unit || "", material: w.material || "",
       from: nm("quarries", w.quarry_id) || w.quarry || "", site: nm("sites", w.site_id), to: nm("dump_sites", w.dump_site_id) || w.dump_area || "",
       tonnage: weight.totalTon ?? 0, enteredTonnage: weight.enteredTon, tonnageScope: weight.scope, tonnageUnknown: weight.uncertain, tonnagePerTrip: weight.scope === "per_trip" && weight.trips > 1, slip: workSlipLabel(w, slipLabels), formula: w.price_snapshot?.formula, unit_price: w.price_snapshot?.unit_price==null || w.price_snapshot.unit_price==='' ? null : Number(w.price_snapshot.unit_price), amount: workAmount(w, d),
@@ -55,13 +56,13 @@ export function customerReportData(d, id, { today = todayStr(), from = "", to = 
       kdv_included: w.price_snapshot ? !!w.price_snapshot.kdv_included : null, kdv_rate: w.price_snapshot?.kdv_rate ?? null,
     }; });
   const units = {};
-  for (const w of works) if(!w.activityIncluded) units[w.unit] = r2((units[w.unit] || 0) + w.qty);
+  for (const w of works) if(!w.billingOnly&&!w.activityIncluded) units[w.unit] = r2((units[w.unit] || 0) + w.qty);
   const byType = {}, byVehicle = {};
   for (const w of works) {
     const t = byType[w.type || "Diğer"] ||= { count: 0, amount: 0, fuelL: 0, units: {} };
-    t.count++; t.amount = r2(t.amount + w.amount); t.fuelL = t.fuelL==null||w.fuelL==null?null:(Math.round(t.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.activityIncluded) t.units[w.unit] = r2((t.units[w.unit] || 0) + w.qty);
+    t.count+=Number(!w.billingOnly); t.amount = r2(t.amount + w.amount); t.fuelL = t.fuelL==null||w.fuelL==null?null:(Math.round(t.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.billingOnly&&!w.activityIncluded) t.units[w.unit] = r2((t.units[w.unit] || 0) + w.qty);
     const v = byVehicle[w.vehicle || "—"] ||= { count: 0, amount: 0, fuelL: 0, units: {} };
-    v.count++; v.amount = r2(v.amount + w.amount); v.fuelL = v.fuelL==null||w.fuelL==null?null:(Math.round(v.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.activityIncluded) v.units[w.unit] = r2((v.units[w.unit] || 0) + w.qty);
+    v.count+=Number(!w.billingOnly); v.amount = r2(v.amount + w.amount); v.fuelL = v.fuelL==null||w.fuelL==null?null:(Math.round(v.fuelL*1000)+Math.round(w.fuelL*1000))/1000; if(!w.billingOnly&&!w.activityIncluded) v.units[w.unit] = r2((v.units[w.unit] || 0) + w.qty);
   }
   // Tahsilatlar: cari hareketlerden (nakit ve havale ikisi de buraya yazılır)
   const collections = live(d, "cari_movements").filter((m) => ids.has(m.customer_id) && m.type === "Tahsilat" && inR(m.date))
@@ -118,7 +119,7 @@ export function customerReportData(d, id, { today = todayStr(), from = "", to = 
     .map(w => ({id: w.id, issue: claimWorkResolution(d, w).issue})).filter(r => r.issue);
   return {
     customer: me, parent, children, from, to, subs, scopeNote, financialIssues, account, works, units, byType, byVehicle, collections, statement, balanceNow, open, aging, months, fuel, fuelStatement, fuelRules, fuelMonths, fuelCollections, cheques,
-    totals: { works: works.length, workTotal, collected, tonnage: r2(works.reduce((n, w) => n + (w.tonnage || 0), 0)), tonnageUnknown: works.filter(w => w.tonnageUnknown).length, tonnagePerTrip: works.filter(w => w.tonnagePerTrip).length, fuelL: fuelStatement.period_earned_l, fuelReceivedL: fuelStatement.period_received_l, unpriced: works.filter((w) => w.unpriced).length, included: works.filter((w) => w.included).length, oldestDays: open[0]?.days || 0 },
+    totals: { works: works.filter(w=>!w.billingOnly).length, billing: works.filter(w=>w.billingOnly).length, workTotal, collected, tonnage: r2(works.reduce((n, w) => n + (w.tonnage || 0), 0)), tonnageUnknown: works.filter(w => w.tonnageUnknown).length, tonnagePerTrip: works.filter(w => w.tonnagePerTrip).length, fuelL: fuelStatement.period_earned_l, fuelReceivedL: fuelStatement.period_received_l, unpriced: works.filter((w) => w.unpriced).length, included: works.filter((w) => w.included).length, oldestDays: open[0]?.days || 0 },
   };
 }
 
@@ -166,7 +167,7 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   if (R.scopeNote) S.push({ title: "Hesap kapsamı", layout: "notice", text: R.scopeNote });
   if (R.financialIssues?.length) S.push({ title: 'Kaynak kontrolü gerekli', layout: 'notice', text: `${R.financialIssues.length} işte hakediş kaynağı doğrulanamadı. Kayıtlı değerler korunarak gösterildi; fatura hazırlamadan önce kaynakları kontrol edin.` });
   S.push({ title: "Özet", layout: "totals", pairs: [
-    ["İş sayısı", String(R.totals.works)], ["Miktar", unitsText(R.units)],
+    ["İş sayısı", String(R.totals.works)], ...(R.totals.billing?[["Ek müşteri bedeli",String(R.totals.billing)]]:[]), ["Miktar", unitsText(R.units)],
     ...(R.totals.tonnage ? [[tonnageSummaryLabel(R), fmt(R.totals.tonnage) + " ton"]] : []),
     ...(R.fuel ? [["Dönemde hak edilen mazot", fuelLitersText(R.totals.fuelL)], ["Mazot tahsilatı (dönem)", fuelLitersText(R.totals.fuelReceivedL)]] : []),
     ["Caride ana para (dönem, TL)", tl(R.account.principal)], ["Kesinleşen hakediş KDV’si (dönem)",tl(R.account.vat)],
@@ -180,7 +181,7 @@ export function customerReportSpec(R, { audience = "customer", chart = null, fue
   if (chart) S.push({ title: "Son 12 ay: iş tutarı ve tahsilat (TL)", image: chart, image_width: 760, max_h: 200 });
   S.push({ title: "İş Dökümü", headers: ["Tarih", "Araç", "Operatör", "İş", "Miktar", "Nereden → Nereye", "Malzeme", R.totals.tonnagePerTrip || R.totals.tonnageUnknown ? "Toplam Ton" : "Ton", "Fiş No", "Birim Fiyat", "Tutar"],
     widths: [7, 9, 8, 11, 7, 17, 8, 5, 7, 8, 9],
-    rows: R.works.map((w) => [trDate(w.date), w.vehicle, w.personnel, w.type + (w.customer ? ` [${w.customer}]` : ""), w.activityIncluded?"Süre belirtilmedi":`${fmt(w.qty)} ${w.unit}`,
+    rows: R.works.map((w) => [trDate(w.date), w.vehicle, w.personnel, w.type + (w.customer ? ` [${w.customer}]` : ""), w.billingOnly?`${fmt(w.qty)} ${w.unit} karşılığı ek bedel`:w.activityIncluded?"Süre belirtilmedi":`${fmt(w.qty)} ${w.unit}`,
       [w.from, w.site, w.to].filter(Boolean).join(" → "), w.material, w.tonnageUnknown ? fmt(w.enteredTonnage) + " (kapsam?)" : w.tonnage ? fmt(w.tonnage) : "", w.slip,
       !w.activityIncluded && w.priced ? w.formula === "CRANE_FIRST_HOUR" ? "Vinç tarifesi" : w.unit_price != null ? tl(w.unit_price) : "" : "", w.fuelL===null?'Mazot miktarı doğrulanamadı':w.freeWork ? 'Bedelsiz' : w.activityIncluded ? INCLUDED_LOADING : w.amount || w.fuelL ? breakdownLabel(w) : w.included ? "Sözleşmeye dahil" : w.priced ? tl(0) : "fiyatsız"]) });
   S.push({ title: "İş türüne göre", headers: ["İş türü", "İş sayısı", "Miktar", R.fuel ? "Tutar / mazot" : "Tutar"], widths: [40, 15, 25, 20],

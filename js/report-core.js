@@ -1,3 +1,4 @@
+import {isPhysicalWork,isBillingOnly} from './work-role.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading, INCLUDED_LOADING} from './included-loading-core.js';
 import {customerPaidFuelUnknown} from './customer-paid-fuel.js';
@@ -100,7 +101,7 @@ const WCOLS = {
   vehicle: ["Araç", 8, (x) => x.vehicle],
   personnel: ["Şoför / Op.", 8, (x) => x.personnel],
   type: ["İş", 10, (x) => x.type],
-  qty: ["Miktar", 7, (x) => isIncludedLoading(x.w)?"Süre belirtilmedi":`${num(x.qty)} ${x.unit}`],
+  qty: ["Miktar", 7, (x) => isBillingOnly(x.w)?`${num(x.qty)} ${x.unit} karşılığı ek bedel`:isIncludedLoading(x.w)?"Süre belirtilmedi":`${num(x.qty)} ${x.unit}`],
   material: ["Malzeme", 7, (x) => x.material],
   route: ["Nereden → Nereye", 14, (x) => [x.from, x.to].filter(Boolean).join(" → ")],
   from: ["Alındığı yer", 9, (x) => x.from],
@@ -123,7 +124,7 @@ function workTable(title, infos, cols) {
 // Tablonun son satırı: TOPLAM (miktar, ton, tutar, döküm maliyeti)
 function totalRow(cols, infos) {
   const units = {};
-  for (const x of infos) if(!isIncludedLoading(x.w)) units[x.unit] = r2((units[x.unit] || 0) + x.qty);
+  for (const x of infos) if(isPhysicalWork(x.w)&&!isIncludedLoading(x.w)) units[x.unit] = r2((units[x.unit] || 0) + x.qty);
   const s = (f) => r2(infos.reduce((n, x) => n + f(x), 0));
   return cols.map((c, i) => (i === 0 ? "TOPLAM" : c === "qty" ? unitsText(units) : c === "ton" ? (infos.some(x=>x.tonUncertain) ? `${num(s(x=>x.ton))} bilinen + belirsiz` : s((x) => x.ton) ? num(s((x) => x.ton)) : "") : c === "amount" ? amountText(s((x) => x.amount), s((x) => x.fuelL)) : c === "dump" ? tl(s((x) => x.dump)) : ""));
 }
@@ -133,7 +134,7 @@ function groupTable(title, infos, keyFn, label, { dump = false } = {}) {
   for (const x of infos) {
     const k = keyFn(x) || "—";
     const o = g.get(k) || { n: 0, units: {}, ton: 0, tonUncertain: 0, amount: 0, dump: 0, fuelL: 0 };
-    o.n++; if(!isIncludedLoading(x.w)) o.units[x.unit] = r2((o.units[x.unit] || 0) + x.qty); o.ton = r2(o.ton + x.ton); o.tonUncertain += Number(x.tonUncertain); o.amount = r2(o.amount + x.amount); o.dump = r2(o.dump + x.dump); o.fuelL = r2(o.fuelL + x.fuelL);
+    o.n+=Number(isPhysicalWork(x.w)); if(isPhysicalWork(x.w)&&!isIncludedLoading(x.w)) o.units[x.unit] = r2((o.units[x.unit] || 0) + x.qty); o.ton = r2(o.ton + x.ton); o.tonUncertain += Number(x.tonUncertain); o.amount = r2(o.amount + x.amount); o.dump = r2(o.dump + x.dump); o.fuelL = r2(o.fuelL + x.fuelL);
     g.set(k, o);
   }
   const rows = [...g.entries()].sort((a, b) => b[1].amount - a[1].amount || b[1].n - a[1].n);
@@ -145,18 +146,18 @@ function groupTable(title, infos, keyFn, label, { dump = false } = {}) {
 const monthKey = (x) => monthName(String(x.date).slice(0, 7));
 function workKpis(infos, { dump = true } = {}) {
   const units = {};
-  for (const x of infos) if(!isIncludedLoading(x.w)) units[x.unit] = r2((units[x.unit] || 0) + x.qty);
+  for (const x of infos) if(isPhysicalWork(x.w)&&!isIncludedLoading(x.w)) units[x.unit] = r2((units[x.unit] || 0) + x.qty);
   const amount = r2(infos.reduce((n, x) => n + x.amount, 0)), ton = r2(infos.reduce((n, x) => n + x.ton, 0));
   const fuelL = r2(infos.reduce((n, x) => n + x.fuelL, 0)), dumpT = r2(infos.reduce((n, x) => n + x.dump, 0));
-  const unpriced = infos.filter((x) => x.unpriced).length, slips = infos.filter((x) => x.slip).length;
+  const unpriced = infos.filter((x) => x.unpriced).length, slips = infos.filter((x) => isPhysicalWork(x.w)&&x.slip).length;
   return [
-    ["İş sayısı", String(infos.length)], ["Miktar", unitsText(units)],
+    ["İş sayısı", String(infos.filter(x=>isPhysicalWork(x.w)).length)], ...(infos.some(x=>isBillingOnly(x.w))?[["Ek müşteri bedeli",String(infos.filter(x=>isBillingOnly(x.w)).length)]]:[]), ["Miktar", unitsText(units)],
     ...(ton ? [[infos.some(x=>x.tonUncertain) ? "Bilinen ton ara toplamı" : "Toplam ton (kapsama göre)", num(ton) + " ton"]] : []),
     ...(infos.some(x=>x.tonUncertain) ? [["Tonaj kapsamı doğrulanmayan iş", String(infos.filter(x=>x.tonUncertain).length)]] : []),
     ["İş tutarı", tl(amount)],
     ...(fuelL ? [["Mazot karşılığı", num(fuelL) + " L"]] : []),
     ...(dump && dumpT ? [["Döküm maliyeti", tl(dumpT), true]] : []),
-    ["Fişli iş", `${slips} / ${infos.length}`],
+    ["Fişli iş", `${slips} / ${infos.filter(x=>isPhysicalWork(x.w)).length}`],
     ...(unpriced ? [["Fiyatı eksik iş", String(unpriced)]] : []),
   ];
 }
