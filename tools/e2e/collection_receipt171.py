@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  # Reload without any model request; resume original and fields, always unchecked.
  prior=len(calls);p.reload();p.wait_for_selector('[data-receipt-resumes] button');p.click('[data-receipt-resumes] button');p.wait_for_selector('[data-receipt-preview] img');assert len(calls)==prior
  assert not p.locator('[data-kind=collection] [data-pick]').is_checked();assert p.input_value('[name=amount]')=='1200';assert p.input_value('[name=bank]')
- p.locator('[data-kind=collection] [data-pick]').check();p.click('[data-save]');p.wait_for_selector('.assistant-receipt',timeout=15000)
+ p.locator('[data-kind=collection] [data-pick]').check();p.click('[data-save]');p.wait_for_selector('.assistant-receipt',timeout=15000);assert p.locator('[data-receipt-resumes]').count()==0
  result=p.evaluate(r'''async base64=>{
  const db=await import('./js/db.js'),{customerBankReceipt}=await import('./js/enterprise-db.js');const check=(v,m)=>{if(!v)throw Error(m)},reject=async f=>{try{await f();}catch{return;}throw Error('Expected rejection')};
  const snap=await db.dumpAll();snap.attachments=await db.getAll('attachments');const cash=snap.cash_records[0],a=snap.attachments[0];for(const s of ['cash_records','bank_movements','cari_movements','attachments'])check(snap[s].length===1,'wrong count '+s);

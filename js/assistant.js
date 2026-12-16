@@ -1,4 +1,4 @@
-import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt} from './collection-receipt-ui.js';
+import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt,clearCollectionReceiptDraft} from './collection-receipt-ui.js';
 import {prepareCollectionReceipt} from './collection-receipt-core.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
@@ -1973,7 +1973,7 @@ async function save(ctx, out, v, d, { message, files }) {
         if(receipt){
           const {receiptOwner,assertReceiptPayment}=await import('./collection-receipt-core.js');
           const owner=receiptOwner({...fresh,attachments:await db.getAll('attachments')},receipt.hash);
-          if(owner){assertReceiptPayment(owner,fieldsC);if(c.dataset.receiptDraft)await db.draftClear(c.dataset.receiptDraft);done.already++;continue;}
+          if(owner){assertReceiptPayment(owner,fieldsC);if(c.dataset.receiptDraft)await clearCollectionReceiptDraft(db,ctx.root,c.dataset.receiptDraft);done.already++;continue;}
         }
         let reqId = key0, rel = {};
         if (dec.kind === "conflict") {
@@ -1998,7 +1998,7 @@ async function save(ctx, out, v, d, { message, files }) {
               if(ans&&receiptFile&&sim.length===1&&ck.sameContent(sim[0],fieldsC)){
                 const {customerBankReceipt}=await import('./enterprise-db.js');
                 snap0.track(await customerBankReceipt({...fieldsC,receipt_file:receiptFile,existing_cash_id:sim[0].id},sim[0].request_id||key0));
-                if(c.dataset.receiptDraft)await db.draftClear(c.dataset.receiptDraft);
+                if(c.dataset.receiptDraft)await clearCollectionReceiptDraft(db,ctx.root,c.dataset.receiptDraft);
                 toast('Dekont mevcut tahsilata eklendi; ikinci para hareketi oluşturulmadı','ok');done.already++;
               }else toast("Tekrar sayıldı — tahsilat yazılmadı", "ok");
               continue;
@@ -2012,7 +2012,7 @@ async function save(ctx, out, v, d, { message, files }) {
           if (method === "Havale") {
             const { customerBankReceipt } = await import("./enterprise-db.js");
             const r0 = snap0.track(await customerBankReceipt({ date, customer_id: customer, bank_account_id: val(c, "bank"), amount, note: paymentNote.description, extra: srcInfo, ...(receiptFile?{receipt_file:receiptFile}:{}) }, reqId));
-            if (r0?._existing) { if(receiptFile&&c.dataset.receiptDraft)await db.draftClear(c.dataset.receiptDraft); toast("Bu tahsilat zaten kaydedilmiş — ikinci kez yazılmadı", "ok"); done.already++; continue; }
+            if (r0?._existing) { if(receiptFile&&c.dataset.receiptDraft)await clearCollectionReceiptDraft(db,ctx.root,c.dataset.receiptDraft); toast("Bu tahsilat zaten kaydedilmiş — ikinci kez yazılmadı", "ok"); done.already++; continue; }
           } else {
             const pid = val(c, "personnel") || null;
             const r0 = await db.saveNew("cash_records", {
@@ -2025,7 +2025,7 @@ async function save(ctx, out, v, d, { message, files }) {
           if (e?.code === "OP_CONFLICT") { toast("Çakışma: aynı kaynak satırıyla farklı tahsilat kayıtlı — yazılmadı", "err"); done.conflict++; continue; }
           throw e;
         }
-        if(receiptFile&&c.dataset.receiptDraft)await db.draftClear(c.dataset.receiptDraft);
+        if(receiptFile&&c.dataset.receiptDraft)await clearCollectionReceiptDraft(db,ctx.root,c.dataset.receiptDraft);
         done.collection++;
       } else if (k === "maintenance") {
         const mr = (v.maintenance || [])[Number(c.dataset.i)] || {};

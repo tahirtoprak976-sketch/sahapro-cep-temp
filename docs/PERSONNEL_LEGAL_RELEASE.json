@@ -21,7 +21,7 @@
     "js/assistant-request-metrics.js": "c9c6738f1ee762ca8ce5bc6f6bee18828d4050151770940b6d0f639d890fde9d",
     "js/assistant-review-core.js": "899561b40df6e81c1a78cf671ea752d6f310ab545116e057213f961c8edf4765",
     "js/assistant-rules.js": "3fa990771664e74ca9bd521031169ec12f44293df276b075efa36a362c805b0a",
-    "js/assistant.js": "781280a87be6dcb06caacefa05a395b37eeb37d6725ee9ff59e7dde0f2fc3c74",
+    "js/assistant.js": "b8cac73a9d4e37bd58825d041218d3550670c4ac4b933600a34572de79f1a6e4",
     "js/attention.js": "a8052762b3997e8a980065d7174a0540c6be6225356b4303fd1fc1036e64bf1b",
     "js/backup.js": "5888fefec3a947103788411499007f4189a83888ccd95f76ff076b4e7cc31c38",
     "js/brief.js": "3630860572e7a3ee2c526fad337cb1b1e6da71c9f25dba7630c118e3d70fc495",
@@ -181,6 +181,6 @@
     "js/remote-work-billing-core.js": "e0fa44fa58d887ac157cf92227cc69d39f8ec7f8733ae56888e9cf47c4f33294",
     "js/remote-work-billing-db.js": "3fbc7e7af5aea4931f7207db168e4b78685f0092a959c092e8100a8ecbae7223",
     "js/collection-receipt-core.js": "1e202d4297262946d336ed5f4c436859e6910024c4af2f27a1d18b290260c248",
-    "js/collection-receipt-ui.js": "45593b1906d668b5d7c1b9dbf3fdc5303d0a66777581b804b48f16139befcfbb"
+    "js/collection-receipt-ui.js": "d3dfd95723d880f5774917b5a7281f5e33c772cb6300d50ba71021e2ddd8a14d"
   }
 }

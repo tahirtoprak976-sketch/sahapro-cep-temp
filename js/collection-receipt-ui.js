@@ -9,8 +9,14 @@ export async function mountReceiptResumes(ctx,resume){
  const rows=(await ctx.db.getAll('drafts')).filter(r=>r.form?.startsWith(collectionReceiptKey+':'));
  if(!rows.length)return;
  const box=document.createElement('section');box.className='card';box.dataset.receiptResumes='';box.innerHTML='<b>Bekleyen dekont taslakları</b><p class="small">Dosya ve alanlar telefonda saklıdır. Yeniden açmak para kaydetmez.</p>';
- for(const row of rows){const b=document.createElement('button');b.className='btn block';b.textContent=(row.values?.file?.name||'Dekont')+' · taslağa dön';b.onclick=()=>resume(row.values);box.append(b);}
+ for(const row of rows){const b=document.createElement('button');b.className='btn block';b.dataset.receiptResume=row.form;b.textContent=(row.values?.file?.name||'Dekont')+' · taslağa dön';b.onclick=()=>resume(row.values);box.append(b);}
  ctx.root.querySelector('[data-out]').before(box);
+}
+export async function clearCollectionReceiptDraft(db,root,key){
+ if(!key)return;await db.draftClear(key);
+ const box=root.querySelector('[data-receipt-resumes]');if(!box)return;
+ for(const b of box.querySelectorAll('[data-receipt-resume]'))if(b.dataset.receiptResume===key)b.remove();
+ if(!box.querySelector('[data-receipt-resume]'))box.remove();
 }
 export async function mountCollectionReceipts(ctx,out,v,files=[],message=''){
  for(const card of out.querySelectorAll('[data-kind=collection]')){
