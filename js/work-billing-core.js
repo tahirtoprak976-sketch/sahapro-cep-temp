@@ -4,7 +4,7 @@ import {isBillingOnly,isPhysicalWork,BILLING_LINK_FIELDS} from './work-role.js';
 const fail = message => {throw Object.assign(Error(message),{code:'WORK_BILLING'});};
 const physicalKeys=['id','date','customer_id','site_id','vehicle_id','personnel_id','work_type','material','quantity','unit','dump_site_id','dump_area','quarry_id','quarry','tonnage','tonnage_scope','dump_payer'];
 const sourceFields=['date','vehicle_id','personnel_id','quantity','unit'];
-const snapshot = row => Object.fromEntries(physicalKeys.map(k=>[k,row[k]??null]));
+export const billingScope = row => Object.fromEntries(physicalKeys.map(k=>[k,row[k]??null]));
 export const billingStamp = row => stableStringify(row);
 const active = (data,store) => (data[store]||[]).filter(isActive);
 const single = (data,store,id) => {const r=active(data,store).find(x=>x.id===id&&x.active!==false);if(!r)fail('Etkin kayıt bulunamadı: '+store);return r;};
@@ -38,7 +38,7 @@ export function createBillingPlan(data,fields){
  const p=billingPreview(data,fields);assertBillingState(data);const old=active(data,'work_records').find(r=>isBillingOnly(r)&&r.physical_work_id===p.parent.id&&r.customer_id===p.customer_id);
  if(old){if(old.site_id===p.site_id&&old.price_snapshot?.unit_price===p.unit_price&&old.price_snapshot?.kdv_rate===p.kdv_rate&&old.price_snapshot?.kdv_included===p.kdv_included)return {existing:old};fail('Bu taşıma ve müşteri için bedel zaten var; mevcut kaydı açın.');}
  const r=newRecord({date:p.parent.date,customer_id:p.customer_id,site_id:p.site_id,vehicle_id:p.parent.vehicle_id||null,personnel_id:p.parent.personnel_id||null,work_type:p.parent.work_type,material:p.parent.material||'',quantity:p.parent.quantity,unit:p.parent.unit,
-  description:String(fields.description||'Ek müşteri bedeli').trim().slice(0,2000),billing_only:true,physical_work_id:p.parent.id,billing_source_snapshot:snapshot(p.parent),billing_linked_at:new Date().toISOString(),slip_status:'Fiziksel kayıtta',dump_site_id:null,quarry_id:null,dump_area:'',quarry:'',
+  description:String(fields.description||'Ek müşteri bedeli').trim().slice(0,2000),billing_only:true,physical_work_id:p.parent.id,billing_source_snapshot:billingScope(p.parent),billing_linked_at:new Date().toISOString(),slip_status:'Fiziksel kayıtta',dump_site_id:null,quarry_id:null,dump_area:'',quarry:'',
   price_snapshot:{unit_price:p.unit_price,kdv_rate:p.kdv_rate,kdv_included:p.kdv_included,amount:fromKurus(toKurus(p.unit_price)*p.parent.quantity),kdv:p.line.kdv,total:p.line.total,price_source:'Manuel',price_scope:'Aynı taşımanın ek müşteri bedeli',snapshot_at:new Date().toISOString(),locked:false}});
  assertBillingState({...data,work_records:[...data.work_records,r]});return {record:r,parent:p.parent};
 }
@@ -49,7 +49,7 @@ export function linkExistingBillingPlan(data,fields){
  customer(data,parent,old.customer_id,old.site_id);unlocked(data,old);
  if(sourceFields.some(k=>(parent[k]??null)!==(old[k]??null)))fail('Tarih, araç, personel, sefer miktarı ve birim aynı olmalı.');
  if(!old.price_snapshot||old.price_snapshot.unit_price==null||old.price_snapshot.unit_price===''||!Number.isFinite(Number(old.price_snapshot.unit_price)))fail('Mevcut bedeli önce tamamlayın; dönüşüm fiyat üretmez.');
- const next={...old,billing_only:true,physical_work_id:parent.id,billing_source_snapshot:snapshot(parent),billing_linked_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+ const next={...old,billing_only:true,physical_work_id:parent.id,billing_source_snapshot:billingScope(parent),billing_linked_at:new Date().toISOString(),updated_at:new Date().toISOString()};
  assertBillingState({...data,work_records:data.work_records.map(r=>r.id===old.id?next:r)});return {record:next,parent,before:old};
 }
 export function billingCandidates(data,sourceId){
@@ -61,7 +61,7 @@ export function assertBillingState(data){
  for(const r of all.filter(isActive)){
   if(!isBillingOnly(r)){if(r.physical_work_id||r.billing_source_snapshot)fail('Eksik ek müşteri bedeli işareti.');continue;}
   const parent=all.find(p=>p.id===r.physical_work_id&&isActive(p));
-  if(!parent||!isPhysicalWork(parent)||r.customer_id===parent.customer_id||r.unit!=='Sefer'||!Number.isSafeInteger(r.quantity)||r.quantity<=0||sourceFields.some(k=>(r[k]??null)!==(parent[k]??null))||stableStringify(r.billing_source_snapshot)!==stableStringify(snapshot(parent)))fail('Ek müşteri bedelinin fiziksel kaynağı değişmiş veya silinmiş; bağlı kayıtları inceleyin.');
+  if(!parent||!isPhysicalWork(parent)||r.customer_id===parent.customer_id||r.unit!=='Sefer'||!Number.isSafeInteger(r.quantity)||r.quantity<=0||sourceFields.some(k=>(r[k]??null)!==(parent[k]??null))||stableStringify(r.billing_source_snapshot)!==stableStringify(billingScope(parent)))fail('Ek müşteri bedelinin fiziksel kaynağı değişmiş veya silinmiş; bağlı kayıtları inceleyin.');
   const ps=r.price_snapshot;if(!ps||['unit_price','kdv_rate','amount',...['kdv','total'].filter(k=>Object.hasOwn(ps||{},k))].some(k=>!['number','string'].includes(typeof ps[k])||typeof ps[k]==='string'&&!ps[k].trim()||!Number.isFinite(Number(ps[k]))||!Number.isSafeInteger(Math.round(Number(ps[k])*100))||Number(ps[k])<0)||Number(ps.kdv_rate)>100||typeof ps.kdv_included!=='boolean')fail('Ek müşteri bedelinin fiyat veya KDV kaynağı eksik/geçersiz.');
   const pair=parent.id+'|'+r.customer_id;if(seen.has(pair))fail('Aynı taşıma/müşteri için ikinci bedel olamaz.');seen.add(pair);
   if(r.dump_cost||r.dump_estimate_snapshot||r.dump_tariff_snapshot||r.dump_site_id||r.slip_id||r.digital_slip_no||r.driver_entry_id||r.barter_group_id||r.included_loading||r.yard_receipt||r.customer_fuel_allowance_l||r.fuel_rule_id)fail('Ek müşteri bedeli ikinci fiş, yakıt veya döküm maliyeti taşıyamaz.');

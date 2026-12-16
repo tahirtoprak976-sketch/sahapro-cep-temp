@@ -2,6 +2,7 @@
 const CACHE = "sahapro-solo-v3-20261216-multi-customer-transport168b";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
+  "./js/remote-work-billing-core.js", "./js/remote-work-billing-db.js",
   "./js/work-role.js", "./js/work-billing-core.js", "./js/work-billing-db.js", "./js/work-billing-ui.js",
   "./js/hakedis-pdf-details.js",
   "./js/unpriced-reconciliation.js",

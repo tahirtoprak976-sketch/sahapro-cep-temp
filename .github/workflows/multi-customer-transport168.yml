@@ -20,7 +20,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Synthetic unit cases
-        run: node --test tests/work-billing168.test.mjs
+        run: |
+          node --test tests/work-billing168.test.mjs
+          node tests/remote-work-billing168.test.mjs
       - name: Browser runtime
         run: |
           apt-get update
@@ -47,6 +49,7 @@ jobs:
           PY
           py=/tmp/billing168-venv/bin/python
           "$py" tools/e2e/work_billing168.py http://127.0.0.1:8841/
+          "$py" tools/e2e/remote_work_billing168.py http://127.0.0.1:8841/
           for scenario in manual_units160 work_file work_day_review work_entry_safety work_fuel_refresh work_productivity hakedis_preparation finance_integrity finance_workspace106 dump_cost_reliability fuel_statement162 fuel_barter154 customer_snapshot customer_sites144 home_finance158 bulk_pricing153 paid_work_review130 price_application_finance; do
             "$py" "tools/e2e/$scenario.py" http://127.0.0.1:8841/
           done
