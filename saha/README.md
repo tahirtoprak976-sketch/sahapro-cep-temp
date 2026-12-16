@@ -1,14 +1,22 @@
 # SAHAPRO SOLO • Personel saha pilotu
 
-**Karar** — Bir yönetici, bir kamyon şoförü ve bir operatörle yedi günlük karşılaştırma yapın. Mevcut iş girişini bu hafta aynen sürdürün. Pilotta onaylanan kayıtlar ayrı kalır. SOLO'nun iş, yakıt, müşteri, kasa, banka, ücret ve puantaj kayıtlarına yazma bağlantısı yoktur.
+**Karar** — Bir yönetici ve iki personelle yedi günlük karşılaştırma yapın. Mevcut iş girişini bu hafta aynen sürdürün. Pilotta onaylanan kayıtlar ayrı kalır. SOLO'nun iş, yakıt, müşteri, kasa, banka, ücret ve puantaj kayıtlarına yazma bağlantısı yoktur.
 
 ## Bir vardiya nasıl geçer?
 
-1. Yönetici sabah personel, zimmetli araç, şantiye, faaliyet, birim ve geçerli tarihleri kontrol eder. Pilotun ilk görevleri kurulumda tanımlanır. Bu sürümde yönetici ekranından yeni görev açılmaz.
-2. Çalışan kendi hesabıyla girer. Her görev için vardiya sonunda **o günün toplamını** gönderir. Dört seferin ardından bir sefer daha yapıldıysa düzeltme alanına 5 yazılır. Makinenin bildirilen saati personel çalışma süresi yerine geçmez.
+1. Yönetici sabah personel, şantiye, planlanan faaliyet, önerilen birim ve geçerli tarihleri kontrol eder. Herkes aynı personel ekranını kullanır. Pilotun ilk görevleri kurulumda tanımlanır. Bu sürümde yönetici ekranından yeni görev açılmaz.
+2. Çalışan kendi hesabıyla girer. O gün kullandığı aracı veya makineyi ortak listeden seçer. Birimi kontrol eder ve **o görevde o araçla yaptığı günlük toplamı** gönderir. Aynı gün iş makinesinden kamyona geçerse “Başka araçla iş bildir” ile seferlerini ayrıca girer. Dört seferin ardından bir sefer daha yapıldıysa düzeltme alanına 5 yazılır. Makinenin bildirilen saati personel çalışma süresi yerine geçmez.
 3. Çalışan ekranında “Telefonda bekliyor” yazıyorsa yönetici henüz görmemiş olabilir. Bağlantı döndüğünde aynı hesapla açık sayfada eşitleme yapılır. “Onay bekliyor” bildirimin sunucuya ulaştığını gösterir.
 4. Yönetici günün eksik görevlerini ve tüm inceleme listesini kontrol eder. Düzeltme isteğinde gerekçe yazar. Çalışan aynı bildirimi yeniden sunar. Yanlış miktarda düzeltme isteyin. Onay ve ret bu pilotta son karardır. Karar öncesi gün ve miktar tekrar gösterilir.
 5. Akşam yönetici sonuçları normal iş kayıtlarıyla karşılaştırır. Eksik bildirim devamsızlık veya sıfır faaliyet sayılmaz. Saha notuna ücret, kimlik, telefon, sağlık bilgisi, müşteri sırrı veya parola yazılmaz.
+
+## Elden tahsilat bildirimi
+
+- Görev atanmamış olsa bile her çalışan **Nakit tahsilat bildir** ile ödeyen kişi veya firmayı ve elden aldığı tutarı yazar. Örneğin 3500,25 TL için kutuya 3500,25 girer. Tutar boş gelir, kuruşla saklanır. Alındı kutusunu çalışan kendisi işaretler. Ödeyen ya da tutar değişirse işaret kalkar.
+- Bu alan yalnız bugün fiziken alınan nakit içindir. Ödeme sözü, havale veya kart işlemi burada bildirilmez. Sunucu parayı alan kişiyi oturumdan belirler. Ödeyen adı serbest metindir. Müşteri rehberi açılmaz ve otomatik cari eşleştirme yapılmaz.
+- Yönetici bildirimi tek tek inceler. Onay nakdin kasaya teslim edildiğini göstermez. Bu pilotta nakit teslimi ve mali kayıtlar mevcut SOLO sürecinde ayrıca takip edilir. Hata varsa yönetici gerekçeyle reddeder ve çalışan doğru tutarı yeniden bildirir. Kararlar olay geçmişinde tutulur.
+- Nakit bildirimi internet gerektirir. Ana ekranı yenileyip sonucu kontrol etmeden aynı parayı tekrar bildirmeyin. Aynı çalışan, gün, ödeyen adı ve tutar için ikinci etkin bildirim engellenir. Aynı tutarda gerçekten iki ödeme varsa ayrı kontrol gerekir. İsim farklı yazıldıysa veya iki kişi aynı tahsilatı bildirdiyse sistem her tekrarı saptayamaz.
+- Bu değişiklik canlıya kurulmamış pilotun başlangıç SQL dosyası içindir. Eski bir denemede oluşturulmuş tabloların üzerine uygulamayın. Boş, ayrı bir deneme ortamı kullanın.
 
 ## Aşamalar ve geçiş koşulları
 
@@ -16,7 +24,7 @@
 |---|---|---|
 | Yerel prova | Yapay test kayıtları, iki çalışan, yönetici ve izinsiz hesap. Yetkiler, düzeltme, kesinti ve tekrarlı gönderim | Başkasının verisini okuma, mükerrer bildirim ve muhasebe hareketi sıfır |
 | Ayrı test ortamı | Supabase Auth, PostgREST ve Realtime ile iki fiziksel Android telefon ve yönetici tarayıcısı. Wi-Fi, mobil veri, ekran kilidi, oturum süresi, yetki iptali, yeniden açılış ve veri geri yükleme | 20 çevrimiçi denemede en az 19'u 5 saniye içinde görünür. Her kesintiden sonra bildirim kimliği başına tek sonuç. Yetki iptalinden sonra sunucudan veri alınamaz |
-| 1 ve 2. gün | Şoför sefer ve operatör saat toplamını normal yöntemle paralel bildirir | Her akşam her görev için durum açıklanır |
+| 1 ve 2. gün | İki personel sefer ve saat toplamlarını normal yöntemle paralel bildirir | Her akşam her görev için durum açıklanır |
 | 3–6. gün | Düzeltmeler, sahadaki bağlantı kesintileri ve günlük kapanış takibi | Açıklanamayan fark ve kayıp sıfır. Geciken iletiler ayrıca incelenir |
 | 7. gün | Yönetici normal kayıtlarla karşılaştırır ve ekibi dinler | Yetki ihlali, kayıp, mükerrer kayıt ve açıklanamayan fark yoksa önce beş, sonra yaklaşık on kişiye kademeli geçiş değerlendirilir |
 
@@ -25,9 +33,9 @@ Yetki ihlalinde pilotu durdurun, üyeliği ve oturumları kapatın, kayıtları 
 ## Erişim ve veri sınırları
 
 - Uygulamanın giriş sayfası bir HTTPS adresinde bulunabilir. Bağlantıya sahip olmak yetki vermez. Her çalışana ayrı hesap verilir. Kayıt olma kapalıdır. Aynı kullanıcıyı veya parolayı ekip grubunda paylaşmayın. Yönetici yetkisi yalnız sunucudaki eşleştirmeden gelir.
-- Supabase Auth kimliği ile mevcut SOLO personel kimliği bire bir eşleştirilir. Araç ve şantiye etiketleri göreve kopyalanır. Değişiklikler kendiliğinden eşitlenmez. Zimmet veya personel durumu değiştiğinde erişim elle gözden geçirilir. Eski görevin sahibini değiştirmeyin.
+- Supabase Auth kimliği ile mevcut SOLO personel kimliği bire bir eşleştirilir. Araç zimmeti aranmaz. Pilot listesine eklenen bütün etkin araçlar herkese açıktır. Bir çalışan başka çalışanın şantiyesini veya bildirimlerini göremez. Araç seçimi sürüş yetkisi veya mesleki yeterlilik onayı vermez. Filo ve personel durumu değişirse pilot listesi ayrıca güncellenir. Eski görevin sahibini değiştirmeyin.
 - Veriler özel şemada tutulur. Uygulama rollerinin tabloya doğrudan erişimi yoktur. Yetki kontrolü her komutta yapılır. Realtime yalnız alıcı kimliği ve değişiklik sayacı taşır. Açık ekran bağlantı yenilendiğinde ve dakikada bir de kontrol eder. Kapalı telefona bildirim gönderilmez.
-- Sunucu günün tarihini İstanbul saatinde belirler. Her görev ve gün için tek toplam tutulur. Aynı komut kimliği ve içerik önceki sonucu döndürür. Çelişen içerik ve eski sürüm reddedilir. Sonuç geçmişi görev bildirimlerinden ayrı olay tablosundadır.
+- Sunucu günün tarihini İstanbul saatinde belirler. Her görev, araç ve gün için tek toplam tutulur. Aynı komut kimliği ve içerik önceki sonucu döndürür. Çelişen içerik ve eski sürüm reddedilir. Sonuç geçmişi görev bildirimlerinden ayrı olay tablosundadır.
 - Oturum sekmeye, bekleyen gönderimler o tarayıcıdaki hesap kimliğine bağlıdır. Açık görevde kesinti sırasında gönderim kuyruğa alınır. İlk giriş ve yeniden açılışta görev yükleme için ağ gerekir. Cihazdaki bekleyen veri uygulama tarafından ayrıca şifrelenmez. Kişisel ekran kilitli cihaz kullanın. Çıkış, kuyruğu silmez. Tarayıcı depolamasını temizlemek gönderilmemiş bilgiyi kaybettirir.
 - Erişim iptalinde yönetici ilgili üyeliği solo_field.access içinde enabled=false yapar ve Auth oturumlarını kapatır. Yeni çağrı reddedilir. Çevrimdışı açık ekrandaki eski bilgiler ve bekleyen kopyalar uzaktan silinemez. Cihaz tesliminde kuyruk ve tarayıcı verisi kontrol edilir.
 - Gerçek kullanımdan önce kurumun veri sorumlusu erişim, KVKK aydınlatması, barındırma bölgesi ve aktarım şartları, saklama süresi, yedekleme ve silme planını onaylamalıdır. Bu sürüm otomatik silme yapmaz. Ücret ve kapasite sınırları pilot öncesi kontrol edilir.

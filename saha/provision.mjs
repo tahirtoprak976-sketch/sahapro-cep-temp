@@ -32,19 +32,28 @@ export function prepare({managerUid,workers,tasks,data}){
     const p=find(data.personnel,w.personnelId);
     requireValid(!roster.has(p.id)&&!ids.has(w.uid),'Mükerrer hesap veya personel');
     roster.add(p.id); ids.add(w.uid);
-    lines.push('insert into solo_field.access(uid,personnel_id) values ('+uuid(w.uid)+','+value(p.id)+');');
+    lines.push('insert into solo_field.access(uid,personnel_id,worker) values ('+uuid(w.uid)+','+value(p.id)+','+value(p.name)+');');
   }
+  // Explicit pilot fleet. Everyone sees the same active vehicles, never assignees.
+  const fleet=new Set();
+  for(const v of data.vehicles){
+    if(!isActive(v)||v.active===false)continue;
+    requireValid(!fleet.has(v.id),'Mükerrer araç');
+    fleet.add(v.id);
+    const label=[v.name,v.plate].filter(Boolean).join(' · ');
+    lines.push('insert into solo_field.fleet(id,label) values ('+value(v.id)+','+value(label)+');');
+  }
+  requireValid(fleet.size>0,'Etkin araç gerekli');
   const seen=new Set();
   for(const t of tasks){
     const p=find(data.personnel,t.personnelId);
-    const v=find(data.vehicles,t.vehicleId);
     const s=find(data.sites,t.siteId);
-    requireValid(roster.has(p.id)&&v.assignee_id===p.id,'Görev ile araç zimmeti eşleşmiyor');
+    requireValid(roster.has(p.id),'Görev sahibi ekipte yok');
     requireValid(t.starts<=t.ends&&['Sefer','Saat','Ton','Yevmiye'].includes(t.unit),'Tarih aralığı veya birim geçersiz');
-    requireValid(!seen.has(t.id)&&!tasks.some(x=>x!==t&&x.vehicleId===v.id&&x.siteId===s.id&&x.activity===t.activity&&x.starts<=t.ends&&x.ends>=t.starts),'Çakışan görev');
+    requireValid(!seen.has(t.id)&&!tasks.some(x=>x!==t&&x.personnelId===p.id&&x.siteId===s.id&&x.activity===t.activity&&x.starts<=t.ends&&x.ends>=t.starts),'Çakışan görev');
     seen.add(t.id);
-    const cols=[uuid(t.id),...[p.id,v.id,s.id,v.name,s.name,p.name,t.activity,t.unit].map(value),date(t.starts),date(t.ends)];
-    lines.push('insert into solo_field.assignment(id,personnel_id,vehicle_id,site_id,vehicle,site,worker,activity,unit,starts,ends) values ('+cols.join(',')+');');
+    const cols=[uuid(t.id),...[p.id,s.id,s.name,p.name,t.activity,t.unit].map(value),date(t.starts),date(t.ends)];
+    lines.push('insert into solo_field.assignment(id,personnel_id,site_id,site,worker,activity,unit,starts,ends) values ('+cols.join(',')+');');
   }
   return [...lines,'commit;',''].join('\n');
 }

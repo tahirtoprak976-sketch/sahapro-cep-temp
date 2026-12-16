@@ -23,10 +23,26 @@
 <section id="board"></section>
 <dialog id="editor" aria-labelledby="title"><form id="action">
 <h2 id="title"></h2><div id="details"></div>
+<div id="vehicleFields">
+<label>Kullandığın araç veya makine<select name="vehicle" required></select></label>
+<label>Birim<select name="unit" required></select></label>
+</div>
 <label id="number">Miktar<input name="quantity" inputmode="decimal" autocomplete="off" maxlength="10"></label>
 <label><span id="noteLabel"></span><textarea rows="2" maxlength="240" name="note"></textarea></label>
 <p id="error" role="alert"></p>
 <div class="actions"><button id="cancel" type="button">Vazgeç</button><button id="confirm" class="primary"></button></div>
+</form></dialog>
+<dialog id="cashDialog" aria-labelledby="cashTitle"><form id="cashForm" autocomplete="off">
+<h2 id="cashTitle"></h2><div id="cashDetails"></div>
+<div id="receiptFields">
+<label>Kimden aldın?<input name="payer" maxlength="90" placeholder="Müşteri veya firma adı"></label>
+<label>Elden alınan tutar (TL)<input name="amount" inputmode="decimal" maxlength="12" placeholder="Örn. 2500,50"></label>
+</div>
+<label id="reasonField">Ret nedeni<textarea name="feedback" rows="2" maxlength="240"></textarea></label>
+<p class="note">Bu bildirim kasa teslimi oluşturmaz. Cari ve banka kayıtlarını değiştirmez.</p>
+<label class="check"><input name="verified" type="checkbox" required><span id="cashCheck"></span></label>
+<p id="cashError" role="alert"></p>
+<div class="actions"><button type="button" id="cashCancel">Vazgeç</button><button class="primary" id="cashSend"></button></div>
 </form></dialog>
 <footer>İç kullanım · Bu pilotta onaylanan bildirimler iş, maaş, puantaj veya kasa kaydı oluşturmaz.</footer>
 </main></body></html>

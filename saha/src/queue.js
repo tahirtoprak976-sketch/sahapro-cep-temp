@@ -15,9 +15,11 @@ async function transact(fn) {
   });
 }
 export const list=uid=>transact(s=>s.index('user').getAll(uid));
-export const enqueue=(uid,cmd)=>transact(s=>s.add({uid,task:cmd.task,day:cmd.day,cmd}));
+// Reuse the existing IndexedDB key path. Keep the old string key readable.
+const slot=cmd=>cmd.vehicle?[cmd.task,cmd.vehicle]:cmd.task;
+export const enqueue=(uid,cmd)=>transact(s=>s.add({uid,task:slot(cmd),day:cmd.day,cmd}));
 export const remove=(uid,cmd)=>transact(s=>{
-  const id=[uid,cmd.task,cmd.day];
+  const id=[uid,slot(cmd),cmd.day];
   const read=s.get(id);
   read.onsuccess=()=>{if(read.result?.cmd.request===cmd.request)s.delete(id)};
 });

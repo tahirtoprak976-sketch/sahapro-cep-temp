@@ -30,3 +30,10 @@ dialog{width:min(440px,96%);margin:auto;border:0}dialog::backdrop{background:#07
 dialog h2{margin-top:0}footer{padding:10px 2px 24px}
 .daily{margin:12px 0 19px;padding:10px 12px;border-left:3px solid #ffb134;background:white;border-radius:0 10px 10px 0;font-size:14px}
 .daily p{margin-bottom:0}
+button.collect{width:100%;background:#fff8ec;border:1px solid #cd8522;color:#704400;font-size:16px;margin-top:14px}
+article.cash{border-left:4px solid #e99d1a}
+.check{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #d0dbe4;border-radius:12px}
+.check input{width:24px;height:24px;min-height:24px;flex-shrink:0;margin:0}
+#cashError:not(:empty){color:#96312b;font-size:14px}
+summary{cursor:pointer;padding:12px 0;color:#27526c;font-weight:700}
+[hidden]{display:none!important}

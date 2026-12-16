@@ -8,11 +8,14 @@ test('Use only explicit fields and existing assigned SOLO IDs',()=>{
   Object.assign(sample.data.personnel[0],{salary:'PRIVATE',phone:'PRIVATE',iban:'PRIVATE'});
   sample.data.sites[0].name="TEST'in Şantiyesi";
   const sql=prepare(sample);
+  const unbound=structuredClone(sample);
+  unbound.data.vehicles[0].assignee_id='TEST_PERSON_B';
+  assert.equal(prepare(unbound),sql);
   assert.match(sql,/TEST''in Şantiyesi/);
   assert.doesNotMatch(sql,/PRIVATE|salary|phone|iban|upsert|update|delete/i);
   for(const change of [
     x=>x.data.personnel[0].active=false,
-    x=>x.data.vehicles[0].assignee_id='TEST_PERSON_B',
+    x=>x.data.vehicles.forEach(v=>v.active=false),
     x=>x.data.sites[1].deleted_at='2026-10-05',
     x=>x.workers[0].uid=x.managerUid,
     x=>x.tasks[0].starts='2026-02-30',
