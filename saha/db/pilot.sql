@@ -29,17 +29,39 @@ create table solo_field.assignment (
   check(length(btrim(site_id))>0)
 );
 create index on solo_field.assignment(personnel_id,ends);
+-- Minimal read-only directory, visible to managers only. Never copy prices or contacts.
+create table solo_field.party_ref (
+  id text primary key, name text not null, label text not null unique
+);
+create table solo_field.site_ref (
+  id text primary key, party text not null references solo_field.party_ref(id),
+  name text not null, unique(party,name)
+);
+alter table solo_field.party_ref enable row level security;
+alter table solo_field.site_ref enable row level security;
 -- A pilot report is one daily total per assignment and actual vehicle, never a payroll or work entry.
 create table solo_field.report (
-  id uuid primary key, task uuid not null references solo_field.assignment(id),
+  id uuid primary key, task uuid references solo_field.assignment(id),
+  submitted_by text not null references solo_field.access(personnel_id),
+  worker text not null,
+  proposal jsonb, resolution jsonb,
+  check ((task is null)=(proposal is not null)),
   vehicle_id text not null references solo_field.fleet(id),
   vehicle text not null, unit text not null check(unit in ('Sefer','Saat','Ton','Yevmiye')),
   day date not null, quantity numeric not null check(quantity>0 and quantity<=99999),
   note text not null, feedback text not null, revision integer not null,
   state text not null check(state in ('pending','correct','accepted','rejected')),
   updated_at timestamptz not null default now(),
+  check ((resolution is not null)=(task is null and state='accepted')),
   unique(task,day,vehicle_id)
 );
+create function solo_field.name_key(input text) returns text language sql immutable strict
+ set search_path='' as $$ select lower(translate(regexp_replace(input,'[[:space:]]+','','g'),'İI','iı')) $$;
+revoke all on function solo_field.name_key(text) from public,anon,authenticated;
+create unique index proposal_daily on solo_field.report
+ (submitted_by,day,vehicle_id,solo_field.name_key(proposal->>'customer'),
+  solo_field.name_key(proposal->>'site'),solo_field.name_key(proposal->>'activity'))
+ where task is null and state<>'rejected';
 create table solo_field.event (
   request_id uuid primary key, actor uuid not null references solo_field.access(uid),
   report_id uuid not null references solo_field.report(id),
@@ -91,6 +113,11 @@ declare
   cash solo_field.cash_notice;
   replay solo_field.cash_event;
   target_person text;
+  unplanned boolean := cmd->'task'='null'::jsonb;
+  proposed jsonb := cmd->'proposal';
+  choice jsonb := cmd->'resolution';
+  party_name text;
+  site_name text;
   result jsonb;
   r solo_field.report;
   prior solo_field.event;
@@ -108,6 +135,10 @@ begin
   end if;
   if cmd='{"op":"feed"}'::jsonb then
     return jsonb_build_object('manager',me.is_manager,'today',today,
+      'directory',case when me.is_manager then jsonb_build_object(
+        'customers',coalesce((select jsonb_agg(to_jsonb(c) order by c.label) from solo_field.party_ref c),'[]'::jsonb),
+        'sites',coalesce((select jsonb_agg(to_jsonb(s) order by s.name) from solo_field.site_ref s),'[]'::jsonb))
+        else null end,
       'fleet',coalesce((select jsonb_agg(jsonb_build_object('id',id,'label',label) order by label,id)
         from solo_field.fleet where enabled), '[]'::jsonb),
       'cash',coalesce((select jsonb_agg(to_jsonb(n) - 'personnel_id' order by n.created_at desc,n.id)
@@ -117,9 +148,11 @@ begin
         'worker',t.worker,'unit',t.unit,'starts',t.starts,'ends',t.ends)
         order by t.worker,t.site,t.id)
         from solo_field.assignment t where t.enabled and (me.is_manager or t.personnel_id=me.personnel_id)), '[]'::jsonb),
-      'reports',coalesce((select jsonb_agg(to_jsonb(x) order by x.updated_at desc,x.id)
-        from solo_field.report x join solo_field.assignment t on t.id=x.task
-        where t.enabled and (me.is_manager or t.personnel_id=me.personnel_id)
+      'reports',coalesce((select jsonb_agg(
+        (case when me.is_manager then to_jsonb(x) else to_jsonb(x)-'resolution' end)-'submitted_by'
+        order by x.updated_at desc,x.id)
+        from solo_field.report x left join solo_field.assignment t on t.id=x.task
+        where (x.task is null or t.enabled) and (me.is_manager or x.submitted_by=me.personnel_id)
 ), '[]'::jsonb));
   end if;
 
@@ -162,8 +195,10 @@ begin
   else
     if op is null or op not in ('submit','correct','accepted','rejected')
         or (op='submit')=me.is_manager then raise exception 'FIELD_ROLE'; end if;
-    if cmd - array['op','request','task','day','rev','note','quantity','vehicle','unit','report'] <> '{}'::jsonb
+    if cmd - array['op','request','task','day','rev','note','quantity','vehicle','unit','report','proposal','resolution'] <> '{}'::jsonb
        or not (cmd ?& array['request','task','day','rev','note'])
+       or (cmd ? 'proposal')<>(unplanned and op='submit')
+       or (cmd ? 'resolution')<>(unplanned and op='accepted')
        or (cmd ? 'quantity')<>(op='submit')
        or (cmd ? 'vehicle')<>(op='submit') or (cmd ? 'unit')<>(op='submit')
        or (cmd ? 'report')<>(cmd->>'rev'<>'0')
@@ -174,15 +209,25 @@ begin
     k := (cmd->>'request')::uuid;
     msg := btrim(cmd->>'note');
     d := (cmd->>'day')::date;
-    select * into a from solo_field.assignment where id=(cmd->>'task')::uuid and enabled
-      and (me.is_manager or personnel_id=me.personnel_id) for update;
-    if not found then raise exception 'FIELD_SCOPE'; end if;
+    if unplanned then
+      perform pg_advisory_xact_lock(hashtextextended(k::text,0));
+      if op='submit' and (jsonb_typeof(proposed)<>'object'
+        or proposed - array['customer','site','activity'] <> '{}'::jsonb
+        or exists(select 1 from unnest(array['customer','site','activity']) f
+          where jsonb_typeof(proposed->f) is distinct from 'string'
+            or length(btrim(proposed->>f)) not between 1 and 90
+            or proposed->>f ~ '[[:cntrl:]]')) then raise exception 'FIELD_PROPOSAL'; end if;
+    else
+      select * into a from solo_field.assignment where id=(cmd->>'task')::uuid and enabled
+        and (me.is_manager or personnel_id=me.personnel_id) for update;
+      if not found then raise exception 'FIELD_SCOPE'; end if;
+    end if;
     select * into prior from solo_field.event where request_id=k;
     if found then
       if prior.actor<>me.uid or prior.payload<>cmd then raise exception 'FIELD_CONFLICT'; end if;
-      return prior.snapshot;
+      return prior.snapshot-'submitted_by';
     end if;
-    if d<a.starts or d>a.ends or d>today then raise exception 'FIELD_DATE'; end if;
+    if (not unplanned and (d<a.starts or d>a.ends)) or d>today then raise exception 'FIELD_DATE'; end if;
     if op='submit' then
       select * into v from solo_field.fleet where id=cmd->>'vehicle' and enabled for share;
       if not found or coalesce(cmd->>'unit','') not in ('Sefer','Saat','Ton','Yevmiye') then
@@ -190,10 +235,12 @@ begin
       end if;
     end if;
     if cmd ? 'report' then
-      select * into r from solo_field.report where task=a.id and day=d and id=(cmd->>'report')::uuid for update;
+      select * into r from solo_field.report where task is not distinct from a.id
+        and day=d and id=(cmd->>'report')::uuid
+        and (me.is_manager or submitted_by=me.personnel_id) for update;
       if not found then raise exception 'FIELD_SCOPE'; end if;
     end if;
-    if op='submit' and exists(select 1 from solo_field.report where task=a.id and day=d
+    if not unplanned and op='submit' and exists(select 1 from solo_field.report where task=a.id and day=d
       and vehicle_id=v.id and id is distinct from r.id) then raise exception 'FIELD_CONFLICT'; end if;
     if coalesce(r.revision,0)<>(cmd->>'rev')::integer then raise exception 'FIELD_CONFLICT'; end if;
     if op='submit' then
@@ -203,27 +250,53 @@ begin
       if q<=0 or q>99999 or q<>round(q,3) or (cmd->>'unit'='Sefer' and q<>trunc(q))
          or (cmd->>'unit'='Saat' and q>24) or (cmd->>'unit'='Yevmiye' and q>1) then raise exception 'FIELD_QUANTITY'; end if;
       if r.id is null then
-        insert into solo_field.report(id,task,day,vehicle_id,vehicle,unit,quantity,note,feedback,revision,state)
-        values(gen_random_uuid(),a.id,d,v.id,v.label,cmd->>'unit',q,msg,'',1,'pending') returning * into r;
+        insert into solo_field.report(id,task,submitted_by,worker,proposal,day,vehicle_id,vehicle,unit,quantity,note,feedback,revision,state)
+        values(gen_random_uuid(),a.id,me.personnel_id,me.worker,proposed,d,v.id,v.label,cmd->>'unit',q,msg,'',1,'pending') returning * into r;
       else
-        update solo_field.report set vehicle_id=v.id,vehicle=v.label,unit=cmd->>'unit',quantity=q,note=msg,feedback='',state='pending',
+        update solo_field.report set proposal=proposed,vehicle_id=v.id,vehicle=v.label,unit=cmd->>'unit',quantity=q,note=msg,feedback='',state='pending',
           revision=revision+1,updated_at=now() where id=r.id returning * into r;
       end if;
     else
       if r.id is null or r.state<>'pending' then raise exception 'FIELD_CLOSED'; end if;
       if op<>'accepted' and msg !~ '[^[:space:]]' then raise exception 'FIELD_REASON'; end if;
-      update solo_field.report set state=op,feedback=msg,revision=revision+1,updated_at=now()
+      if unplanned and op='accepted' then
+        if jsonb_typeof(choice)<>'object' or choice-array['mode','customer','site']<>'{}'::jsonb
+          or coalesce(choice->>'mode','') not in ('existing','new_site','new_customer') then
+          raise exception 'FIELD_MATCH';
+        end if;
+        if choice->>'mode'='new_customer' then
+          if choice ?| array['customer','site'] or exists(select 1 from solo_field.party_ref
+            where solo_field.name_key(name)=solo_field.name_key(r.proposal->>'customer')
+              or solo_field.name_key(label)=solo_field.name_key(r.proposal->>'customer')) then
+            raise exception 'FIELD_EXISTING_CUSTOMER'; end if;
+        else
+          select label into party_name from solo_field.party_ref where id=choice->>'customer' for share;
+          if not found then raise exception 'FIELD_MATCH'; end if;
+          if choice->>'mode'='existing' then
+            select name into site_name from solo_field.site_ref where id=choice->>'site'
+              and party=choice->>'customer' for share;
+            if not found then raise exception 'FIELD_MATCH'; end if;
+          elsif choice ? 'site' or exists(select 1 from solo_field.site_ref
+             where party=choice->>'customer' and solo_field.name_key(name)=solo_field.name_key(r.proposal->>'site')) then
+            raise exception 'FIELD_EXISTING_SITE';
+          end if;
+        end if;
+        choice:=choice || jsonb_build_object('customerLabel',coalesce(party_name,r.proposal->>'customer'),
+          'siteLabel',coalesce(site_name,r.proposal->>'site'));
+      end if;
+      update solo_field.report set resolution=choice,state=op,feedback=msg,revision=revision+1,updated_at=now()
         where id=r.id returning * into r;
     end if;
     insert into solo_field.event values(k,me.uid,r.id,cmd,to_jsonb(r),now());
-    target_person:=a.personnel_id;
-    result:=to_jsonb(r);
+    target_person:=r.submitted_by;
+    result:=to_jsonb(r)-'submitted_by';
   end if;
   insert into public.solo_field_signal(recipient,seq)
     select uid,1 from solo_field.access where enabled and
       (is_manager or personnel_id=target_person) order by uid
     on conflict(recipient) do update set seq=solo_field_signal.seq+1;
   return result;
+exception when unique_violation then raise exception 'FIELD_CONFLICT';
 end $$;
 
 create function public.solo_field_command(cmd jsonb) returns jsonb language sql

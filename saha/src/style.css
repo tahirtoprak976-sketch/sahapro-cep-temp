@@ -37,3 +37,15 @@ article.cash{border-left:4px solid #e99d1a}
 #cashError:not(:empty){color:#96312b;font-size:14px}
 summary{cursor:pointer;padding:12px 0;color:#27526c;font-weight:700}
 [hidden]{display:none!important}
+fieldset{padding:0;border:0;margin:0;min-width:0}
+select{min-width:0;text-overflow:ellipsis}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.shortcuts button{padding:9px;font-size:15px;margin:0}
+.secondary{background:white;border:1px solid #92afc6;color:#173750}
+article .row+small{margin-top:10px}
+#editor{max-height:calc(100dvh - 24px)}
+#editor label{margin:10px 0}
+#editor textarea{height:54px}
+#editor .actions{position:sticky;bottom:-17px;background:#fff;padding:9px 0 14px;margin:0 0 -10px}
+#editor .actions button{min-width:0}
+#editor #details p{font-size:14px;margin:4px 0}

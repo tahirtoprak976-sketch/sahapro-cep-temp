@@ -10,6 +10,14 @@
 4. Yönetici günün eksik görevlerini ve tüm inceleme listesini kontrol eder. Düzeltme isteğinde gerekçe yazar. Çalışan aynı bildirimi yeniden sunar. Yanlış miktarda düzeltme isteyin. Onay ve ret bu pilotta son karardır. Karar öncesi gün ve miktar tekrar gösterilir.
 5. Akşam yönetici sonuçları normal iş kayıtlarıyla karşılaştırır. Eksik bildirim devamsızlık veya sıfır faaliyet sayılmaz. Saha notuna ücret, kimlik, telefon, sağlık bilgisi, müşteri sırrı veya parola yazılmaz.
 
+## Görev listesinde olmayan müşteri veya şantiye
+
+1. Personel **Yeni iş bildir** ile müşteri veya alt firma adını, şantiyeyi ve yaptığı işi yazar. Araç, birim ve miktarı seçerek gönderir. Kayıtlı görev olmasa da gönderim yapılabilir. Daha önce giriş yapılmış açık ekranda bağlantı kesilirse iş aynı kişiye ait cihaz kuyruğunda bekler.
+2. Yönetici **İnceleme listesi → İncele** ile bildirimdeki özgün adları görür. Kayıtlı müşteri ve ona bağlı şantiyeyi seçer, kayıtlı müşteriye yeni şantiye önerir veya yeni müşteri ve şantiye önerir. Karar boş başlar. Alt firmalar ana firma etiketiyle görünür. Belirsizlikte **Düzeltme iste** veya gerekçeli ret kullanılır.
+3. Sunucu seçilen şantiyenin müşteriye ait olduğunu kontrol eder. Aynı adlı kayıt varken yeni kart önerisini durdurur. Benzer yazımlar ve farklı kişilerden gelen tekrarlar için yönetici kontrolü gerekir. Yeni işler planlanan görev sayısını değiştirmez.
+4. Çalışan yalnız kendi bildirimlerini ve karar durumunu görür. Pilotun müşteri ve şantiye dizini ile yöneticinin seçtiği kimlikler çalışana gönderilmez. Kayıtlı müşterinin adını yanıt metnine yazarsanız çalışan bu yanıtı görebilir.
+5. Karar yalnız pilotta tutulur. Reddedilen veya onaylanan öneriden kendiliğinden müşteri kartı, şantiye, iş, kasa veya borç doğmaz. Yöneticinin dizini kuruluma verilen sınırlı test listesidir. Tüm SOLO kayıtlarıyla otomatik eşitlenmez.
+
 ## Elden tahsilat bildirimi
 
 - Görev atanmamış olsa bile her çalışan **Nakit tahsilat bildir** ile ödeyen kişi veya firmayı ve elden aldığı tutarı yazar. Örneğin 3500,25 TL için kutuya 3500,25 girer. Tutar boş gelir, kuruşla saklanır. Alındı kutusunu çalışan kendisi işaretler. Ödeyen ya da tutar değişirse işaret kalkar.
@@ -59,7 +67,7 @@ Tarayıcı deneyi 360 × 800 çözünürlükte dört ayrı oturum açar. Ekran g
 
 1. Yalnız yetkilendirilmiş ve izole bir SOLO deneme projesinde kullanıcı kaydını ve anonim girişi kapatın. PostgREST'e solo_field şemasını açmayın. Realtime yayını için yalnız public.solo_field_signal gereklidir. Mevcut canlı sistemin migration dizini bu paketi çalıştırmaz.
 2. Önce db/pilot.sql dosyasını boş pilotta bir kez uygulayın. SQL aynı adlı nesneler varsa durur. Deneme hesaplarını yönetici üzerinden oluşturun, doğrulayın ve her hesaba bağımsız giriş imkânı tanımlayın. Parola kurtarma ve davet bağlantısı bu istemcide uygulanmadı.
-3. tests/roster.json örneğindeki sentetik UUID ve tarihleri test ortamı ile eşleştirin. İlgili personel, araç ve şantiye için yalnız listelenen alanları alın. Tam yedeği kullanmayın. Girdi ve çıktıyı depoya eklemeyin. Aşağıdaki komut yalnız SQL üretir. Çıktıyı yönetici inceler. Mevcut üyeliklerin üzerine yazmaz.
+3. tests/roster.json örneğindeki sentetik UUID ve tarihleri test ortamı ile eşleştirin. İlgili personel, araç, müşteri ve şantiye için yalnız listelenen alanları alın. Müşteri eşleştirmesi için ana firma bağlantılarını ve şantiyenin müşteri kimliğini koruyun. Görevsiz denemede tasks alanına boş liste verilebilir. Tam yedeği kullanmayın. Girdi ve çıktıyı depoya eklemeyin. Aşağıdaki komut yalnız SQL üretir. Çıktıyı yönetici inceler. Mevcut üyeliklerin üzerine yazmaz.
 
 ```sh
 node provision.mjs < tests/roster.json

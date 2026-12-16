@@ -1,5 +1,6 @@
 // Local administrator tool. Input via stdin, no network, no privileged keys.
 import {pathToFileURL} from 'node:url';
+import {customerLabel} from '../js/driver-customer.js';
 import {isActive} from '../js/core.js';
 
 function requireValid(ok,reason){
@@ -24,7 +25,7 @@ function date(s){
 }
 // Create the initial roster only. Deliberately no upsert or reassignment.
 export function prepare({managerUid,workers,tasks,data}){
-  requireValid(workers?.length>0&&tasks?.length>0,'Ekip ve görev gerekli');
+  requireValid(workers?.length>0&&Array.isArray(tasks),'Ekip ve görev listesi gerekli');
   const lines=['begin;','set local standard_conforming_strings = on;',
     'insert into solo_field.access(uid,is_manager) values ('+uuid(managerUid)+',true);'];
   const roster=new Set(),ids=new Set([managerUid]);
@@ -44,6 +45,23 @@ export function prepare({managerUid,workers,tasks,data}){
     lines.push('insert into solo_field.fleet(id,label) values ('+value(v.id)+','+value(label)+');');
   }
   requireValid(fleet.size>0,'Etkin araç gerekli');
+  // Only the selected pilot subset is allowed in the manager's matching list.
+  const active=r=>isActive(r)&&r.active!==false;
+  const customers=(data.customers||[]).filter(active);
+  const labels=new Set();
+  for(const c of customers){
+    find(customers,c.id);
+    if(c.parent_customer_id)find(customers,c.parent_customer_id);
+    const label=customerLabel(c,customers);
+    requireValid(!labels.has(label),'Aynı adlı müşterileri önce ayırt edin');
+    labels.add(label);
+    lines.push('insert into solo_field.party_ref(id,name,label) values ('+[c.id,c.name,label].map(value).join(',')+');');
+  }
+  for(const site of data.sites.filter(active)){
+    if(!site.customer_id||!customers.some(c=>c.id===site.customer_id))continue;
+    find(data.sites,site.id);
+    lines.push('insert into solo_field.site_ref(id,party,name) values ('+[site.id,site.customer_id,site.name].map(value).join(',')+');');
+  }
   const seen=new Set();
   for(const t of tasks){
     const p=find(data.personnel,t.personnelId);

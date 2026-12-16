@@ -23,6 +23,22 @@
 <section id="board"></section>
 <dialog id="editor" aria-labelledby="title"><form id="action">
 <h2 id="title"></h2><div id="details"></div>
+<fieldset id="proposalFields" hidden disabled>
+<label>Müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
+<label>Şantiye<input name="place" autocomplete="off" maxlength="90" required placeholder="Şantiye veya konum adı"></label>
+<label>Yapılan iş<input name="activity" autocomplete="off" maxlength="90" required placeholder="Örn. temel kazısı"></label>
+</fieldset>
+<fieldset id="resolutionFields" hidden disabled>
+<label>Müşteri ve şantiye kararı<select name="mode" required>
+<option value="">Karar seç</option>
+<option value="existing">Kayıtlı şantiyeyle eşleştir</option>
+<option value="new_site">Yeni şantiye öner</option>
+<option value="new_customer">Yeni müşteri ve şantiye öner</option>
+</select></label>
+<label id="customerLabel">Kayıtlı müşteri<select name="customerId" required></select></label>
+<label id="siteLabel">Bu müşterinin şantiyesi<select name="siteId" required></select></label>
+<p class="note">Karar pilotta saklanır. SOLO’da müşteri, şantiye veya borç oluşturulmaz.</p>
+</fieldset>
 <div id="vehicleFields">
 <label>Kullandığın araç veya makine<select name="vehicle" required></select></label>
 <label>Birim<select name="unit" required></select></label>

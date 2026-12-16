@@ -19,6 +19,10 @@ const human=day=>day.split('-').reverse().join('.');
 const fmt=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:3});
 const errors={
   FIELD_ACCESS:'Bu hesabın saha erişimi kapalı. Yöneticinle görüş.',
+  FIELD_PROPOSAL:'Müşteri, şantiye ve yapılan işi kontrol et.',
+  FIELD_MATCH:'Bu müşteriye bağlı bir şantiye seç.',
+  FIELD_EXISTING_CUSTOMER:'Aynı isimde bir kayıt var. Müşteriyi ve varsa ana firmayı kontrol et.',
+  FIELD_EXISTING_SITE:'Bu müşteride aynı adlı şantiye var. Kayıtlı şantiyeyi seç.',
   FIELD_VEHICLE:'Etkin bir araç veya makine ve birim seç.',
   FIELD_CASH:'Bugünün tarihini, ödeyen bilgisi ve tutarı kontrol et.',
   FIELD_DUPLICATE_CASH:'Bugün aynı ödeyen ve tutarla bildirimin var. Yeniden göndermeden yöneticiyle kontrol et.',
@@ -38,6 +42,7 @@ function clear(){
   current=null;
   if(prev?.channel)void client.removeChannel(prev.channel);
   $('editor').close(); $('action').reset(); $('action').onsubmit=null;$('details').replaceChildren();
+  resetDirectory();
   closeCash();
   $('board').replaceChildren();
   $('login').hidden=false;
@@ -79,7 +84,12 @@ function render(s){
     for(const a of missing)daily.append(text('p',a.worker+' · '+a.site+' için bildirim bekleniyor.'));
     board.append(daily);
   }
-  if(!manager)board.append(button('Nakit tahsilat bildir',()=>cashForm(s),'collect'));
+  if(!manager){
+    const shortcuts=text('div','','shortcuts');
+    shortcuts.append(button('Yeni iş bildir',()=>edit(s,{id:null},null,'submit'),'secondary'),
+      button('Nakit tahsilat bildir',()=>cashForm(s),'collect'));
+    board.append(shortcuts);
+  }
   if(cash.length){
     const pending=cash.filter(n=>n.state==='pending');
     board.append(text('h2','Nakit tahsilatlar · '+pending.length+' bekliyor'));
@@ -95,7 +105,7 @@ function render(s){
   for(const {cmd} of s.queue){
     const a=taskOf(cmd.task);
     const item=text('article','');
-    item.append(text('b','Telefonda bekliyor'),text('p',human(cmd.day)+' · '+(a?.site||'Görev kapalı')+' · '+(fleet.find(v=>v.id===cmd.vehicle)?.label||'Aracı kontrol et')+' · '+fmt(cmd.quantity)+' '+(cmd.unit||'')));
+    item.append(text('b','Telefonda bekliyor'),text('p',human(cmd.day)+' · '+(cmd.proposal?.site||a?.site||'Görev kapalı')+' · '+(fleet.find(v=>v.id===cmd.vehicle)?.label||'Aracı kontrol et')+' · '+fmt(cmd.quantity)+' '+(cmd.unit||'')));
     if(cmd.note)item.append(text('p',cmd.note));
     if(s.problems.has(cmd.request))item.append(text('p',s.problems.get(cmd.request),'note'));
     item.append(button('Gönderimi yeniden dene',()=>sync(s)),button('Cihazdaki kopyayı kaldır',async()=>{
@@ -124,16 +134,22 @@ function render(s){
   if(!reports.length)board.append(text('p','Henüz bildirim yok.'));
   const priority=manager?'pending':'correct';
   for(const r of [...reports].sort((x,y)=>Number(y.state===priority)-Number(x.state===priority))){
-    const a=taskOf(r.task);
+    const a=r.proposal?{id:null,worker:r.worker,...r.proposal}:taskOf(r.task);
     const el=text('article',''), row=text('div','','row');
     row.append(text('span',human(r.day),'date'),text('span',states[r.state],'pill '+r.state));
-    el.append(row,text('h2',a.site+' · '+fmt(r.quantity)+' '+r.unit),text('p',a.worker+' · '+r.vehicle),text('p','Planlanan iş · '+a.activity));
+    el.append(row);
+    if(r.proposal)el.append(text('small','YENİ İŞ','eyebrow'),text('b',a.customer));
+    el.append(text('h2',a.site+' · '+fmt(r.quantity)+' '+r.unit),text('p',a.worker+' · '+r.vehicle),text('p',(r.proposal?'Yapılan iş · ':'Planlanan iş · ')+a.activity));
+    if(r.resolution){
+      const mode={existing:'Eşleştirildi',new_site:'Yeni şantiye önerisi',new_customer:'Yeni müşteri önerisi'};
+      el.append(text('p',mode[r.resolution.mode]+' · '+r.resolution.customerLabel+' / '+r.resolution.siteLabel,'note'));
+    }
     if(r.note)el.append(text('p',r.note));
     if(r.feedback)el.append(text('p','Yönetici • '+r.feedback,'note'));
     if(manager&&r.state==='pending'){
       const actions=text('div','','actions');
       for(const [label,op,cls] of [['Onayla','accepted','primary'],['Düzeltme iste','correct',''],['Reddet','rejected','danger']])
-        actions.append(button(label,()=>edit(s,a,r,op),cls));
+        actions.append(button(r.proposal&&op==='accepted'?'İncele':label,()=>edit(s,a,r,op),cls));
       el.append(actions);
     }
     if(!manager&&r.state==='correct'&&!s.queue.some(v=>v.cmd.report===r.id))
@@ -175,12 +191,48 @@ async function sync(s){
     if(s.again){s.again=false;void sync(s);}
   }
 }
+function resetDirectory(){
+  const {mode,customerId,siteId}=$('action').elements;
+  mode.onchange=customerId.onchange=null;
+  customerId.replaceChildren();siteId.replaceChildren();
+  mode.value='';
+}
+function setupDirectory(directory){
+  const {mode,customerId,siteId}=$('action').elements;
+  customerId.add(new Option('Müşteri seç',''));
+  for(const c of directory.customers)customerId.add(new Option(c.label,c.id));
+  customerId.onchange=()=>{
+    const sites=directory.sites.filter(x=>x.party===customerId.value);
+    siteId.replaceChildren(new Option(customerId.value&&!sites.length?'Bu müşteri için kayıtlı şantiye yok':'Şantiye seç',''));
+    for(const site of sites)siteId.add(new Option(site.name,site.id));
+  };
+  mode.onchange=()=>{
+    $('customerLabel').hidden=customerId.disabled=!['existing','new_site'].includes(mode.value);
+    $('siteLabel').hidden=siteId.disabled=mode.value!=='existing';
+    customerId.value='';
+    customerId.onchange();
+  };
+  mode.onchange();
+}
 function edit(s,a,r,op){
   const form=$('action'), q=form.elements.quantity, note=form.elements.note;
   const sending=op==='submit', day=r?.day||s.data.today;
   const labels={submit:r?'Düzeltmeyi gönder':'Bildirimi gönder',accepted:'Bildirimi onayla',correct:'Düzeltme iste',rejected:'Bildirimi reddet'};
   $('title').textContent=$('confirm').textContent=labels[op];
   $('details').replaceChildren(text('p',human(day)+' · '+a.worker),text('b',a.site),text('p','Planlanan iş · '+a.activity));
+  resetDirectory();
+  const proposed=a.id===null;
+  const writing=proposed&&sending, matching=proposed&&op==='accepted';
+  $('proposalFields').hidden=$('proposalFields').disabled=!writing;
+  $('resolutionFields').hidden=$('resolutionFields').disabled=!matching;
+  const {party,place,activity,mode,customerId,siteId}=form.elements;
+  party.value=a.customer||'';place.value=a.site||'';activity.value=a.activity||'';
+  if(proposed){
+    $('title').textContent=writing?'Yeni iş bildir':'Yeni işi incele';
+    $('details').replaceChildren(text('p',human(day)+(r?' · '+a.worker:'')));
+    if(!writing)$('details').append(text('b',a.customer+' · '+a.site),text('p',a.activity));
+    if(matching)setupDirectory(s.data.directory);
+  }
   if(r)$('details').append(text('p',r.vehicle+' · '+fmt(r.quantity)+' '+r.unit+' · '+(r.feedback||r.note||'Açıklama yok'),'note'));
   const {vehicle,unit}=form.elements;
   $('vehicleFields').hidden=vehicle.disabled=unit.disabled=!sending;
@@ -188,12 +240,12 @@ function edit(s,a,r,op){
   for(const v of s.data.fleet){
     const taken=s.data.reports.some(x=>x.id!==r?.id&&x.task===a.id&&x.day===day&&x.vehicle_id===v.id)
       ||s.queue.some(x=>x.cmd.task===a.id&&x.day===day&&x.cmd.vehicle===v.id);
-    if(!taken)vehicle.add(new Option(v.label,v.id));
+    if(proposed||!taken)vehicle.add(new Option(v.label,v.id));
   }
   vehicle.value=r?.vehicle_id||'';
   unit.replaceChildren(new Option('Birim seç',''),...['Sefer','Saat','Ton','Yevmiye'].map(u=>new Option(u,u)));
   const extra=s.data.reports.some(x=>x.task===a.id&&x.day===day)||s.queue.some(x=>x.cmd.task===a.id&&x.day===day);
-  unit.value=r?.unit||(extra?'':a.unit);
+  unit.value=r?.unit||(proposed||extra?'':a.unit);
   $('number').hidden=!sending;
   unit.onchange=()=>$('number').firstChild.nodeValue='Bu araçla günlük toplam'+(unit.value?' ('+unit.value+')':'');
   unit.onchange();
@@ -215,6 +267,15 @@ function edit(s,a,r,op){
     const info=note.value.trim();
     if(note.required&&!info){$('error').textContent=errors.FIELD_REASON;return;}
     const body={...cmd,note:info};
+    if(writing){
+      body.proposal={customer:party.value.trim(),site:place.value.trim(),activity:activity.value.trim()};
+      if(!Object.values(body.proposal).every(Boolean)){$('error').textContent=errors.FIELD_PROPOSAL;return;}
+    }
+    if(matching){
+      body.resolution={mode:mode.value};
+      if(!customerId.disabled)body.resolution.customer=customerId.value;
+      if(!siteId.disabled)body.resolution.site=siteId.value;
+    }
     if(sending){
       const v=q.value.trim().replace(',','.'), n=Number(v);
       if(!/^\d{1,5}(\.\d{1,3})?$/.test(v)||!(n>0&&n<=99999)||(unit.value==='Sefer'&&!Number.isInteger(n))||(unit.value==='Saat'&&n>24)||(unit.value==='Yevmiye'&&n>1)){
@@ -226,16 +287,19 @@ function edit(s,a,r,op){
     try{
       if(sending)await enqueue(s.uid,body);
       else await rpc(s,body);
-      if(current===s)$('editor').close();
+      if(current===s&&form.onsubmit===submitWork)$('editor').close();
     }catch(err){
+      if(current!==s||form.onsubmit!==submitWork)return;
       $('error').textContent=err.name==='ConstraintError'?'Bu gün için zaten bekleyen bir bildirim var.':explain(err);
       if(err.message==='FIELD_ACCESS')return signOut(explain(err));
     }finally{
-      $('confirm').disabled=false;
+      if(form.onsubmit===submitWork)$('confirm').disabled=false;
       void sync(s);
     }
   };
+  const submitWork=form.onsubmit;
   $('editor').showModal();
+  $('editor').scrollTop=0;
 }
 const money=kurus=>(kurus/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' TL';
 function cashCard(s,n){

@@ -11,6 +11,7 @@
   "data":{
     "personnel":[{"id":"TEST_PERSON_A","name":"TEST Personel A"},{"id":"TEST_PERSON_B","name":"TEST Personel B"}],
     "vehicles":[{"id":"TEST_V1","name":"Kamyon 01"},{"id":"TEST_V2","name":"Makine 02"}],
-    "sites":[{"id":"TEST_SITE_1","name":"Kuzey Şantiyesi"},{"id":"TEST_SITE_2","name":"Güney Şantiyesi"}]
+    "customers":[{"id":"C1","name":"TEST Merkez"},{"id":"C2","name":"TEST Taşeron","parent_customer_id":"C1"}],
+    "sites":[{"id":"TEST_SITE_1","customer_id":"C1","name":"Kuzey Şantiyesi"},{"id":"TEST_SITE_2","customer_id":"C2","name":"Güney Şantiyesi"}]
   }
 }
