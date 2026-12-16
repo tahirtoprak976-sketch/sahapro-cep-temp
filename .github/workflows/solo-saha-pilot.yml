@@ -9,7 +9,6 @@ permissions:
 jobs:
   synthetic:
     runs-on: ubuntu-latest
-    container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     timeout-minutes: 12
     defaults:
       run:
@@ -18,11 +17,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
       - run: npm ci && npm test
       - name: Mobile Chromium with loopback-only disposable services
         run: |
-          apt-get update
-          apt-get install -y chromium python3-venv
+          export CHROMIUM="$(command -v google-chrome)"
           python3 -m venv /tmp/field-env
           /tmp/field-env/bin/pip install playwright==1.62.0
           /tmp/field-env/bin/python tests/mobile.py
