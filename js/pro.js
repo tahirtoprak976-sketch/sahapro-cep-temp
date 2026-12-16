@@ -1902,6 +1902,10 @@ async function simpleDetail(ctx) {
     (store === "price_book" && (r.price_history || []).length
       ? `<div class="card" data-pricehist><div class="section-title" style="margin:0 0 6px">Fiyat geçmişi</div>${[...r.price_history].reverse().map((h) => `<div class="small">• ${esc(h.until ? core.trDate(core.todayStr(new Date(h.until))) : "—")} tarihine kadar: <b>${esc(core.fmtTL(h.price))} ₺</b> · KDV ${h.kdv_included ? "dahil" : "hariç"} %${esc(h.kdv_rate ?? "")}${h.valid_from || h.valid_to ? ` · geçerlilik ${esc(h.valid_from || "…")} – ${esc(h.valid_to || "…")}` : ""}</div>`).join("")}<div class="muted tiny" style="margin-top:4px">Kayıtlı işlerin fiyatı değişmez; her iş kendi tarihindeki fiyatı saklar.</div></div>`
       : "");
+  if(store==='cash_records'){
+    const attachments=(await db.getAll('attachments')).filter(a=>['cash_records','cash'].includes(a.record_type)&&a.record_id===r.id&&!a.deleted_at);
+    if(attachments.length){const box=document.createElement('section');box.className='card';box.innerHTML='<h3>Dekont / ekler</h3>';for(const a of attachments)box.insertAdjacentHTML('beforeend',await attachmentHTML(a));root.append(box);}
+  }
   bindExports(
     root,
     () => spec,

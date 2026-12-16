@@ -1,3 +1,4 @@
+import {prepareCollectionReceipt,collectionAttachment,receiptOwner,assertReceiptPayment} from './collection-receipt-core.js';
 import {assertBillingChanges} from './work-billing-core.js';
 import {payrollFor} from "./payroll-core.js";
 import {isCustomerPaidFuel} from './customer-paid-fuel.js';
@@ -414,6 +415,7 @@ export async function paySupplier(f, key = uuid()) {
   );
 }
 export async function customerBankReceipt(f, key = uuid()) {
+  const receipt=f.receipt_file?await prepareCollectionReceipt(f.receipt_file):null;
   return transaction(
     [
       "customers",
@@ -421,14 +423,26 @@ export async function customerBankReceipt(f, key = uuid()) {
       "bank_movements",
       "cash_records",
       "cari_movements",
+      ...(receipt?["attachments"]:[]),
     ],
     (d, t) => {
+      const fileOwner=receipt?receiptOwner(d,receipt.hash):null;
+      if(fileOwner){assertReceiptPayment(fileOwner,f);if(f.existing_cash_id&&fileOwner.id!==f.existing_cash_id)throw Error('Dekont başka tahsilata bağlı; hedef değiştirilmedi');return {...fileOwner,_existing:true};}
+      if(f.existing_cash_id){
+        if(!receipt)throw Error('Mevcut tahsilata bağlamak için dekont dosyası gerekli');
+        const target=d.cash_records.find(r=>r.id===f.existing_cash_id&&!r.deleted_at);
+        if(!target)throw Error('Bağlanacak tahsilat bulunamadı; yeni para yazılmadı');
+        assertReceiptPayment(target,f);
+        t.add('attachments',collectionAttachment(target,receipt));
+        return {...target,_existing:true,_attachment_added:true};
+      }
       const old = d.cash_records.find((r) => !r.deleted_at && r.request_id === key);
       if (old) {
         // Aynı kaynak kimliği + farklı içerik: çakışma (müşteri / tutar / tarih / banka)
         if (old.cash_type!=='Müşteriden Para Alındı'||old.payment_method!=='Havale'||old.customer_id !== f.customer_id || Math.round(Number(old.amount) * 100) !== Math.round(Number(f.amount) * 100) || old.date !== f.date || old.bank_account_id !== f.bank_account_id)
           throw Object.assign(Error("Aynı kaynak kimliğiyle farklı tahsilat kayıtlı — yazılmadı"), { code: "OP_CONFLICT", old });
-        return { ...old, _existing: true };
+        if(receipt)t.add("attachments",collectionAttachment(old,receipt));
+        return { ...old, _existing: true, ...(receipt?{_attachment_added:true}:{}) };
       }
       owner(d, "customers", f.customer_id);
       validDate(f.date);
@@ -471,6 +485,7 @@ export async function customerBankReceipt(f, key = uuid()) {
           note: r.description,
         }),
       );
+      if(receipt)t.add("attachments",collectionAttachment(r,receipt));
       return r;
     },
   );
