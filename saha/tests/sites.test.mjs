@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture,owner,driver,other,stranger,feed} from './fixture.mjs';
+
+test('Site publication is manager-only, scoped, reversible and checked on submission',async t=>{
+  const {db,as,command}=await fixture();
+  t.after(()=>db.close());
+  const [one,two]=['TEST_SITE_1','TEST_SITE_2'];
+  const visibility=(uid,ids,visible=true)=>command(uid,{op:'site_visibility',ids,visible});
+  const {today:day,siteChoices}=await command(driver,feed);
+  assert.deepEqual(siteChoices,[]);
+  await assert.rejects(visibility(stranger,[one]),/FIELD_ACCESS/);
+  await assert.rejects(visibility(driver,[one]),/FIELD_ROLE/);
+  await assert.rejects(visibility(owner,[one,'none']),/FIELD_SCOPE/);
+  await assert.rejects(visibility(owner,[one],'true'),/FIELD_INVALID/);
+  await assert.rejects(as(driver,'select * from solo_field.site_ref'),/permission denied/);
+  assert.deepEqual((await command(owner,feed)).visibleSiteIds,[]);
+  await visibility(owner,[one]);
+  const employee=await command(other,feed);
+  assert.equal(employee.directory,null);
+  assert.equal(employee.visibleSiteIds,undefined);
+  assert.deepEqual(employee.siteChoices,[{label:'TEST Merkez',name:'TEST Merkez',sites:['Kuzey Şantiyesi']}]);
+  await visibility(owner,[one,two]);
+  assert.equal((await command(driver,feed)).siteChoices.length,2);
+  assert.equal((await db.query("select * from solo_field.control_log where operation='site_open'")).rows.length,2);
+  const payload={op:'submit',day,task:null,rev:0,request:crypto.randomUUID(),vehicle:'TEST_V1',
+    quantity:2,unit:'Saat',note:'',siteMode:'listed',proposal:{customer:'TEST Merkez',site:'Kuzey Şantiyesi',activity:'TEST Kazı'}};
+  const submit=(siteMode,site,customer='TEST Merkez')=>command(driver,{...payload,siteMode,proposal:{...payload.proposal,site,customer}});
+  await assert.rejects(submit('listed','Güney Şantiyesi'),/FIELD_SITE_CHANGED/);
+  await assert.rejects(submit('manual','Kuzey Şantiyesi',' TEST  Merkez '),/FIELD_SITE_CHANGED/);
+  await assert.rejects(submit('new_site','kuzey şantiyesi'),/FIELD_SITE_CHANGED/);
+  const sent=await command(driver,payload);
+  assert.equal(sent.state,'pending');
+  await visibility(owner,[one],false);
+  assert.deepEqual(await command(driver,payload),sent);
+  await assert.rejects(command(driver,{...payload,request:crypto.randomUUID()}),/FIELD_SITE_CHANGED/);
+  const after=await command(driver,feed);
+  assert.deepEqual(after.siteChoices.map(x=>x.sites),[['Güney Şantiyesi']]);
+  assert.equal(after.reports.length,1);
+});

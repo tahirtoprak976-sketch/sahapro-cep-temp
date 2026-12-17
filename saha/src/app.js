@@ -1,3 +1,4 @@
+import {resetDirectory,setupDirectory,setupProposal} from './sites.js';
 import {addSlips} from './slips.js';
 import {showRequests,closeRequests} from "./requests.js";
 import {showTeam,closeTeam} from './team.js';
@@ -27,6 +28,7 @@ const errors={
   FIELD_PHOTO:'16 MB veya daha küçük bir JPEG, PNG ya da WebP fotoğraf seç.',
   FIELD_ACCESS:'Bu hesabın saha erişimi kapalı. Yöneticinle görüş.',
   FIELD_PROPOSAL:'Müşteri, şantiye ve yapılan işi kontrol et.',
+  FIELD_SITE_CHANGED:'Şantiye listesi değişti. Gönderim yapılmadı. Müşteriyi ve şantiyeyi güncel listeden kontrol et.',
   FIELD_MATCH:'Bu müşteriye bağlı bir şantiye seç.',
   FIELD_EXISTING_CUSTOMER:'Aynı isimde bir kayıt var. Müşteriyi ve varsa ana firmayı kontrol et.',
   FIELD_EXISTING_SITE:'Bu müşteride aynı adlı şantiye var. Kayıtlı şantiyeyi seç.',
@@ -246,29 +248,6 @@ async function sync(s){
     if(s.again){s.again=false;void sync(s);}
   }
 }
-function resetDirectory(){
-  const {mode,customerId,siteId}=$('action').elements;
-  mode.onchange=customerId.onchange=null;
-  customerId.replaceChildren();siteId.replaceChildren();
-  mode.value='';
-}
-function setupDirectory(directory){
-  const {mode,customerId,siteId}=$('action').elements;
-  customerId.add(new Option('Müşteri seç',''));
-  for(const c of directory.customers)customerId.add(new Option(c.label,c.id));
-  customerId.onchange=()=>{
-    const sites=directory.sites.filter(x=>x.party===customerId.value);
-    siteId.replaceChildren(new Option(customerId.value&&!sites.length?'Bu müşteri için kayıtlı şantiye yok':'Şantiye seç',''));
-    for(const site of sites)siteId.add(new Option(site.name,site.id));
-  };
-  mode.onchange=()=>{
-    $('customerLabel').hidden=customerId.disabled=!['existing','new_site'].includes(mode.value);
-    $('siteLabel').hidden=siteId.disabled=mode.value!=='existing';
-    customerId.value='';
-    customerId.onchange();
-  };
-  mode.onchange();
-}
 function edit(s,a,r,op){
   const form=$('action'), q=form.elements.quantity, note=form.elements.note;
   const sending=op==='submit', day=r?.day||s.data.today;
@@ -282,11 +261,12 @@ function edit(s,a,r,op){
   $('resolutionFields').hidden=$('resolutionFields').disabled=!matching;
   const {party,place,activity,mode,customerId,siteId}=form.elements;
   party.value=a.customer||'';place.value=a.site||'';activity.value=a.activity||'';
+  const readSite=writing?setupProposal(s.data.siteChoices||[]):null;
   if(proposed){
     $('title').textContent=writing?'Yeni iş bildir':'Yeni işi incele';
     $('details').replaceChildren(text('p',human(day)+(r?' · '+a.worker:'')));
     if(!writing)$('details').append(text('b',a.customer+' · '+a.site),text('p',a.activity));
-    if(matching)setupDirectory(s.data.directory);
+    if(matching)setupDirectory(s.data.directory,a);
   }
   if(r)$('details').append(text('p',r.vehicle+' · '+fmt(r.quantity)+' '+r.unit+' · '+(r.feedback||r.note||'Açıklama yok'),'note'));
   const {vehicle,unit}=form.elements;
@@ -324,10 +304,16 @@ function edit(s,a,r,op){
     const body={...cmd,note:info};
     if(op==='accepted')body.slipCount=(s.data.slips||[]).filter(x=>x.slip===r.id&&x.rev===r.revision).length;
     if(writing){
-      body.proposal={customer:party.value.trim(),site:place.value.trim(),activity:activity.value.trim()};
+      const choice=readSite();
+      if(!choice){$('error').textContent=errors.FIELD_MATCH;return;}
+      body.proposal={customer:choice.customer,site:choice.site,activity:activity.value.trim()};
+      body.siteMode=choice.siteMode;
       if(!Object.values(body.proposal).every(Boolean)){$('error').textContent=errors.FIELD_PROPOSAL;return;}
     }
     if(matching){
+      if(mode.value==='existing'&&(siteId.disabled||!siteId.value)){
+        $('error').textContent=errors.FIELD_MATCH;return;
+      }
       body.resolution={mode:mode.value};
       if(!customerId.disabled)body.resolution.customer=customerId.value;
       if(!siteId.disabled)body.resolution.site=siteId.value;
@@ -340,6 +326,7 @@ function edit(s,a,r,op){
       body.vehicle=vehicle.value; body.unit=unit.value; body.quantity=n;
     }
     $('confirm').disabled=true;
+    if(matching)$('resolutionFields').disabled=true;
     try{
       if(sending)await enqueue(s.uid,body);
       else await rpc(s,body);
@@ -349,7 +336,10 @@ function edit(s,a,r,op){
       $('error').textContent=err.name==='ConstraintError'?'Bu gün için zaten bekleyen bir bildirim var.':explain(err);
       if(err.message==='FIELD_ACCESS')return signOut(explain(err));
     }finally{
-      if(form.onsubmit===submitWork)$('confirm').disabled=false;
+      if(form.onsubmit===submitWork){
+        if(matching)$('resolutionFields').disabled=false;
+        $('confirm').disabled=false;
+      }
       void sync(s);
     }
   };

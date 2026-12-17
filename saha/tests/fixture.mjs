@@ -28,6 +28,7 @@ export async function fixture(){
   await db.exec(await readFile(new URL('../db/requests.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../db/bridge.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../db/operations175.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../db/sites176.sql',import.meta.url),'utf8'));
   const as=(uid,sql,args=[],role='authenticated')=>db.transaction(async tx=>{
     await tx.exec('set local role '+role);
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[uid]);
