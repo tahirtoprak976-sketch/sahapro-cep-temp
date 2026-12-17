@@ -96,3 +96,12 @@ button.manage{width:100%;background:#1b4c67;color:white;margin:14px 0 0}
 #editor .customerSearch input{background:#f5f8fb}
 #teamDialog .publishAll{width:100%;margin:6px 0}
 #teamDialog .customerCount{font-size:14px;line-height:1.5}
+.unitRow,.choices,#unitKeys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.unitRow label{min-width:0;margin:0 0 8px}
+#unitKeys{grid-template-columns:repeat(3,1fr)}
+#unitKeys button,.choices label{padding:8px 3px;min-height:44px;border:1px solid #bbccda;border-radius:10px;background:white}
+#unitKeys [aria-pressed=true],.choices label:has(:checked){color:white;background:#173750;border-color:#173750}
+fieldset[name=cashBox]{border-top:1px solid #c8d4df;padding:12px 0}
+fieldset[name=cashBox] legend{font-weight:750;padding-right:8px}
+.choices label{display:flex;gap:5px;justify-content:center;align-items:center;margin:4px 0}
+.choices input[type=radio]{width:17px;min-height:17px;margin:0;accent-color:#ffb134}

@@ -2217,7 +2217,7 @@ export function sameCollection(a, b) {
 }
 // Tahsilat: (1) kaynak kimliği (request_id, PR #122) ve (2) kalıcı işlem kimliği (op, PR #121) AYNI transaction'da denetlenir.
 // Aynı request_id + aynı içerik → mevcut kayıt; farklı içerik → OP_CONFLICT. op aynı kurallarla.
-export async function saveCashEvent(fields, { op = null } = {}) {
+export async function saveCashEvent(fields, { op = null, fieldReport = null } = {}) {
   assertNumericFields(fields);
   if (fields.driver_entry_id && !validDate(fields.date)) throw new Error("Şoför nakit bildirimi için geçerli tarih gereklidir");
   if (fields.driver_entry_id && (fields.cash_type !== "Müşteriden Para Alındı" || fields.payment_method !== "Nakit" || fields.cash_status !== "PERSONELDE" || !fields.personnel_id || !(Number(fields.amount) >= 0.01) || Number(fields.amount) > 1e12 || Math.abs(Number(fields.amount)*100-Math.round(Number(fields.amount)*100)) > 0.0000001)) throw new Error("Şoför nakit bildirimi pozitif tutar, nakit ödeme ve parayı alan personelle kaydedilmelidir");
@@ -2228,7 +2228,7 @@ export async function saveCashEvent(fields, { op = null } = {}) {
   return new Promise((res, rej) => {
     const referenceStores={customer_id:'customers',personnel_id:'personnel',vehicle_id:'vehicles',site_id:'sites',contractor_id:'contractors',quarry_id:'quarries',dump_site_id:'dump_sites'};
     const references=Object.entries(referenceStores).filter(([key])=>fields[key]);
-    const t = journalTransaction(d.transaction([...new Set(["cash_records", "cari_movements", "audit_log", ...references.map(([,store])=>store), ...(op || fields.driver_entry_id ? ["meta"] : [])])], "readwrite"));
+    const t = journalTransaction(d.transaction([...new Set(["cash_records", "cari_movements", "audit_log", ...(fieldReport?["work_records","meta"]:[]), ...references.map(([,store])=>store), ...(op || fields.driver_entry_id ? ["meta"] : [])])], "readwrite"));
     let existing = null, error = null;
     const verified = fields.driver_entry_id ? driverProofRequests(t, fields.driver_entry_id, fields.personnel_id) : null;
     const allowed = () => { if (verified && !verified()) { error = unverifiedDriver(); t.abort(); return false; } return true; };
@@ -2265,6 +2265,24 @@ export async function saveCashEvent(fields, { op = null } = {}) {
         const old = q.result.find((x) => !x.deleted_at && ((fields.request_id && x.request_id === fields.request_id) || (fields.driver_entry_id && x.driver_entry_id === fields.driver_entry_id))) || null;
         if (old && !sameCollection(old, fields)) { error = Object.assign(Error("Aynı kaynak kimliğiyle farklı tahsilat kayıtlı — yazılmadı"), { code: "OP_CONFLICT", old }); t.abort(); return; }
         if (old) { existing = old; return; }
+        if (fieldReport) {
+          // Check the source again under the same write lock as the single customer debit reversal.
+          const receipt=t.objectStore("meta").get(OP+'field173:work:'+fieldReport);
+          const fail=()=>{error=financeError('Bağlı iş değişti veya benzer tahsilat mevcut. Yeniden inceleyin.','FINANCE_REFERENCE');t.abort();};
+          receipt.onsuccess=()=>{
+            const ref=receipt.result?.value;
+            if(ref?.store!=='work_records'||!ref.record_id||q.result.some(x=>isActive(x)&&x.date===fields.date&&
+              x.customer_id===fields.customer_id&&x.cash_type===fields.cash_type&&Number(x.amount)===Number(fields.amount)))return fail();
+            const job=t.objectStore('work_records').get(ref.record_id);
+            job.onsuccess=()=>{
+              const w=job.result;
+              if(!w||!isActive(w)||w.status==='İptal'||w.customer_id!==fields.customer_id||w.date!==fields.date||
+                w.personnel_id!==fields.personnel_id)return fail();
+              viaOp();
+            };
+          };
+          return;
+        }
         viaOp();
       };
     } else if (verified) { const ready = t.objectStore("meta").get(DRV_OK + fields.driver_entry_id); ready.onsuccess = viaOp; } else viaOp();};

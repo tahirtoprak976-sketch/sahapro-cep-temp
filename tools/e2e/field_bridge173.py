@@ -214,6 +214,35 @@ def run(p):
     assert next(e for e in expenses if e['payment_method']=='Personel Ödedi')['reimbursement_status']=='Bekliyor'
     assert not errors,errors
     print('PASS two work attachments, reviewed similar expenses, vehicle link, unpaid supplier bill once')
+    assert rpc({'fn':'work_cash'})=='ok'
+    p.click('[data-load]')
+    p.wait_for_selector('text=TEST 179')
+    review('2.500,25 TL')
+    assert not loc('[data-post]').is_enabled()
+    assert 'Önce bağlı işi' in loc('[data-summary]').inner_text()
+    p.click('[data-list-back]')
+    review('TEST 179')
+    save()
+    linked,=[w for w in records('work_records') if w['unit']=='Adet']
+    assert linked['quantity']==2 and not linked['price_snapshot']
+    review('2.500,25 TL')
+    assert loc('[name=customer]').input_value()==linked['customer_id']
+    pick('customer',next(c['id'] for c in records('customers') if c['name']=='TEST Sahibi'))
+    assert not loc('[data-post]').is_enabled()
+    pick('customer',linked['customer_id'])
+    shot('cash179')
+    save()
+    received,=[c for c in records('cash_records') if c['amount']==2500.25]
+    assert received['cash_status']=='TESLIM_BILDIRILDI'
+    assert received['customer_id']==linked['customer_id'] and received['personnel_id']==linked['personnel_id']
+    m,=[m for m in records('cari_movements') if m['ref_id']==received['id']]
+    assert m['amount']==-2500.25
+    p.evaluate("location.hash='#/kasa'")
+    p.locator('[data-next="'+received['id']+'"]').click()
+    p.wait_for_function('''async id=>(await (await import('./js/db.js')).get('cash_records',id)).cash_status==='KASAYA_TESLIM_EDILDI' ''',arg=received['id'])
+    assert len([m for m in records('cari_movements') if m['ref_id']==received['id']])==1
+    assert not errors,errors
+    print('PASS linked Adet, wrong customer blocked, manager handover, one ledger entry')
 try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])

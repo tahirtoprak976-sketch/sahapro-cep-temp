@@ -1,3 +1,4 @@
+import {whole} from './work-cash.js';
 // Only a flattened customer copy leaves this dialog. No notes, price, directory or reusable signature.
 const node=(tag,txt='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;};
 function button(label,fn,cls){
@@ -86,7 +87,7 @@ function prepare(s,r,a,remaining,{rpc,explain,sync}){
  form.onsubmit=e=>{
   e.preventDefault();
   const amount=qty.value.trim().replace(',','.'),n=Number(amount),name=receiver.value.trim();
-  if(!customer.value.trim()||name.length<2||!/^\d{1,5}(\.\d{1,3})?$/.test(amount)||n<=0||Math.round(n*1000)>remaining||r.unit==='Sefer'&&!Number.isInteger(n)){
+  if(!customer.value.trim()||name.length<2||!/^\d{1,5}(\.\d{1,3})?$/.test(amount)||n<=0||Math.round(n*1000)>remaining||whole(r.unit)&&!Number.isInteger(n)){
     err.textContent='Müşteriyi, teslim alanı ve kalan miktarı kontrol et.';return;
   }
   const rows=[['Fiş numarası',serial(id)],['İş tarihi',date(r.day)],['Müşteri',customer.value.trim()],['Şantiye',a.site],

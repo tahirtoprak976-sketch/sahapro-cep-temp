@@ -4,8 +4,9 @@ import {WORK_TYPES,EXPENSE_CATEGORIES,priceVehicleContext,uuid,stableStringify} 
 import {customerLabel,customerNameKey} from './driver-customer.js';
 import {leaveLedger,addDay} from './personnel-legal/workflow.js';
 import {priceDecision,candidateLabel} from './price-decision.js';
+import {fuelRulesOf} from './assistant-rules.js';
 import {jobFor} from './job-core.js';
-import {active,build,comparable,paymentLabels,describe,fingerprint,items,money,norm,single,titles,files,sourceKey} from './field-core.js';
+import {fieldRates,fuelDecisionNeeded,active,build,comparable,paymentLabels,describe,fingerprint,items,money,norm,single,titles,files,sourceKey} from './field-core.js';
 import {duplicate,evidence,readData,post,receipt} from './field-db.js';
 import * as db from './db.js';
 
@@ -15,6 +16,7 @@ const allowed=()=>isSessionUnlocked()&&localStorage.getItem('sp_driver')!=='1'&&
 const online=()=>allowed()&&!!localStorage.getItem(session);
 const message=e=>({
  FIELD_ACCESS:'Bu cihazda etkin Saha yönetici oturumu gerekli.',
+ FIELD_WORK_REQUIRED:'Önce bağlı işin aktarımını tamamlayın.',
  FIELD_HELD:'Aktarım başka cihazda başladı. İlk cihazda tamamlayın.',
  FIELD_CLOSED:'Bildirim durumu değişti. Listeyi yenileyin.',
  FIELD_CONFLICT:'Bildirim değişti veya aynı isim zaten kayıtlı. Listeyi yenileyin.',
@@ -273,7 +275,7 @@ export async function screen({root}){
  async function review(r){
   if(busy)return;editing=true;busy=true;
   try{
-   const d=await readData(),old=await receipt(r);
+   const d=await readData(r),old=await receipt(r);
    const file=await evidence(r,call);
    // Only expose approval controls after every signed copy has decoded.
    const proofs=[];
@@ -309,6 +311,11 @@ export async function screen({root}){
    const match=(store,name)=>single(d[store],name,x=>store==='customers'?[customerLabel(x,d.customers),x.name]:[x.name,x.plate]);
    let v={person:match('personnel',r.worker),customer:match('customers',r.customer),vehicle:match('vehicles',r.vehicle),
     type:single(WORK_TYPES.map(name=>({name,id:name})),r.activity),back:r.kind==='leave'?addDay(r.details.end):''};
+   if(r.kind==='cash'&&r.report_id){
+     const job=freshChoice(d,'work_records',d.linkedWorkId);
+     v.person=job?.personnel_id||'';
+     v.customer=job?.customer_id||'';
+   }
    if(r.kind==='expense'){
      v.category=r.details.action||'';
      v.method=paymentLabels[r.details.payer]||'';
@@ -319,14 +326,20 @@ export async function screen({root}){
     const linked=d.sites.filter(s=>active(s)&&s.customer_id===v.customer);
     v.site=v.site??single(linked,r.site);
     let html=field('person','Bildirimi yapan personel',pairs(d,'personnel'),v.person);
-    if(['work','cash'].includes(r.kind))html+=field('customer','Cari müşteri',pairs(d,'customers'),v.customer)+'<button type="button" class="btn sm" data-add="customers">+ Yeni müşteri</button>';
+    if(['work','cash'].includes(r.kind))html+=field('customer','Cari müşteri',pairs(d,'customers'),v.customer)+
+      (r.report_id?'<p class="small">Tahsilat bağlı işin müşterisi ve personeliyle eşleşmelidir.</p>':'<button type="button" class="btn sm" data-add="customers">+ Yeni müşteri</button>');
     if(['work','fuel','fault'].includes(r.kind))html+=field('vehicle','Araç veya makine',pairs(d,'vehicles'),v.vehicle);
     if(r.kind==='work'){
      html+=field('site','Müşterinin şantiyesi',linked.map(s=>[s.id,s.name]),v.site)+'<button type="button" class="btn sm" data-add="sites">+ Yeni şantiye</button>';
      html+=field('type','İş türü',WORK_TYPES,v.type)+input('material','Malzeme (varsa)',v.material)+field('dump','Döküm yeri (varsa)',pairs(d,'dump_sites'),v.dump);
      const work={date:r.day,unit:r.unit,customer_id:v.customer,site_id:v.site,work_type:v.type,vehicle_id:v.vehicle,material:v.material};
      if(v.site&&jobFor(d,work)?.site)html+=field('scope','Sözleşme', [['included','Anlaşmaya dahil'],['extra','Ek iş']],v.scope);
-     const rates=priceDecision(d.price_book.filter(active),priceVehicleContext(work,freshChoice(d,'vehicles',v.vehicle)));
+     const vehicle=freshChoice(d,'vehicles',v.vehicle);
+     if(v.type&&fuelDecisionNeeded(work,vehicle)&&freshChoice(d,'customers',v.customer)&&
+        fuelRulesOf(freshChoice(d,'customers',v.customer)).some(rule=>(rule.unit||'Sefer')===r.unit)){
+       html+=field('fuelScope','Mazot anlaşması bu işte geçerli mi?', [['skip','Hayır, bu işe uygulama'],['apply','Evet, eşleşen kuralı uygula']],v.fuelScope);
+     }
+     const rates=priceDecision(fieldRates(d,work,vehicle),priceVehicleContext(work,vehicle));
      if(rates.ambiguous)html+=field('rate','Fiyat çakışması',rates.candidates.map(c=>[c.id,candidateLabel(c)]),v.rate);
     }
     if(r.kind==='expense'){
@@ -385,6 +398,7 @@ export async function screen({root}){
    selects.oninput=e=>{
     const k=e.target.name;
     v[k]=e.target.value;
+    if(['customer','site','vehicle','type','material','dump'].includes(k))delete v.fuelScope;
     if(k==='customer')delete v.site;
     if(['customer','site','vehicle','type','material'].includes(k))delete v.rate;
     if(['customer','site'].includes(k))delete v.scope;
@@ -413,7 +427,7 @@ export async function screen({root}){
       if(!await reauth('Saha bildirimini SOLO’ya işle')||!valid())return;
       let source=r;
       if(r.state==='pending'){
-       const latestData=await readData();
+       const latestData=await readData(r);
        const plan=build(latestData,r,choice);
        if(fingerprint(plan)!==fingerprint(expected))throw Error('Bilgiler değişti.');
        duplicate(latestData,r,plan);

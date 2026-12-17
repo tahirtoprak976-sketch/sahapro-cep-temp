@@ -9,9 +9,13 @@ import {active,build,comparable,files,fingerprint,fresh,items,sourceKey,workSour
 const changed=()=>{throw Error('Kayıt veya fiyat değişti. Eşleşmeleri yeniden kontrol edin.');};
 const historyWarning='Bu aktarımın yerel kaydı silinmiş veya değişmiş. Tekrar yazılmadı.';
 const verify=(yes,message)=>{if(!yes)throw Error(message);};
-export async function readData(){
+export async function readData(r){
  const stores=[...workSources,'payables','suppliers','bank_accounts','izin_kayitlari','puantaj_kayitlari','personnel_events','payroll_entries','work_records','expense_records','maintenance_records','fuel_records','cash_records'];
  const d=Object.fromEntries(await Promise.all(stores.map(async store=>[store,await db.getAll(store)])));
+ if(r?.kind==='cash'&&r.report_id){
+   const receipt=await db.metaGet(key({group:'work',id:r.report_id}));
+   if(receipt?.store==='work_records')d.linkedWorkId=receipt.record_id;
+ }
  d.crane={first:await db.metaGet('crane_first_hour'),next:await db.metaGet('crane_next_hour')};
  return d;
 }
@@ -95,7 +99,9 @@ async function insert(r,v,p,op,file,ok){
        document_no:'SAHA-'+r.id,...creditItem(f.category,f.amount,null)},op.id);
    }
    return db.saveNew(p.store,f,'Yöneticinin onayladığı saha bildirimi',{op});
- case 'fuel':case 'cash':
+ case 'cash':
+   return db.saveCashEvent(f,{op,fieldReport:r.report_id});
+ case 'fuel':
    return db.saveNew(p.store,f,'Yöneticinin onayladığı saha bildirimi',{op});
  default:throw Error('Kayıt türü doğrulanamadı.');
  }
@@ -120,7 +126,7 @@ export async function post({r,v,preview,call,ok}){
   let p,op;
   if(!old){
     if(!preview||stableStringify(r)!==stableStringify(current))changed();
-    const d=await readData();
+    const d=await readData(current);
     p=build(d,current,v);
     if(fingerprint(p)!==fingerprint(preview))changed();
     duplicate(d,current,p);
@@ -136,10 +142,10 @@ export async function post({r,v,preview,call,ok}){
   }
   const link={kind:r.group,source:r.id,token};
   confirmLive(ok);
-  const grant=await call({op:'reserve',...link});
+  const grant=await call({op:'reserve',...link,...(r.kind==='cash'&&r.report_id?{report:r.report_id}:{})});
   verify(grant?.done===false,'Kaynak daha önce işlendi. Listeyi yenileyin.');
   if(!old){
-    const latest=await readData();
+    const latest=await readData(current);
     if(fingerprint(build(latest,current,v))!==fingerprint(p))changed();
     duplicate(latest,current,p);
     await insert(current,v,p,op,file,ok);
