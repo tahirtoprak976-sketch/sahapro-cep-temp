@@ -60,3 +60,11 @@ git diff --exit-code -- ../ekip ../js/field-client.js
 ```
 
 Yerel testler geçici hesaplar ve PGlite kullanır. Ekran görüntüleri dist/evidence altındadır. release.mjs yalnız herkese açık proje adresi ve yayınlanabilir anahtarla statik dosyaları üretir. Yeni dağıtımda /ekip/ altındaki altı dosyanın özetlerini kontrol edin. SOLO v3.10.70, yerel şema 8. Mevcut Saha kurulumunda yalnız bridge.sql uygulanır. Sunucuda kaynak kimliği, işlem türü, yetkili, aktarım anahtarının özeti ve zamanlar tutulur.
+
+## 3.10.72 • Servis, masraf ve iş fişi
+
+- **Servis / Lastik** içinde o gün kullanılan aracı seçin. Arıza, servise bırakma ve fiyat teklifi takip içindir. İşlem yapıldıysa ödeyeni ayrıca belirtin. Personel ödemesi iade bekler. Veresiye alış için yönetici kayıtlı ustayı seçer. Aynı gideri bakımda yeniden açmayın. Standart masrafta araç isteğe bağlıdır. Aynı gün aynı tutardaki ikinci işlem için iki belgenin farklı olduğunu kontrol edip gerekçe yazın.
+- **Bildirimlerim → İş fişi hazırla** bugünkü, sunucuya ulaşmış ve henüz onay bekleyen işte görünür. Müşteriyi ve teslim alanı doğrulayın. Planlı işte müşteri adını yazın. Günlük toplamı aşmadan parça fiş düzenlenebilir. Örneğin 7 seferin 4 ve 3 seferlik iki fişi olabilir. Ek sefer için toplamın düzeltilmesini yöneticiyle görüşün. Önceki sürümün fişi yeni miktarı doğrulamaz.
+- **Müşteriye göster** ile sadece müşteri nüshasını açın. Teslim alan kişi bizzat imzalar. Paylaş desteklenmiyorsa PDF’yi indirip dosya olarak iletin. Ağ ve aktif oturum gerekir. Bağlantı kesilirse formu kapatmadan tekrar deneyin. İmza veya fotoğrafı cihazın kalıcı gönderim kuyruğuna almayız.
+- İmzalı görüntü kişisel veri içerir. Yalnız ilgili kişiye gönderin. İş fişi miktar teyididir. Mali belge, güvenli elektronik imza veya ödeme belgesi olarak kullanmayın. Yönetici imzalı görseli, müşteri, araç ve miktarı incelemelidir. SOLO onayında fişler tek işin eklerine alınır. PDF tekrarları Ekip’teki kayıt üzerinden açılır.
+- Kurulumda yalnız Ekip projesinde bridge.sql sonrasında db/operations175.sql uygulanır. İki mevcut fonksiyon değişir. Tablo ve eski kayıtlar yeniden yazılmaz. Önce yöneticinin SOLO ve Ekip ekranlarını güncelleyin. Eski oturumlardan yeni hizmet bildirimlerini işlemeyin.

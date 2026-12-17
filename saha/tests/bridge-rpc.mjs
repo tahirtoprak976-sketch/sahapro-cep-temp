@@ -18,6 +18,13 @@ console.log(day);
 for await(const line of createInterface({input:process.stdin})){
  const {fn,cmd,photo}=JSON.parse(line);
  try{
+   if(fn==='operations'){
+     const w=await send({op:'submit',task,rev:0,day,vehicle:'TEST_V2',quantity:7,unit:'Sefer',note:'TEST signed'});
+     for(const [qty,prior] of [[4,0],[3,4]])await send({op:'send_request',kind:'receipt',details:{slip:w.id,rev:w.revision,qty,prior,receiver:'TEST Şef'},day,note:'',photo:photo[prior?1:0]});
+     for(const [payer,kurus] of [['own',125000],['card',125000],['credit',235000]])await send({
+       op:'send_request',kind:'expense',details:{stage:'done',vehicle:'TEST_V1',shop:'TEST Lastik',action:'Lastik',condition:'Hazır',payer,kurus},day,note:'TEST '+payer});
+     console.log('ok');continue;
+   }
    if(photo){await send({op:'send_request',kind:'receipt',details:{},day,note:'TEST',photo});console.log('ok');continue;}
    if(!['bridge','command'].includes(fn))throw Error('test endpoint');
    const data=await db.transaction(async tx=>{

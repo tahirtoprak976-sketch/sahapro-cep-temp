@@ -32,20 +32,34 @@ export function items(d){
  for(const r of d.reports){
   const task=d.tasks.find(t=>t.id===r.task),site=d.directory.sites.find(x=>x.id===d.siteKeys[r.task]);
   const customer=d.directory.customers.find(c=>c.id===site?.party);
-  add(r,'work','work',{customer:r.resolution?.customerLabel||r.proposal?.customer||customer?.label,
+  const rev=r.revision-(r.state==='pending'?0:1);
+  const slips=(d.slips||[]).filter(x=>x.slip===r.id&&x.rev===rev);
+  add(r,'work','work',{slips,customer:r.resolution?.customerLabel||r.proposal?.customer||customer?.label,
    site:r.resolution?.siteLabel||r.proposal?.site||task?.site,activity:r.proposal?.activity||task?.activity});
  }
  for(const r of d.cash)add(r,'cash','cash',{customer:r.payer});
  for(const r of [...d.requests,...d.archive])add(r,'request',r.kind);
  return merged.sort((a,b)=>b.day.localeCompare(a.day));
 }
+export const paymentLabels={own:'Personel Ödedi',cash:'Nakit',card:'Kart',credit:'Veresiye'};
+function serviceInfo(x){
+ return [({fault:'Arıza',drop:'Servise bırakıldı',quote:'Teklif',done:'İşlem yapıldı'})[x.stage],x.shop,x.action,x.position,x.count&&x.count+' adet',x.meter,x.condition,
+   x.related&&'Bağlantı '+x.related.slice(0,8),x.stage==='quote'&&x.kurus&&'Teklif '+money(x.kurus/100)].filter(Boolean).join(' · ');
+}
+export function comparable(d,r,kurus){
+ if(r.kind!=='expense'||!kurus)return [];
+ return ['expense_records','payables','maintenance_records'].flatMap(store=>(d[store]||[])
+   .filter(a=>active(a)&&a.date===r.day&&Math.round(Number(a.amount??a.gross_total??a.cost)*100)===kurus)
+   .map(a=>({store,id:a.id,vehicle:a.vehicle_id,person:a.personnel_id,description:a.description,category:a.category||a.cost_category||a.maint_type})));
+}
 export function describe(r){
  const d=r.details||{};
  switch(r.kind){
-  case 'work':return [r.customer,r.site,r.vehicle,r.activity,r.quantity+' '+r.unit].filter(Boolean).join(' · ');
+  case 'work':return [r.customer,r.site,r.vehicle,r.activity,r.quantity+' '+r.unit,r.slips?.length&&r.slips.length+' imzalı fiş'].filter(Boolean).join(' · ');
   case 'cash':return r.payer+' · '+money(r.kurus/100)+' · Personelde';
   case 'fuel':return r.vehicle+' · '+(d.ml/1000).toLocaleString('tr-TR')+' L · '+(d.source==='depot'?'Depodan':'İstasyondan');
-  case 'fault':return r.vehicle+(d.urgent?' · Acil':'');
+  case 'fault':return [r.vehicle,serviceInfo(d),d.urgent&&'Acil','Ref '+r.id.slice(0,8)].filter(Boolean).join(' · ');
+  case 'expense':return [r.vehicle,serviceInfo(d),d.kurus?money(d.kurus/100):'Tutar bekleniyor',paymentLabels[d.payer]||'Ödeyen belirsiz'].filter(Boolean).join(' · ');
   case 'time':return d.start+' – '+d.end+' · '+d.rest+' dk mola';
   case 'leave':return ({annual:'Yıllık',personal:'Mazeret',unpaid:'Ücretsiz',other:'Diğer'})[d.category]+' · '+d.start+' – '+d.end;
   case 'receipt':return 'Görseli bir kayda bağla';
@@ -123,7 +137,8 @@ export function build(d,r,v){
  };
  if(type==='work')return {store:stores.work,...workPlan(d,r,v)};
  if(['fuel','fault'].includes(type))base.vehicle_id=required(d,'vehicles',v.vehicle,'Araç seçin.').id;
- const kurus=type==='cash'?r.kurus:x.kurus;
+ if(type==='expense'&&(x.vehicle||v.vehicle))base.vehicle_id=required(d,'vehicles',v.vehicle,'Aracı eşleştirin.').id;
+ const kurus=type==='cash'?r.kurus:type==='expense'&&x.kurus==null&&/^\d{1,9}([,.]\d{1,2})?$/.test(v.actual||'')?Math.round(Number(v.actual.replace(',','.'))*100):x.kurus;
  if(['cash','expense','advance'].includes(type))check(Number.isSafeInteger(kurus)&&kurus>0,'Tutar doğrulanamadı.');
  const amount=kurus/100;
  switch(type){
@@ -135,10 +150,21 @@ export function build(d,r,v){
   check(Number.isSafeInteger(x.ml)&&x.ml>0&&['depot','station'].includes(x.source),'Litre ve kaynağı doğrulayın.');
   return result({...base,liters:x.ml/1000,fuel_source:x.source==='depot'?'Depo Tankı':'Akaryakıt İstasyonu',unit_price:null,total:null,description:r.note,receipt:r.photo?'Evet':'Hayır'},
    x.source==='depot'?'Depodan '+x.ml/1000+' L düşülecek.':'İstasyon alımı. Tutar bilinmediğinden tahmin yapılmaz.');
- case 'expense':
-  check(EXPENSE_CATEGORIES.includes(v.category)&&['Nakit','Personel Ödedi','Kart'].includes(v.method),'Masraf kategorisi ve ödeyen gerekli.');
-  return result({...base,category:v.category,amount,description:r.note,payment_method:v.method,receipt:r.photo?'Evet':'Hayır',kdv_rate:null,
-   reimbursement_status:v.method==='Personel Ödedi'?'Bekliyor':null},v.method==='Personel Ödedi'?'Masraf iadesi bekleyecek. Ödeme yapılmaz.':'Gider kaydı oluşturulacak.');
+ case 'expense': {
+  check(EXPENSE_CATEGORIES.includes(v.category)&&Object.values(paymentLabels).includes(v.method),'Masraf kategorisini ve ödeme durumunu doğrulayın.');
+  check(!paymentLabels[x.payer]||paymentLabels[x.payer]===v.method,'Ödeyen bildirimle uyuşmuyor. Personelle kontrol edin.');
+  const similar=comparable(d,r,kurus),reason=v.reason?.trim()||'';
+  if(similar.length)check(reason.length>=8,'Aynı tutarda kayıt var. Belgeleri karşılaştırın ve ayrı işlem gerekçesini yazın.');
+  const description=[serviceInfo(x),r.note,similar.length&&'Ayrı işlem • '+reason].filter(Boolean).join(' · ');
+  const preview={similar,reason};
+  if(v.method==='Veresiye'){
+   const supplier=required(d,'suppliers',v.supplier,'Veresiye için kayıtlı ustayı seçin.');
+   return result({...base,category:v.category,amount,description,party_id:supplier.id},
+     supplier.name+' • '+money(amount)+' veresiye alış. Kasa çıkışı ve ikinci gider oluşmaz.',{...preview,store:'payables'});
+  }
+  return result({...base,category:v.category,amount,description,payment_method:v.method,receipt:r.photo?'Evet':'Hayır',kdv_rate:null,
+   reimbursement_status:v.method==='Personel Ödedi'?'Bekliyor':null},money(amount)+' · '+v.method+' · '+(v.method==='Personel Ödedi'?'Masraf iadesi bekleyecek. Ödeme yapılmaz.':'Gider kaydı oluşturulacak.'),preview);
+ }
  case 'advance':
   check(['Banka','Nakit'].includes(v.method)&&legalDate(v.paid)>=r.day&&v.paid<=todayStr(),'Gerçek ödeme tarihi ve yöntemini doğrulayın.');
   if(v.method==='Banka')required(d,'bank_accounts',v.bank,'Banka hesabı seçin.');

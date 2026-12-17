@@ -1,3 +1,4 @@
+import {addSlips} from './slips.js';
 import {showRequests,closeRequests} from "./requests.js";
 import {showTeam,closeTeam} from './team.js';
 import {createClient} from '@supabase/supabase-js';
@@ -182,6 +183,7 @@ function render(s){
     }
     if(r.note)el.append(text('p',r.note));
     if(r.feedback)el.append(text('p','Yönetici • '+r.feedback,'note'));
+    addSlips(el,s,r,a,{rpc,sync,explain});
     if(manager&&r.state==='pending'){
       const actions=text('div','','actions');
       for(const [label,op,cls] of [['Onayla','accepted','primary'],['Düzeltme iste','correct',''],['Reddet','rejected','danger']])
@@ -304,6 +306,7 @@ function edit(s,a,r,op){
     const info=note.value.trim();
     if(note.required&&!info){$('error').textContent=errors.FIELD_REASON;return;}
     const body={...cmd,note:info};
+    if(op==='accepted')body.slipCount=(s.data.slips||[]).filter(x=>x.slip===r.id&&x.rev===r.revision).length;
     if(writing){
       body.proposal={customer:party.value.trim(),site:place.value.trim(),activity:activity.value.trim()};
       if(!Object.values(body.proposal).every(Boolean)){$('error').textContent=errors.FIELD_PROPOSAL;return;}
