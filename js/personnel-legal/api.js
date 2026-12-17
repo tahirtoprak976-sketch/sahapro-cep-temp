@@ -6,35 +6,39 @@ import {newLeaveDraft,newAttendanceDraft,validateAttendance,validateSignedArchiv
 import {active,effectiveLeave,prepareLeave,leaveLedger,error} from './workflow.js';
 import {permitPersonnelWrite,personnelTransactionError} from './guard.js';
 const readNames=['personnel','vehicles','work_records','shift_assignments','personnel_events','izin_kayitlari','puantaj_kayitlari'];
-async function write(store,id,expectedRev,action,callback){
+async function write(store,id,expectedRev,action,callback,source=null){
  const db=await import('../db.js'),connection=await db.openDB();
  return new Promise((resolve,reject)=>{
-  const tx=connection.transaction([...readNames,'attachments','audit_log'],'readwrite');
+  const tx=connection.transaction([...readNames,'attachments','audit_log',...(source?['meta']:[])],'readwrite');
   permitPersonnelWrite(tx,{store,id,expectedRev,action,mode:action});
   const data={};let remaining=readNames.length,out,failed;
   for(const s of readNames){const q=tx.objectStore(s).getAll();q.onsuccess=()=>{data[s]=q.result;if(!--remaining)try{
    const current=data[store].find(r=>r.id===id);assertUnlocked(current);
    if(current&&current.rev!==expectedRev)error('STALE','Bu kayıt başka sekmede değişti; yenileyin');
+   if(source){
+    if(!source.id?.startsWith('field173:request:')||!source.hash||current)throw Error('Saha kaynağı geçersiz');
+    tx.objectStore('meta').add({key:'op:'+source.id,value:{store,record_id:id,hash:source.hash,at:nowISO()}});
+   }
    out=callback(data,current,tx);tx.objectStore(store).put(out);
    tx.objectStore('audit_log').add(newRecord({entity:store,entity_id:id,action:'personnel_'+action,old_value:current??null,new_value:out,reason:'Kullanıcının açık izin/puantaj işlemi'}));
   }catch(e){failed=e;tx.abort()}};}
   tx.oncomplete=()=>resolve(out);tx.onabort=tx.onerror=()=>reject(failed??personnelTransactionError(tx)??tx.error??Error('İşlem kaydedilemedi'));
  });
 }
-export function saveLeave(fields,{mode='draft',current=null}={}){
+export function saveLeave(fields,{mode='draft',current=null,source=null}={}){
  const id=current?.id??uuid();return write('izin_kayitlari',id,current?.rev,mode,(data,fresh)=>{
   const row=newLeaveDraft(fields,{id,now:fresh?.olusturmaTarihi??nowISO()});
   const prepared=prepareLeave(data,row,{mode,current:fresh,today:todayStr()});
   return newRecord({...prepared,id,rev:(fresh?.rev??0)+1,created_at:fresh?.created_at??nowISO()});
- });
+ },source);
 }
-export function saveAttendance(fields,{current=null}={}){
+export function saveAttendance(fields,{current=null,source=null}={}){
  const id=current?.id??uuid();return write('puantaj_kayitlari',id,current?.rev,'attendance',(data,fresh)=>{
   const row={...newAttendanceDraft(fields,{id}),geceYarisiAsiyor:fields.geceYarisiAsiyor===true,molaDogrulandi:fields.molaDogrulandi===true};
   const valid=validateAttendance(row,{leaves:data.izin_kayitlari.filter(effectiveLeave),legacyEvents:data.personnel_events,existing:data.puantaj_kayitlari,personnel:data.personnel,current:fresh,calendar:legalCalendar,today:todayStr(),overnight:row.geceYarisiAsiyor,breakConfirmed:row.molaDogrulandi});
   if(!valid.confirmed)error('BREAK_CONFIRM','Fiilen kullanılan ara dinlenmesini doğrulayın');
   return newRecord({...valid,id,rev:(fresh?.rev??0)+1,created_at:fresh?.created_at??nowISO()});
- });
+ },source);
 }
 async function original(file,recordType,recordId){
  file=await prepareAttachment(file);

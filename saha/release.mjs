@@ -12,3 +12,6 @@ for(const file of ['index.html','app.js','style.css','sw.js','manifest.webmanife
     throw Error('Unsafe release asset '+file);
   await copyFile('dist/app/'+file,'../ekip/'+file);
 }
+const {build}=await import('esbuild');
+await build({entryPoints:['bridge-client.mjs'],bundle:true,minify:true,format:'esm',supported:{'template-literal':false},
+ outfile:'../js/field-client.js',define:{FIELD_URL:JSON.stringify(process.env.FIELD_URL),FIELD_KEY:JSON.stringify(process.env.FIELD_PUBLISHABLE_KEY)}});

@@ -79,3 +79,4 @@ button.manage{width:100%;background:#1b4c67;color:white;margin:14px 0 0}
 #requests input.pickFile{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;border:0;margin:0}
 .pickFile:focus-visible+.pickPhoto{outline:3px solid #1666ad}
 #requests .previewPhoto{max-height:24dvh;object-fit:contain;background:#f1f4f8}
+.inbox{display:block;padding:14px 16px;margin:10px 0;border-radius:12px;text-decoration:none;color:#102944;background:#ffb332;font-weight:700;text-align:center}

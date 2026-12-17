@@ -45,6 +45,7 @@ import { screen as crmScreen } from "./m-crm.js";
 
 // ---- Modül yönlendirme tablosu ----
 const MODULES = {
+  "saha-gelen":async ctx=>(await import("./field-ui.js")).screen(ctx),
   "haftalik-para":async ctx=>(await import("./weekly-finance-ui.js")).screen(ctx),
   "izin-puantaj":async ctx=>(await import("./personnel-legal/ui.js")).screen(ctx),
   "odeme-takibi":async ctx=>(await import('./payment-agenda-ui.js')).screen(ctx),

@@ -1,0 +1,145 @@
+"""Synthetic Saha SQL -> SOLO browser. External network is blocked."""
+import base64, functools, http.server, json, os, pathlib, subprocess, threading
+from playwright.sync_api import sync_playwright
+
+root = pathlib.Path(__file__).resolve().parents[2]
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+httpd = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
+threading.Thread(target=httpd.serve_forever,daemon=True).start()
+origin='http://127.0.0.1:'+str(httpd.server_port)
+proc=subprocess.Popen(['node','saha/tests/bridge-rpc.mjs'],cwd=root,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+def rpc(obj):
+    print(json.dumps(obj),file=proc.stdin,flush=True)
+    return proc.stdout.readline().strip()
+day=proc.stdout.readline().strip()
+assert len(day)==10,day
+fail_once=['cash']
+def intercept(route):
+    req=route.request
+    if req.url.startswith(origin+'/'): return route.continue_()
+    if '/rest/v1/rpc/solo_field_' not in req.url: return route.abort()
+    headers={'access-control-allow-origin':origin,'access-control-allow-methods':'POST, OPTIONS',
+             'access-control-allow-headers':req.headers.get('access-control-request-headers','*')}
+    if req.method=='OPTIONS': return route.fulfill(status=204,headers=headers)
+    cmd=req.post_data_json['cmd']
+    if cmd['op']=='finish' and cmd['kind'] in fail_once:
+        fail_once.pop()
+        return route.fulfill(status=400,headers=headers,json={'message':'TEST kesinti'})
+    out=json.loads(rpc({'cmd':cmd,'fn':req.url.split('_')[-1]}))
+    if 'message' in out: print('SQL',cmd['op'],out['message'])
+    return route.fulfill(status=400 if 'message' in out else 200,headers=headers,json=out)
+
+def run(p):
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.route('**/*',intercept)
+    p.set_default_timeout(6000)
+    p.add_init_script("localStorage.setItem('sp_role','boss')")
+    p.goto(origin+'/index.html?db=TEST_INBOX173#/saha-gelen')
+    p.wait_for_selector('text=Yönetici cihazını bağla')
+    photo=base64.b64encode(p.screenshot(type='jpeg')).decode()
+    assert rpc({'photo':photo})=='ok'
+    p.evaluate("""async day=>{
+      const db=await import('./js/db.js'),add=(s,x)=>db.saveNew(s,{active:true,...x},'TEST');
+      const a=await add('personnel',{name:'TEST Personel A'});
+      await add('personnel',{name:'TEST Yeni Kişi'});
+      const v=await add('vehicles',{name:'Kamyon 01',type:'Kamyon'});
+      const c=await add('customers',{name:'TEST Merkez'});
+      await add('sites',{name:'Kuzey Şantiyesi',customer_id:c.id});
+      await add('price_book',{customer_id:c.id,vehicle_id:v.id,work_type:'Hafriyat Nakliye',unit:'Sefer',price:4500,kdv_rate:20,kdv_included:false,start_date:day});
+      localStorage.setItem('solo-saha-172-session',JSON.stringify({access_token:'TEST.user.123',refresh_token:'TEST',
+        token_type:'bearer',expires_in:3600,expires_at:Date.now()/1000+3500,user:{id:'TEST'}}));
+    }""",day)
+    loc=p.locator
+    def records(store):
+        return p.evaluate("async s=>(await import('./js/db.js')).getAll(s)",store)
+    p.click('[data-load]')
+    p.wait_for_selector('[data-row]')
+    assert loc('[data-row]').count()==10
+    def shot(name):
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        if os.getenv('FIELD_ARTIFACTS'): p.screenshot(path=os.environ['FIELD_ARTIFACTS']+'/'+name+'.png')
+    shot('inbox')
+    def review(text):
+        loc('article').filter(has_text=text).locator('[data-row]').click()
+        p.wait_for_selector('[data-post]')
+        assert not loc('[data-verified]').is_checked()
+    def pick(k,val=None):
+        if val: loc('[name='+k+']').select_option(val)
+        else: loc('[name='+k+']').select_option(index=1)
+    def save(interrupted=False):
+        assert loc('[data-post]').is_enabled(),loc('[data-summary]').inner_text()
+        loc('[data-verified]').check()
+        loc('[data-post]').click()
+        p.click('[data-x="1"]')
+        p.wait_for_selector('[data-list], [data-error]:not(:empty)')
+        if interrupted:
+            assert 'TEST kesinti' in loc('[data-error]').inner_text()
+            p.click('[data-list-back]')
+            p.wait_for_selector('[data-list]')
+        else: assert loc('[data-list]').count(),loc('[data-error]').inner_text()
+    review('TEST 5')
+    pick('type','Hafriyat Nakliye')
+    shot('work')
+    save()
+    w,=records('work_records')
+    assert w['quantity']==5 and w['price_snapshot']['amount']==22500
+    print('PASS matched work and price')
+    review('Nakit tahsilat')
+    shot('cash')
+    save(True)
+    review('Nakit tahsilat')
+    assert 'zaten kayıtlı' in loc('[data-summary]').inner_text()
+    save()
+    c,=records('cash_records')
+    assert c['cash_status']=='PERSONELDE' and c['amount']==1250.25
+    print('PASS cash interrupted once, no duplicate, no safe delivery')
+    review('TEST Yeni')
+    for store in ['customers','sites']:
+        p.click('[data-add='+store+']')
+        p.click('[data-x="1"]')
+        p.click('[data-x="1"]')
+        p.wait_for_function("s=>document.querySelector('[name='+s+']').value!==''",arg='customer' if store=='customers' else 'site')
+    save()
+    assert len(records('work_records'))==2
+    print('PASS proposed customer and site')
+    for key,store in [('fuel','fuel_records'),('expense','expense_records'),('fault','maintenance_records'),
+                      ('advance','payroll_entries'),('leave','izin_kayitlari'),('time','puantaj_kayitlari'),('Fiş / fotoğraf','attachments')]:
+        review('TEST '+key if key.isascii() else key)
+        if key=='expense':
+            pick('category')
+            pick('method','Personel Ödedi')
+        if key=='advance':
+            p.fill('[name=paid]',day)
+            pick('method','Nakit')
+        if store=='attachments':
+            pick('target','work_records')
+            pick('record')
+        save()
+        assert len(records(store))==1
+        print('PASS',store)
+    assert not loc('[data-row]').count()
+    pick('filter','done')
+    assert loc('article').count()==10
+    p.click('[data-publish]')
+    loc('details').filter(has_text='Personel').locator('summary').click()
+    loc('label').filter(has_text='TEST Yeni Kişi').locator('input').check()
+    p.click('[data-share]')
+    p.click('[data-x="1"]')
+    p.wait_for_selector('[data-list]')
+    assert 'TEST Yeni Kişi' in loc('[name=worker]').inner_text()
+    assert not errors,errors
+    print('PASS opt-in directory')
+try:
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+        page=browser.new_page(service_workers='block',viewport={'width':360,'height':800},timezone_id='Europe/Istanbul')
+        try: run(page)
+        except Exception:
+            print(page.locator('body').inner_text()[:900])
+            raise
+finally:
+    httpd.shutdown()
+    proc.terminate()
+    proc.wait()
