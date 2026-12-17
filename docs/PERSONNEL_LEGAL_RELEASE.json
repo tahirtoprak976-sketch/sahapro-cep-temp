@@ -184,7 +184,7 @@
     "js/collection-receipt-ui.js": "d3dfd95723d880f5774917b5a7281f5e33c772cb6300d50ba71021e2ddd8a14d",
     "js/field-client.js": "97f4c243dac42e2449d22d1a27b72902308f72e1c81fc76a989efb4879c3d7b7",
     "js/field-core.js": "3d01fa2a9391bbd33a9822fb1b47b14fd46cc2370e64702f6c93e6fe7e26fc65",
-    "js/field-ui.js": "42115f2a59436604d542132a6728b65f03dabb3cf90d021b156e575cc07b4451",
+    "js/field-ui.js": "3c663979ec9150204f99fa31cfe054f4a2dcd9bb65987061d8d11716a6c557c6",
     "js/field-db.js": "8fb53ecde65aa8281fa0be3eb4d28eb92da93d07d9eba5069018af57ab01802f"
   }
 }

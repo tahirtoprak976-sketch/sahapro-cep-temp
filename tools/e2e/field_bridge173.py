@@ -191,6 +191,7 @@ def run(p):
     p.wait_for_selector('text=TEST signed')
     review('TEST signed')
     assert loc('[data-photo] img').count()==2
+    assert loc('[name=type]').is_visible()
     pick('type','Hafriyat Nakliye')
     save()
     assert len([w for w in records('work_records') if w['quantity']==7])==1

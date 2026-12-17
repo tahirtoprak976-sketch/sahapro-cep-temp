@@ -275,6 +275,13 @@ export async function screen({root}){
   try{
    const d=await readData(),old=await receipt(r);
    const file=await evidence(r,call);
+   // Only expose approval controls after every signed copy has decoded.
+   const proofs=[];
+   for(const slip of r.slips||[]){
+    const proof=await evidence({id:slip.id,photo:true},call);
+    if(!here())return;
+    proofs.push({slip,proof});
+   }
    if(!here())return;
    box.innerHTML=`<button class="btn" data-list-back>‹ Gelen kutusu</button><section class="card">${card(r)}<div data-photo></div></section>
    <form class="card" data-field-form><div data-choices></div>
@@ -289,9 +296,7 @@ export async function screen({root}){
     image.onload=image.onerror=()=>URL.revokeObjectURL(url);
     box.querySelector('[data-photo]').append(image);
    }
-   for(const slip of r.slips||[]){
-    const proof=await evidence({id:slip.id,photo:true},call);
-    if(!here())return;
+   for(const {slip,proof} of proofs){
     const img=document.createElement('img'),url=URL.createObjectURL(proof);
     img.onload=img.onerror=()=>URL.revokeObjectURL(url);
     img.alt='İş fişi · '+slip.receiver;img.src=url;
