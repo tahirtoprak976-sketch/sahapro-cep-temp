@@ -4,6 +4,8 @@ on:
     paths:
       - 'saha/**'
       - 'ekip/**'
+      - 'js/field-*.js'
+      - 'tools/e2e/field_bridge173.py'
       - '.github/workflows/solo-saha-pilot.yml'
 permissions:
   contents: read

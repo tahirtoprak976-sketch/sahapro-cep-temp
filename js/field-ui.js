@@ -5,7 +5,7 @@ import {customerLabel,customerNameKey} from './driver-customer.js';
 import {leaveLedger,addDay} from './personnel-legal/workflow.js';
 import {priceDecision,candidateLabel} from './price-decision.js';
 import {jobFor} from './job-core.js';
-import {active,build,describe,fingerprint,items,money,single,titles,files,sourceKey} from './field-core.js';
+import {active,build,describe,fingerprint,items,money,norm,single,titles,files,sourceKey} from './field-core.js';
 import {duplicate,evidence,readData,post,receipt} from './field-db.js';
 import * as db from './db.js';
 
@@ -123,49 +123,135 @@ export async function screen({root}){
   window.scrollTo(0,0);
  }
  async function publish(){
-  if(busy)return;editing=true;
-  const d=await readData();
-  if(!here())return;
-  const choices=[];
-  const map={vehicles:'vehicle',personnel:'staff',customers:'party',sites:'site'};
-  const remote={vehicles:data.fleet,personnel:data.team,customers:data.directory.customers,sites:data.directory.sites};
-  const siteOwner=x=>{
-   const cust=d.customers.find(c=>c.id===x.customer_id&&active(c));
-   return cust&&single(remote.customers,nameOf(d,'customers',cust),c=>[c.label]);
-  };
-  const html=Object.entries(directoryLabels).map(([store,title])=>{
-   const picks=[];
-   for(const x of d[store].filter(active)){
-    const label=nameOf(d,store,x);
-    const party=store==='sites'?siteOwner(x):null;
-    if(!label||store==='sites'&&!party)continue;
-    if(single(remote[store].filter(y=>!party||y.party===party),label,y=>[y.label||y.name]))continue;
-    const i=choices.push({store,x,label,party})-1;
-    picks.push(`<label class="field-check"><input type="checkbox" value="${i}">${esc(label)}${party?' · '+esc(remote.customers.find(c=>c.id===party).label):''}</label>`);
+  if(busy)return;
+  editing=true;busy=true;
+  try{
+   const stores=Object.keys(directoryLabels);
+   const [feed,entries]=await Promise.all([inbox(),Promise.all(stores.map(async s=>[s,await db.getAll(s)]))]);
+   const d=Object.fromEntries(entries);
+   const remote={vehicles:feed.fleet,personnel:feed.team,customers:feed.directory.customers,sites:feed.directory.sites};
+   const ids=new Map();
+   await Promise.all(['customers','sites'].flatMap(store=>d[store].filter(active).map(async x=>{
+     ids.set(x,'sl_'+await db.opHash([store,x.id]));
+   })));
+   if(!here()||!online())return;
+   const owners=new Map(),choices=[];
+   const map={vehicles:'vehicle',personnel:'staff',customers:'party',sites:'site'};
+   const customers=d.customers.filter(active);
+   const names=customers.map(c=>({id:c.id,name:nameOf(d,'customers',c)}));
+   // Match by the published identity and label. A renamed or ambiguous card needs review.
+   for(const x of customers){
+    const label=nameOf(d,'customers',x);
+    const matches=remote.customers.filter(c=>norm(c.label)===norm(label)||c.id===ids.get(x));
+    const conflict=single(names,label)!==x.id||matches.length>1||
+      matches.some(c=>norm(c.label)!==norm(label)||c.id.startsWith('sl_')&&c.id!==ids.get(x));
+    owners.set(x.id,{x,label,conflict,party:matches[0]?.id});
    }
-   return `<details><summary>${title} · ${picks.length}</summary>${picks.join('')}</details>`;
-  }).join('');
-  box.innerHTML=`<button class="btn" data-list-back>‹ Gelen kutusu</button><section class="card"><h2>Saha listesine ekle</h2>
-   <p>Yalnız işaretlediğiniz adlar paylaşılır. Araçlar bütün ekipte görünür. Müşteri ve şantiye dizini yöneticiye aittir. Önce müşteriyi ekleyin, sonra şantiyeyi seçin.</p>
-   <p class="small muted">Fiyat, bakiye, maaş, iletişim ve belge gönderilmez. Bağlı kişiye görev vermek için Ekip yönetimini açın. Mevcut kartlar değiştirilmez.</p>
-   ${html}<p data-result role="status"></p><button class="btn primary block" data-share>Seçilenleri ekle</button>${launch}</section>`;
-  back();
-  box.querySelector('[data-share]').onclick=async()=>{
-   const selected=[...box.querySelectorAll('input:checked')].map(c=>choices[c.value]);
-   if(busy||!selected.length)return;
-   busy=true;let count=0;
-   try{
-    if(!await confirmDialog('Saha dizinine eklensin mi?',selected.map(x=>x.label).join(', '),'Adları paylaş'))return;
-    for(const {store,x,label,party} of selected){
-     if(!here()||!active(await db.get(store,x.id)))throw Error('Liste değişti. Yenileyin.');
-     const id='sl_'+await db.opHash([store,x.id]);
-     await call({op:map[store],label,id,...(party?{party}:{})});count++;
+   const html=stores.map(store=>{
+    const picks=[],issues=[];
+    let shared=0;
+    for(const x of d[store].filter(active)){
+     const label=nameOf(d,store,x);
+     const site=store==='sites',owner=site?owners.get(x.customer_id):null;
+     const title=owner?label+' · '+owner.label:label;
+     if(site&&!owner){issues.push((label||'Adsız şantiye')+' · Aktif müşteri bağlantısı yok.');continue;}
+     if(owner?.conflict||store==='customers'&&owners.get(x.id).conflict){
+      issues.push(title+' · Müşteri adını ve eşleşmesini kontrol edin.');continue;
+     }
+     if(!label||!label.trim()||[...label.trim()].length>90||/[\r\n\t]/.test(label)){
+      issues.push((title||'Adsız kart')+' · Tek satırda 1–90 karakterlik ad gerekli.');continue;
+     }
+     if(site){
+      const existing=remote.sites.find(s=>s.id===ids.get(x));
+      if(existing&&(existing.party!==owner.party||norm(existing.name)!==norm(label))){
+       issues.push(title+' · Saha kaydındaki müşteri veya şantiye adı farklı.');continue;
+      }
+      if(!owner.party&&owner.index==null){issues.push(title+' · Önce müşteri kartını kontrol edin.');continue;}
+     }
+     if(single(remote[store].filter(y=>!site||y.party===owner.party),label,y=>[y.label||y.name])){
+      shared++;continue;
+     }
+     const i=choices.push({store,x,label,title,owner})-1;
+     if(store==='customers')owners.get(x.id).index=i;
+     picks.push(`<label class="field-check"><input type="checkbox" value="${i}"><span>${esc(label)}
+      ${site?`<small>${esc(owner.label)}</small><small data-needs hidden>Önce yukarıdaki müşteri listesinden seçin.</small>`:''}</span></label>`);
     }
-    toast(count+' ad eklendi.','ok');
-   }catch(e){box.querySelector('[data-result]').textContent=count+' ad eklendi. '+message(e);return;}
-   finally{busy=false;}
-   await load();
-  };
+    const sites=store==='sites';
+    return `<details data-directory="${store}" ${sites&&picks.length?'open':''}>
+     <summary>${directoryLabels[store]} · ${picks.length} yeni${shared?' · '+shared+' paylaşıldı':''}${issues.length?' · '+issues.length+' kontrol':''}</summary>
+     ${sites&&picks.length?'<button class="btn sm" data-all-sites>Seçilebilir şantiyeleri işaretle</button>':''}
+     ${picks.join('')}${issues.map(t=>'<p class="small">'+esc(t)+'</p>').join('')}
+     ${sites&&!picks.length&&!issues.length?`<p>${shared?'Tüm aktif şantiyeler paylaşıldı.':'Bu cihazda aktif şantiye kartı bulunamadı. SOLO’da müşteri kartındaki şantiyeleri kontrol edin.'}</p>`:''}
+    </details>`;
+   }).join('');
+   box.innerHTML=`<button class="btn" data-list-back>‹ Gelen kutusu</button><section class="card"><h2>Saha listesine ekle</h2>
+    <p>Müşteriyi ve şantiyelerini aynı anda seçebilirsiniz. Daha önce paylaşılan müşterileri yeniden seçmeniz gerekmez.</p>
+    <p class="small muted">Yalnız seçtiğiniz adlar paylaşılır. Araçlar ekibe, müşteri ve şantiye listeleri yöneticiye görünür. Fiyat ve bakiye gönderilmez.</p>
+    ${html}<p data-result role="status"></p><button class="btn primary block" data-share>Seçilenleri ekle</button>${launch}</section>`;
+   back();
+   const inputs=[...box.querySelectorAll('[data-directory] input')],share=box.querySelector('[data-share]'),
+    all=box.querySelector('[data-all-sites]'),status=box.querySelector('[data-result]');
+   const sites=inputs.filter(c=>choices[c.value].owner);
+   const selected=()=>inputs.filter(c=>c.checked&&!c.disabled).map(c=>choices[c.value]);
+   function update(){
+    for(const c of sites){
+     const owner=choices[c.value].owner;
+     c.disabled=!owner.party&&!inputs[owner.index].checked;
+     if(c.disabled)c.checked=false;
+     c.parentElement.querySelector('[data-needs]').hidden=!c.disabled;
+    }
+    if(all){
+     all.disabled=!sites.some(c=>!c.disabled);
+     all.textContent=sites.every(c=>c.disabled||c.checked)&&!all.disabled?'Şantiye seçimini kaldır':'Seçilebilir şantiyeleri işaretle';
+    }
+    share.disabled=!selected().length;
+    status.textContent=selected().length+' kayıt seçildi · '+sites.filter(c=>c.checked).length+' şantiye';
+   }
+   for(const c of inputs)c.onchange=update;
+   if(all)all.onclick=()=>{
+    const next=sites.some(c=>!c.disabled&&!c.checked);
+    for(const c of sites)if(!c.disabled)c.checked=next;
+    update();
+   };
+   update();
+   share.onclick=async()=>{
+    const batch=selected();
+    if(busy||!batch.length)return;
+    busy=true;let count=0;
+    try{
+     if(!await confirmDialog('Saha dizinine eklensin mi?',batch.map(x=>x.title).join(', '),'Adları paylaş'))return;
+     if(!here()||!share.isConnected||!online())return;
+     for(const input of box.querySelectorAll('input,button'))input.disabled=true;
+     const published=new Map();
+     const valid=async(store,x)=>{
+      const current=await db.get(store,x.id);
+      if(!active(current)||current.name!==x.name||current.plate!==x.plate||current.customer_id!==x.customer_id||
+       current.parent_customer_id!==x.parent_customer_id)throw Error('Kart değişti. Listeyi yeniden açın.');
+     };
+     // The customer is sent first. Use its acknowledged ID, never a guessed parent.
+     for(const {store,x,label,owner} of batch){
+      if(!here()||!share.isConnected||!online())return;
+      await valid(store,x);
+      if(owner)await valid('customers',owner.x);
+      const party=owner&&(owner.party||published.get(owner.x.id));
+      if(owner&&!party)throw Error('Müşteri paylaşımı doğrulanamadı.');
+      const id=ids.get(x)||'sl_'+await db.opHash([store,x.id]);
+      const reply=await call({op:map[store],label,id,...(party?{party}:{})});
+      if(reply?.id!==id)throw Error('Paylaşım doğrulanamadı.');
+      if(store==='customers')published.set(x.id,reply.id);
+      status.textContent=(++count)+' / '+batch.length+' kayıt eklendi.';
+     }
+     toast(count+' ad eklendi.','ok');
+    }catch(e){
+     status.textContent=count+' kayıt doğrulandı. '+message(e)+' Devam etmek için gelen kutusuna dönüp listeleri tekrar açın.';
+     const backButton=box.querySelector('[data-list-back]');
+     if(backButton)backButton.disabled=false;
+     return;
+    }finally{busy=false;}
+    await load();
+   };
+  }catch(e){editing=false;throw e;}
+  finally{busy=false;}
  }
  async function decide(r,action,feedback='',v,d){
   let cmd;

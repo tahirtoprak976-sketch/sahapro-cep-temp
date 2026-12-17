@@ -61,6 +61,52 @@ def run(p):
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         if os.getenv('FIELD_ARTIFACTS'): p.screenshot(path=os.environ['FIELD_ARTIFACTS']+'/'+name+'.png')
     shot('inbox')
+    # New and already shared customers have identically named sites. Check scope in SQL.
+    p.evaluate("""async()=>{
+        const db=await import('./js/db.js'),add=(s,x)=>db.saveNew(s,{active:true,...x},'TEST');
+        const existing=(await db.listActive('customers')).find(c=>c.name==='TEST Merkez');
+        const newOwner=await add('customers',{name:'TEST Sahibi'});
+        for (const c of [existing,newOwner]) await add('sites',{name:'TEST Ortak',customer_id:c.id});
+        await add('sites',{name:'TEST Gizli',customer_id:newOwner.id});
+    }""")
+    p.click('[data-publish]')
+    sites=loc('details').filter(has_text='Şantiye')
+    if not sites.evaluate('(e)=>e.open'): sites.locator('summary').click()
+    assert sites.locator('label').filter(has_text='TEST Ortak').count()==2, 'Unshared customer hides the second site'
+    newSite=sites.locator('label').filter(has_text='TEST Ortak').filter(has_text='TEST Sahibi').locator('input')
+    oldSite=sites.locator('label').filter(has_text='TEST Ortak').filter(has_text='TEST Merkez').locator('input')
+    assert newSite.is_disabled() and oldSite.is_enabled()
+    p.evaluate("document.querySelector('[data-directory=sites]').scrollIntoView()")
+    shot('sites')
+    p.click('[data-all-sites]')
+    assert oldSite.is_checked() and not newSite.is_checked()
+    assert not loc('[data-directory=customers] input:checked').count()
+    p.click('[data-all-sites]')
+    assert not oldSite.is_checked()
+    customers=loc('details[data-directory=customers]')
+    customers.locator('summary').click()
+    customer=customers.locator('label').filter(has_text='TEST Sahibi').locator('input')
+    customer.check()
+    newSite.check()
+    customer.uncheck()
+    assert newSite.is_disabled() and not newSite.is_checked()
+    customer.check()
+    newSite.check()
+    oldSite.check()
+    p.click('[data-share]')
+    p.click('[data-x="1"]')
+    p.wait_for_selector('[data-list]')
+    directory=json.loads(rpc({'fn':'bridge','cmd':{'op':'inbox'}}))['directory']
+    parties={c['id']:c['label'] for c in directory['customers']}
+    assert sorted(parties[s['party']] for s in directory['sites'] if s['name']=='TEST Ortak')==['TEST Merkez','TEST Sahibi']
+    assert not any(s['name']=='TEST Gizli' for s in directory['sites'])
+    p.click('[data-publish]')
+    p.wait_for_selector('[data-share]')
+    assert sites.locator('label').filter(has_text='TEST Ortak').count()==0
+    assert sites.locator('label').filter(has_text='TEST Gizli').locator('input').is_enabled()
+    p.click('[data-list-back]')
+    p.wait_for_selector('[data-list]')
+    print('PASS sites visible before customer sharing, explicit choice, both parent keys, no duplicate or unrelated site')
     def review(text):
         loc('article').filter(has_text=text).locator('[data-row]').click()
         p.wait_for_selector('[data-post]')
