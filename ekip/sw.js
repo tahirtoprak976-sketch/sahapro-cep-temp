@@ -1,4 +1,4 @@
-const cacheName='solo-field-659c569e8e1060af';
+const cacheName='solo-field-2834c1ec64b15ab0';
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./style.css','./app.js','./manifest.webmanifest','./ekip.svg'].map(path=>new Request(path,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('solo-field-')&&k!==cacheName)await caches.delete(k);

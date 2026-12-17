@@ -177,6 +177,43 @@ def run(p):
     assert 'TEST Yeni Kişi' in loc('[name=worker]').inner_text()
     assert not errors,errors
     print('PASS opt-in directory')
+    p.evaluate("""async()=>{
+        const db=await import('./js/db.js');
+        await db.saveNew('vehicles',{active:true,name:'Makine 02',type:'Kamyon'},'TEST');
+        await (await import('./js/enterprise-db.js')).saveSupplier({name:'TEST Lastik',type:'Servis'});
+    }""")
+    def image(color):
+        return p.evaluate("""color=>{const c=document.createElement('canvas'),ctx=c.getContext('2d');
+        ctx.fillStyle=color;ctx.fillRect(0,0,300,150);return c.toDataURL('image/jpeg').split(',')[1]}""",color)
+    assert rpc({'fn':'operations','photo':[image('red'),image('blue')]})=='ok'
+    pick('filter','new')
+    p.click('[data-load]')
+    p.wait_for_selector('text=TEST signed')
+    review('TEST signed')
+    assert loc('[data-photo] img').count()==2
+    assert loc('[name=type]').is_visible()
+    pick('type','Hafriyat Nakliye')
+    save()
+    assert len([w for w in records('work_records') if w['quantity']==7])==1
+    assert len(records('attachments'))==3
+    review('TEST own')
+    save()
+    review('TEST card')
+    assert loc('[data-post]').is_disabled()
+    loc('[name=reason]').fill('TEST farklı fiş 42')
+    save()
+    review('TEST credit')
+    assert loc('[data-post]').is_disabled()
+    pick('supplier')
+    shot('credit')
+    save()
+    invoice,=records('payables')
+    assert invoice['gross_total']==2350 and invoice['kdv_unknown'] and invoice['vehicle_id']
+    expenses=[e for e in records('expense_records') if e['amount']==1250]
+    assert len(expenses)==2 and all(e['vehicle_id'] for e in expenses)
+    assert next(e for e in expenses if e['payment_method']=='Personel Ödedi')['reimbursement_status']=='Bekliyor'
+    assert not errors,errors
+    print('PASS two work attachments, reviewed similar expenses, vehicle link, unpaid supplier bill once')
 try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])

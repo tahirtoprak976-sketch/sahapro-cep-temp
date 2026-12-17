@@ -1,22 +1,28 @@
 import * as db from './db.js';
 import {newRecord,nowISO,stableStringify,uuid} from './core.js';
-import {transaction,savePayroll} from './enterprise-db.js';
+import {transaction,savePayroll,savePayable} from './enterprise-db.js';
 import {saveLeave,saveAttendance} from './personnel-legal/api.js';
 import {saveMaintenanceReview} from './maintenance-review-db.js';
 import {prepareAttachment} from './attachment-safety.js';
-import {active,build,files,fingerprint,fresh,items,sourceKey,workSources} from './field-core.js';
+import {active,build,comparable,files,fingerprint,fresh,items,sourceKey,workSources} from './field-core.js';
 
 const changed=()=>{throw Error('Kayıt veya fiyat değişti. Eşleşmeleri yeniden kontrol edin.');};
 const historyWarning='Bu aktarımın yerel kaydı silinmiş veya değişmiş. Tekrar yazılmadı.';
 const verify=(yes,message)=>{if(!yes)throw Error(message);};
 export async function readData(){
- const stores=[...workSources,'bank_accounts','izin_kayitlari','puantaj_kayitlari','personnel_events','payroll_entries','work_records','expense_records','maintenance_records','fuel_records','cash_records'];
+ const stores=[...workSources,'payables','suppliers','bank_accounts','izin_kayitlari','puantaj_kayitlari','personnel_events','payroll_entries','work_records','expense_records','maintenance_records','fuel_records','cash_records'];
  const d=Object.fromEntries(await Promise.all(stores.map(async store=>[store,await db.getAll(store)])));
  d.crane={first:await db.metaGet('crane_first_hour'),next:await db.metaGet('crane_next_hour')};
  return d;
 }
 export function duplicate(d,r,p){
  const f=p.fields;
+ if(r.kind==='expense'){
+  const same=comparable(d,r,Math.round(f.amount*100));
+  verify(!same.length||(p.reason?.length>=8&&stableStringify(p.similar)===stableStringify(same)),
+    'Benzer masrafları yeniden inceleyin.');
+  return;
+ }
  if(!['cash','work','fuel','expense','advance'].includes(r.kind))return;
  const match=(d[p.store]||[]).some(x=>{
   if(!active(x)||x.date!==f.date)return false;
@@ -25,7 +31,6 @@ export function duplicate(d,r,p){
    case 'cash':return x.customer_id===f.customer_id&&x.cash_type===f.cash_type&&Number(x.amount)===f.amount;
    case 'work':return !x.billing_only&&x.customer_id===f.customer_id&&x.site_id===f.site_id&&x.vehicle_id===f.vehicle_id&&x.unit===f.unit&&Number(x.quantity)===f.quantity&&x.work_type===f.work_type;
    case 'fuel':return x.vehicle_id===f.vehicle_id&&Number(x.liters)===f.liters;
-   case 'expense':return x.personnel_id===f.personnel_id&&Number(x.amount)===f.amount&&x.category===f.category;
   }
  });
  verify(!match,'Aynı günde benzer bir kayıt var. İkinci kez yazılmadı. Önce mevcut kaydı inceleyin.');
@@ -34,6 +39,10 @@ const key=(r)=>db.OP+sourceKey(r);
 export async function receipt(r){
  const old=await db.metaGet(key(r));
  if(old)return old;
+ if(r.kind==='expense'){
+  const row=(await db.getAll('payables')).find(x=>x.request_id===sourceKey(r));
+  if(row)return {store:'payables',record_id:row.id};
+ }
  if(r.kind==='advance'){
   const row=(await db.getAll('payroll_entries')).find(x=>x.request_id===sourceKey(r));
   if(row)return {store:'payroll_entries',record_id:row.id};
@@ -77,7 +86,16 @@ async function insert(r,v,p,op,file,ok){
      stamp(t,op,p.store,p.dest);return target;
    });
  }
- case 'expense':case 'fuel':case 'cash':
+ case 'expense':
+   if(p.store==='payables'){
+     const {creditItem}=await import('./esnaf.js');
+     confirmLive(ok);
+     return savePayable({date:f.date,due_date:f.date,party_type:'supplier',party_id:f.party_id,
+       vehicle_id:f.vehicle_id,personnel_id:f.personnel_id,description:f.description,cost_category:f.category,
+       document_no:'SAHA-'+r.id,...creditItem(f.category,f.amount,null)},op.id);
+   }
+   return db.saveNew(p.store,f,'Yöneticinin onayladığı saha bildirimi',{op});
+ case 'fuel':case 'cash':
    return db.saveNew(p.store,f,'Yöneticinin onayladığı saha bildirimi',{op});
  default:throw Error('Kayıt türü doğrulanamadı.');
  }
@@ -130,7 +148,13 @@ export async function post({r,v,preview,call,ok}){
   verify(saved?.record_id,historyWarning);
   const row=await db.get(saved.store,saved.record_id);
   verify(active(row),historyWarning);
-  if(file&&['expense','fuel'].includes(r.kind))await db.addAttachment(files[saved.store],row.id,file);
+  if(file&&['expense','fuel'].includes(r.kind))await db.addAttachment(saved.store==='payables'?'payable':files[saved.store],row.id,file);
+  confirmLive(ok);
+  for(const slip of current.slips||[]){
+    const image=await evidence({id:slip.id,photo:true},call);
+    confirmLive(ok);
+    await db.addAttachment('work',row.id,new File([image],'Is-Fisi-'+slip.id+'.jpg',{type:image.type}));
+  }
   confirmLive(ok);
   const ack=await call({op:'finish',...link});
   verify(ack?.done===true,'Yerel kayıt var. Aktarım durumunu yeniden doğrulayın.');

@@ -1,3 +1,4 @@
+import {addSlips} from './slips.js';
 import {showRequests,closeRequests} from "./requests.js";
 import {showTeam,closeTeam} from './team.js';
 import {createClient} from '@supabase/supabase-js';
@@ -124,6 +125,22 @@ function render(s){
     shortcuts.append(button('Yeni iş bildir',()=>edit(s,{id:null},null,'submit'),'secondary'),
       button('Nakit tahsilat bildir',()=>cashForm(s),'collect'));
     board.append(shortcuts);
+    board.append(button('Dijital iş fişi',()=>{
+      const box=$('requests'),heading=text('div','','row');
+      heading.append(text('h2','Dijital iş fişi'),button('Kapat',closeRequests));
+      box.replaceChildren(heading,text('p','Önce işi bildir. Onay bekleyen bugünkü işten fiş hazırla veya önceki fişini indir. İnternet gerekir.','date'));
+      const eligible=reports.filter(r=>r.state==='pending'&&r.day===today||s.data.slips?.some(x=>x.slip===r.id));
+      if(!eligible.length)box.append(text('p','Henüz uygun iş yok. Görevlerim veya Yeni iş bildir ile başla. Aynı işi tekrar bildirme.','note'));
+      for(const r of eligible){
+        const activity=r.proposal||tasks.find(t=>t.id===r.task);
+        const item=text('article','');
+        item.append(text('small',human(r.day)),text('b',activity.site+' · '+r.vehicle),text('p',activity.activity+' · '+fmt(r.quantity)+' '+r.unit));
+        addSlips(item,s,r,activity,{rpc,sync,explain});
+        box.append(item);
+      }
+      box.showModal();box.scrollTop=0;
+    },'ticketShortcut'));
+
   }
   showRequests(board,s,{rpc,sync,explain,requests});
   if(cash.length){
@@ -182,6 +199,7 @@ function render(s){
     }
     if(r.note)el.append(text('p',r.note));
     if(r.feedback)el.append(text('p','Yönetici • '+r.feedback,'note'));
+    addSlips(el,s,r,a,{rpc,sync,explain});
     if(manager&&r.state==='pending'){
       const actions=text('div','','actions');
       for(const [label,op,cls] of [['Onayla','accepted','primary'],['Düzeltme iste','correct',''],['Reddet','rejected','danger']])
@@ -304,6 +322,7 @@ function edit(s,a,r,op){
     const info=note.value.trim();
     if(note.required&&!info){$('error').textContent=errors.FIELD_REASON;return;}
     const body={...cmd,note:info};
+    if(op==='accepted')body.slipCount=(s.data.slips||[]).filter(x=>x.slip===r.id&&x.rev===r.revision).length;
     if(writing){
       body.proposal={customer:party.value.trim(),site:place.value.trim(),activity:activity.value.trim()};
       if(!Object.values(body.proposal).every(Boolean)){$('error').textContent=errors.FIELD_PROPOSAL;return;}

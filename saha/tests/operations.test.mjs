@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture,owner,driver,other,task,feed} from './fixture.mjs';
+const id=()=>crypto.randomUUID();
+test('service and immutable partial receipts stay on a single worker report',async t=>{
+ const {db,command}=await fixture();t.after(()=>db.close());
+ const send=cmd=>command(driver,cmd);
+ const {today:day}=await send(feed);
+ const photo=Buffer.concat([Buffer.from('ffd8ff','hex'),Buffer.alloc(110),Buffer.from('ffd9','hex')]).toString('base64');
+ const expense={op:'send_request',day,kind:'expense',request:id(),note:'TEST lastik',details:{kurus:125000}};
+ await send(expense);
+ await send({...expense,request:id(),note:'TEST hortum'});
+ await assert.rejects(send({...expense,request:id()}),/CONFLICT/);
+ const details={vehicle:'TEST_V1',stage:'done',condition:'Hazır',action:'Lastik',shop:'TEST',payer:'credit',kurus:125000};
+ for(const change of [{vehicle:'X'},{kurus:-1},{stage:'quote'},{related:id()},{payer:'free'},{extra:true}])
+   await assert.rejects(send({...expense,request:id(),details:{...details,...change}}),/FIELD_/);
+ const service={...expense,request:id(),details};
+ await send(service);await send(service);
+ assert.equal((await send(feed)).requests.length,3);
+ const w=await send({op:'submit',task,request:id(),day,unit:'Sefer',quantity:7,vehicle:'TEST_V1',note:'TEST',rev:0});
+ const slip=(qty,prior)=>({op:'send_request',request:id(),kind:'receipt',day,note:'',photo,details:{slip:w.id,qty,prior,rev:w.revision,receiver:'TEST Şef'}});
+ const first=slip(4,0),last=slip(3,4);
+ await assert.rejects(command(other,first),/CLOSED/);
+ await send(first);await send(first);
+ await assert.rejects(send(slip(3,0)),/CONFLICT/);
+ await assert.rejects(send(slip(4,4)),/CONFLICT/);
+ await send(last);
+ const data=await send(feed);
+ assert.equal(data.slips.length,2);
+ assert.equal(data.requests.length,3);
+ assert.equal((await command(other,feed)).slips.length,0);
+ await assert.rejects(command(other,{op:'evidence',request:first.request}),/SCOPE/);
+ const accept={op:'accepted',report:w.id,task,rev:w.revision,day,request:id(),note:''};
+ await assert.rejects(command(owner,accept),/CONFLICT/);
+ await command(owner,{...accept,slipCount:2});
+ await assert.rejects(send(slip(1,7)),/CLOSED/);
+ const {reports}=await send(feed);assert.equal(reports.length,1);assert.equal(reports[0].quantity,7);
+});

@@ -5,7 +5,7 @@ import {customerLabel,customerNameKey} from './driver-customer.js';
 import {leaveLedger,addDay} from './personnel-legal/workflow.js';
 import {priceDecision,candidateLabel} from './price-decision.js';
 import {jobFor} from './job-core.js';
-import {active,build,describe,fingerprint,items,money,norm,single,titles,files,sourceKey} from './field-core.js';
+import {active,build,comparable,paymentLabels,describe,fingerprint,items,money,norm,single,titles,files,sourceKey} from './field-core.js';
 import {duplicate,evidence,readData,post,receipt} from './field-db.js';
 import * as db from './db.js';
 
@@ -61,7 +61,7 @@ const field=(name,title,pairs,val='')=>`<label class="field">${esc(title)}<selec
  return `<option value="${esc(id)}" ${val===id?'selected':''}>${esc(label)}</option>`;
 }).join('')}</select></label>`;
 const input=(name,title,value='',type='text')=>`<label class="field">${esc(title)}<input name="${name}" type="${type}" maxlength="90" value="${esc(value)}"></label>`;
-const card=r=>`<div class="row between"><b>${esc(titles[r.kind])}</b><span class="field-badge">${esc(group(r))}</span></div>
+const card=r=>`<div class="row between"><b>${esc(r.details?.stage?'Servis / Lastik':titles[r.kind])}</b><span class="field-badge">${esc(group(r))}</span></div>
  <div class="small muted">${esc(trDate(r.day))} · ${esc(r.worker)}</div><p>${esc(describe(r))}</p>${r.note?`<p class="small">${esc(r.note)}</p>`:''}
  ${r.feedback?`<small>Yönetici · ${esc(r.feedback)}</small>`:''}`;
 const launch='<a class="btn block" href="./ekip/" target="_blank" rel="noopener">Ekip yönetimi</a>';
@@ -257,6 +257,7 @@ export async function screen({root}){
   let cmd;
   if(r.group==='work'){
    cmd={op:action,request:uuid(),day:r.day,task:r.task,rev:r.revision,report:r.id,note:feedback};
+   if(action==='accepted'&&r.slips?.length)cmd.slipCount=r.slips.length;
    if(r.proposal&&action==='accepted'){
     const label=nameOf(d,'customers',freshChoice(d,'customers',v.customer));
     const customer=single(data.directory.customers,label,x=>[x.label]);
@@ -274,6 +275,13 @@ export async function screen({root}){
   try{
    const d=await readData(),old=await receipt(r);
    const file=await evidence(r,call);
+   // Only expose approval controls after every signed copy has decoded.
+   const proofs=[];
+   for(const slip of r.slips||[]){
+    const proof=await evidence({id:slip.id,photo:true},call);
+    if(!here())return;
+    proofs.push({slip,proof});
+   }
    if(!here())return;
    box.innerHTML=`<button class="btn" data-list-back>‹ Gelen kutusu</button><section class="card">${card(r)}<div data-photo></div></section>
    <form class="card" data-field-form><div data-choices></div>
@@ -288,11 +296,23 @@ export async function screen({root}){
     image.onload=image.onerror=()=>URL.revokeObjectURL(url);
     box.querySelector('[data-photo]').append(image);
    }
+   for(const {slip,proof} of proofs){
+    const img=document.createElement('img'),url=URL.createObjectURL(proof);
+    img.onload=img.onerror=()=>URL.revokeObjectURL(url);
+    img.alt='İş fişi · '+slip.receiver;img.src=url;
+    const label=document.createElement('p');
+    label.textContent=slip.qty+' '+r.unit+' · '+slip.receiver+' · Günlük toplamın içindedir.';
+    box.querySelector('[data-photo]').append(label,img);
+   }
    const form=box.querySelector('form'),selects=form.querySelector('[data-choices]'),error=form.querySelector('[data-error]'),
      send=form.querySelector('[data-post]'),check=form.querySelector('[data-verified]'),summary=form.querySelector('[data-summary]');
    const match=(store,name)=>single(d[store],name,x=>store==='customers'?[customerLabel(x,d.customers),x.name]:[x.name,x.plate]);
    let v={person:match('personnel',r.worker),customer:match('customers',r.customer),vehicle:match('vehicles',r.vehicle),
     type:single(WORK_TYPES.map(name=>({name,id:name})),r.activity),back:r.kind==='leave'?addDay(r.details.end):''};
+   if(r.kind==='expense'){
+     v.category=r.details.action||'';
+     v.method=paymentLabels[r.details.payer]||'';
+   }
    let preview;
    function controls(){
     if(old)return;
@@ -309,7 +329,14 @@ export async function screen({root}){
      const rates=priceDecision(d.price_book.filter(active),priceVehicleContext(work,freshChoice(d,'vehicles',v.vehicle)));
      if(rates.ambiguous)html+=field('rate','Fiyat çakışması',rates.candidates.map(c=>[c.id,candidateLabel(c)]),v.rate);
     }
-    if(r.kind==='expense')html+=field('category','Masraf türü',EXPENSE_CATEGORIES,v.category)+field('method','Ödeme',['Personel Ödedi','Nakit','Kart'],v.method);
+    if(r.kind==='expense'){
+      html+=field('vehicle','Araç / makine'+(r.details.vehicle?'':' (varsa)'),pairs(d,'vehicles'),v.vehicle)
+       +field('category','Masraf türü',EXPENSE_CATEGORIES,v.category)+field('method','Ödeme',Object.values(paymentLabels),v.method);
+      if(!r.details.kurus)html+=input('actual','Belgeden doğrulanan tutar (TL)',v.actual);
+      if(v.method==='Veresiye')html+=field('supplier','Usta / esnaf',pairs(d,'suppliers'),v.supplier)+'<small>Listede yoksa önce Esnaf Hesabı üzerinden ekleyin.</small>';
+      const same=comparable(d,r,r.details.kurus||Math.round(Number((v.actual||'').replace(',','.'))*100));
+      if(same.length)html+='<div class="notice warn"><b>Aynı gün ve tutardaki kayıtlar</b>'+same.map(a=>'<p>'+esc([a.category,freshChoice(d,'vehicles',a.vehicle)?.name,a.description].filter(Boolean).join(' · '))+'</p>').join('')+'</div>'+input('reason','Farklı işlemse gerekçesi / fiş numarası',v.reason);
+    }
     if(r.kind==='advance'){
       html+=input('paid','Gerçek ödeme tarihi',v.paid,'date')+field('method','Ödenen avansın yöntemi',['Banka','Nakit'],v.method);
       if(v.method==='Banka')html+=field('bank','Banka hesabı',pairs(d,'bank_accounts'),v.bank);
@@ -366,7 +393,7 @@ export async function screen({root}){
     if(e.target.tagName==='SELECT')controls();
     refresh();
    };
-   selects.addEventListener('change',e=>{if(e.target.name==='material'){controls();refresh();}});
+   selects.addEventListener('change',e=>{if(['material','actual'].includes(e.target.name)){controls();refresh();}});
    const valid=()=>here()&&form.isConnected&&online();
    async function save(action){
     if(busy||!valid())return;
