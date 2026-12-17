@@ -1410,3 +1410,8 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
 .field-inbox .field select,.field-inbox .field input{display:block;margin-top:5px;font-size:16px;font-weight:400;min-height:46px}
 .field-inbox [data-add]{justify-self:start;margin-top:-8px}
 .field-inbox .field-actions .btn{text-align:center;justify-content:center;padding:12px 6px}
+.field-inbox [data-directory]{border-top:1px solid #d4dfe7}
+.field-inbox [data-directory] .field-check{margin:0;border-top:1px solid #e7edf2}
+.field-inbox [data-directory] small:not([hidden]){display:block;margin-top:3px;color:#415d74;font-weight:400}
+.field-inbox [data-directory] [data-needs]:not([hidden]){color:#884411}
+.field-inbox [data-all-sites]{margin-bottom:8px}

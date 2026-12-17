@@ -1,5 +1,5 @@
 // Versioned atomic app shell. Existing cached assets are never mixed with a new release.
-const CACHE = "sahapro-solo-v3-20261217-field173";
+const CACHE = "sahapro-solo-v3-20261217-sites174";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
   "./js/field-client.js","./js/field-ui.js","./js/field-db.js","./js/field-core.js",
