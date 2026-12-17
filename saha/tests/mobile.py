@@ -489,3 +489,44 @@ try:
 finally:
     server.terminate()
     server.wait(timeout=8)
+
+# Isolated verification, no device sessions or customer data.
+from tempfile import TemporaryDirectory
+import http.server, threading, functools, shutil, urllib.request, hashlib
+class Static(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control','no-store')
+        super().end_headers()
+    def log_message(self,*args): pass
+base='https://tahirtoprak976-sketch.github.io/sahapro-cep-temp/ekip/'
+files=['app.js','ekip.svg','style.css','manifest.webmanifest','index.html','sw.js']
+with TemporaryDirectory() as work,sync_playwright() as pw:
+    folder=Path(work)
+    for name in files:
+        (folder/name).write_bytes(urllib.request.urlopen(base+name,timeout=25).read())
+    assert b'customerSearch' not in (folder/'index.html').read_bytes()
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Static,directory=work))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    b=pw.chromium.launch(executable_path=os.environ['CHROMIUM'],args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':360,'height':800},is_mobile=True)
+    p=ctx.new_page()
+    url=f'http://127.0.0.1:{server.server_port}/'
+    p.goto(url)
+    p.evaluate("async()=>{await navigator.serviceWorker.ready;localStorage.setItem('SYNTHETIC','TEST')}")
+    p.reload()
+    p.wait_for_function('navigator.serviceWorker.controller!==null')
+    for name in files:
+        shutil.copy(root.parent/'ekip'/name,folder/name)
+    p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;await r.update()}')
+    p.wait_for_function('async()=>!!(await navigator.serviceWorker.ready).waiting')
+    p.close()
+    p=ctx.new_page()
+    p.wait_for_timeout(1000)
+    p.goto(url)
+    p.wait_for_function("document.querySelector('[name=customerSearch]')!==null")
+    ctx.set_offline(True)
+    p.reload()
+    assert p.locator('#newCustomer').count()==1 and p.evaluate('localStorage.getItem("SYNTHETIC")')=='TEST'
+    print('PASS Ekip upgrade, offline reopen, synthetic storage retained',p.evaluate('caches.keys()'))
+    b.close()
+    server.shutdown()
