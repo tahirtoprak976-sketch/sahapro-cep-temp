@@ -1,5 +1,6 @@
 // Only typed, reviewed values may cross from the field feed into SOLO.
-import {WORK_TYPES,EXPENSE_CATEGORIES,priceVehicleContext,todayStr,stableStringify} from './core.js';
+import {canonicalVehicleType} from './vehicle-type-core.js';
+import {WORK_TYPES,WORK_UNITS,TRUCK_TYPES,EXPENSE_CATEGORIES,priceVehicleContext,todayStr,stableStringify} from './core.js';
 import {priceSnapshot} from './business.js';
 import {priceDecision} from './price-decision.js';
 import {applyFuelPay,fuelRulesOf} from './assistant-rules.js';
@@ -37,7 +38,11 @@ export function items(d){
   add(r,'work','work',{slips,customer:r.resolution?.customerLabel||r.proposal?.customer||customer?.label,
    site:r.resolution?.siteLabel||r.proposal?.site||task?.site,activity:r.proposal?.activity||task?.activity});
  }
- for(const r of d.cash)add(r,'cash','cash',{customer:r.payer});
+ for(const r of d.cash){
+  const work=r.report_id&&merged.find(x=>x.group==='work'&&x.id===r.report_id);
+  add(r,'cash','cash',{customer:work?.customer||r.payer,workDone:!!work?.done,
+   linkedJob:work?[work.customer,work.site,work.vehicle,work.quantity+' '+work.unit].filter(Boolean).join(' · '):''});
+ }
  for(const r of [...d.requests,...d.archive])add(r,'request',r.kind);
  return merged.sort((a,b)=>b.day.localeCompare(a.day));
 }
@@ -56,7 +61,7 @@ export function describe(r){
  const d=r.details||{};
  switch(r.kind){
   case 'work':return [r.customer,r.site,r.vehicle,r.activity,r.quantity+' '+r.unit,r.slips?.length&&r.slips.length+' imzalı fiş'].filter(Boolean).join(' · ');
-  case 'cash':return r.payer+' · '+money(r.kurus/100)+' · Personelde';
+  case 'cash':return [r.payer,money(r.kurus/100),r.custody==='reported'?'Teslim bildirildi · kasa teyidi gerekli':'Personelde',r.linkedJob].filter(Boolean).join(' · ');
   case 'fuel':return r.vehicle+' · '+(d.ml/1000).toLocaleString('tr-TR')+' L · '+(d.source==='depot'?'Depodan':'İstasyondan');
   case 'fault':return [r.vehicle,serviceInfo(d),d.urgent&&'Acil','Ref '+r.id.slice(0,8)].filter(Boolean).join(' · ');
   case 'expense':return [r.vehicle,serviceInfo(d),d.kurus?money(d.kurus/100):'Tutar bekleniyor',paymentLabels[d.payer]||'Ödeyen belirsiz'].filter(Boolean).join(' · ');
@@ -71,13 +76,26 @@ function required(d,store,id,msg){
  const item=fresh(d,store,id);check(item,msg);return item;
 }
 export const workSources=['vehicles','personnel','customers','sites','price_book','quarries','dump_sites'];
+export function craneJob(work,vehicle){
+ return work.work_type==='Vinç Çalışması'||canonicalVehicleType(vehicle?.type)==='Vinç';
+}
+export function fieldRates(d,work,vehicle){
+ // A general haulage rate is not evidence of a crane rate.
+ const scoped=craneJob(work,vehicle)&&['Sefer','Adet'].includes(work.unit);
+ return d.price_book.filter(p=>active(p)&&(!scoped||p.vehicle_id||p.vehicle_type||p.work_type==='Vinç Çalışması'));
+}
+export function fuelDecisionNeeded(work,vehicle){
+ return craneJob(work,vehicle)||(work.unit==='Sefer'&&!TRUCK_TYPES.includes(work.work_type)&&work.work_type!=='Lowbed Nakliye');
+}
 export function workPlan(d,r,v){
  const vehicle=required(d,'vehicles',v.vehicle,'Araç seçin.');
  const customer=required(d,'customers',v.customer,'Müşteri seçin.');
  const site=required(d,'sites',v.site,'İşin yapıldığı şantiyeyi seçin.');
  check(site.customer_id===customer.id,'Şantiye bu müşteriye ait değil.');
  check(WORK_TYPES.includes(v.type),'İş türünü doğrulayın.');
- check(['Saat','Sefer','Ton','Yevmiye'].includes(r.unit)&&Number.isFinite(r.quantity)&&r.quantity>0&&(r.unit!=='Sefer'||Number.isInteger(r.quantity)),'İş miktarını kontrol edin.');
+ check(WORK_UNITS.includes(r.unit)&&Number.isFinite(r.quantity)&&r.quantity>0&&r.quantity<=99999&&
+   Number(r.quantity.toFixed(3))===r.quantity&&(!['Sefer','Adet'].includes(r.unit)||Number.isInteger(r.quantity))&&
+   (r.unit!=='Saat'||r.quantity<=24)&&(r.unit!=='Yevmiye'||r.quantity<=1),'İş miktarını kontrol edin.');
  const dump=v.dump?required(d,'dump_sites',v.dump,'Döküm yerini kontrol edin.'):null;
  const f={date:r.day,customer_id:customer.id,site_id:site.id,vehicle_id:vehicle.id,personnel_id:v.person,
    vehicle_type:vehicle.type||null,contractor_id:vehicle.contractor_id||null,work_type:v.type,quantity:r.quantity,unit:r.unit,
@@ -85,11 +103,15 @@ export function workPlan(d,r,v){
    dump_site_id:dump?.id||null,dump_area:dump?.name||'',price_snapshot:null};
  const job=jobFor(d,f),ctx=priceVehicleContext(f,vehicle);
  const explain=[];
- const prices=d.price_book.filter(active);
+ const prices=fieldRates(d,f,vehicle);
  const choice=priceDecision(prices,ctx);
  if(job?.site)check(['extra','included'].includes(v.scope),'Sözleşme kapsamında mı, ek iş mi seçin.');
  const scopeExtra=v.scope==='extra';
- const fuel=applyFuelPay(d,f,[v.material,dump?.name].filter(Boolean).join(' '));
+ let fuel=applyFuelPay(d,f,[v.material,dump?.name].filter(Boolean).join(' '));
+ if(fuel.customer_fuel_allowance_l&&fuelDecisionNeeded(f,vehicle)){
+   check(['apply','skip'].includes(v.fuelScope),'Bu işte '+fuel.customer_fuel_allowance_l+' L mazot anlaşması geçerli mi?');
+   if(v.fuelScope==='skip'){fuel={...f};explain.push('Mazot anlaşması bu işe uygulanmadı.');}
+ }
  const fuelOnly=fuel.price_snapshot?.price_source==='Mazot karşılığı';
  if(!fuelOnly&&(!job?.site||scopeExtra)){
    if(choice.ambiguous)check(choice.candidates.some(c=>c.id===v.rate),'Çakışan fiyat kurallarından birini seçin.');
@@ -115,13 +137,14 @@ export function workPlan(d,r,v){
  if(!snap)explain.push('Fiyat bulunamadı. Tutar boş kalacak, iş fiyatsız listesine girecek.');
  else explain.push(snap.price_source+' · '+(snap.formula?'Tarifeli':money(snap.unit_price)+' × '+r.quantity)+' · '+money(snap.amount)+(snap.kdv_included?' (KDV dahil)':''));
  if(f.customer_fuel_allowance_l)explain.push('Mazot hakkı '+f.customer_fuel_allowance_l+' L. Teslimat oluşmaz.');
- else if(fuelRulesOf(customer).length)explain.push('Mazot kuralı eşleşmedi. Bu işte litre hakkı oluşmayacak.');
+ else if(v.fuelScope!=='skip'&&fuelRulesOf(customer).length)explain.push('Mazot kuralı eşleşmedi. Bu işte litre hakkı oluşmayacak.');
  return {fields:f,summary:explain.join(' '),unpriced:!snap};
 }
 export function build(d,r,v){
  check(r&&!r.done&&['pending','accepted'].includes(r.state),'Bildirim işlenemez.');
  check(legalDate(r.day)<=todayStr(),'Gelecek tarihli bildirim işlenemez.');
  const type=r.kind,x=r.details||{},base={date:r.day,personnel_id:v.person};
+ if(type==='cash'&&r.report_id)check(r.workDone,'Önce bağlı işi SOLO’ya aktarın. İş reddedildiyse tahsilatı ayrıca inceleyin.');
  const person=required(d,'personnel',v.person,'Personeli eşleştirin.');
  const result=(fields,summary,extra={})=>{
   // Check the existing labour rules before the remote decision and again in the write transaction.
@@ -142,10 +165,19 @@ export function build(d,r,v){
  if(['cash','expense','advance'].includes(type))check(Number.isSafeInteger(kurus)&&kurus>0,'Tutar doğrulanamadı.');
  const amount=kurus/100;
  switch(type){
- case 'cash':
+ case 'cash': {
+  const reported=r.custody==='reported';
+  if(r.report_id){
+   const w=fresh(d,'work_records',d.linkedWorkId);
+   check(w&&w.date===r.day&&w.customer_id===v.customer&&w.personnel_id===v.person,
+     'Bağlı işin müşterisi ve personeli ile eşleşmeli. İşi aktardığınız cihazı kullanın.');
+   check(['worker','reported'].includes(r.custody),'Nakit teslim bildirimini kontrol edin.');
+  }else check(!r.custody,'Bağlı iş bulunamadı.');
   required(d,'customers',v.customer,'Borcu azalacak müşteriyi seçin.');
-  return result({...base,customer_id:v.customer,amount,request_id:sourceKey(r),cash_type:'Müşteriden Para Alındı',payment_method:'Nakit',cash_status:'PERSONELDE',description:''},
-   'Cari alacak '+money(amount)+' azalır. Nakit '+person.name+' üzerinde kalır. Kasa teslimi oluşmaz.');
+  return result({...base,customer_id:v.customer,amount,request_id:sourceKey(r),cash_type:'Müşteriden Para Alındı',payment_method:'Nakit',cash_status:reported?'TESLIM_BILDIRILDI':'PERSONELDE',description:''},
+   'Cari alacak '+money(amount)+' azalır. '+(reported?'Teslim bildirildi. Parayı alınca Finans üzerinden Kasaya Teslim adımını onaylayın.':'Nakit '+person.name+' üzerinde kalır. Kasa teslimi oluşmaz.'),
+   r.report_id?{linkedWorkId:d.linkedWorkId}:{});
+ }
  case 'fuel':
   check(Number.isSafeInteger(x.ml)&&x.ml>0&&['depot','station'].includes(x.source),'Litre ve kaynağı doğrulayın.');
   return result({...base,liters:x.ml/1000,fuel_source:x.source==='depot'?'Depo Tankı':'Akaryakıt İstasyonu',unit_price:null,total:null,description:r.note,receipt:r.photo?'Evet':'Hayır'},

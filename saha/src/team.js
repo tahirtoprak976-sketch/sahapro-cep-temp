@@ -1,3 +1,4 @@
+import {units} from './work-cash.js';
 // Decisions are server-authorized. HTML templates never interpolate record values.
 const byId=id=>document.getElementById(id);
 const option=(select,label,value)=>select.add(new Option(label,value));
@@ -47,7 +48,7 @@ export function showTeam(s,{rpc,sync,active,explain}){
       person=select('Etkin personel',team.filter(x=>x.active).map(p=>[p.id,p.label]));
       place=select('Şantiye',directory.sites.map(v=>[v.id,v.name+' · '+directory.customers.find(c=>c.id===v.party)?.label]));
       day=input('Görev günü','');day.type='date';day.value=day.min=today;
-      unit=select('Önerilen birim',['Sefer','Saat','Ton','Yevmiye'].map(u=>[u,u]));
+      unit=select('Önerilen birim',units.map(u=>[u,u]));
     }
     if(tab==='site')customer=select('Müşteri',directory.customers.map(c=>[c.id,c.label]));
     const name=input(({staff:'Personelin görünen adı',vehicle:'Plaka veya makine adı',party:'Müşteri adı',site:'Şantiye adı',assign:'Yapılacak iş'})[tab],

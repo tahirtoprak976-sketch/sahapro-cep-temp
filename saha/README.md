@@ -83,3 +83,18 @@ Yerel testler geçici hesaplar ve PGlite kullanır. Ekran görüntüleri dist/ev
 - Kurulumda yalnız Ekip projesinde bridge.sql sonrasında db/operations175.sql uygulanır. İki mevcut fonksiyon değişir. Tablo ve eski kayıtlar yeniden yazılmaz. Önce yöneticinin SOLO ve Ekip ekranlarını güncelleyin. Eski oturumlardan yeni hizmet bildirimlerini işlemeyin.
 
 Ekip kurulumu için `db/operations175.sql` sonrasında `db/sites176.sql` ve `db/customers177.sql` sırasıyla uygulanır. Görünürlük kararları mevcut yönetim günlüğünde tutulur. Hiçbir eski şantiye kendiliğinden personele açılmaz.
+
+## 3.10.73 • İşe bağlı nakit ve birim seçimi
+
+**Personel** yeni işte veya ilk görev bildiriminde aracı ve birimi seçer. Sefer ve Adet pozitif tam sayı ister. Saat en çok 24, Yevmiye en çok 1 olabilir. Ton ve m³ dahil kesirli miktarlar en çok üç ondalık basamakla yazılır. Birimi değiştirmek aynı iş için ikinci günlük toplam açmaz.
+
+- **Bu iş için nakit aldın mı?** alanı Hayır ile açılır. Yalnız elden para aldıysan Evet seç. Yeni işte ödeyen, önerdiğin müşteridir. Planlı görevde ödeyeni yaz. Tutarı örneğin 2500,25 biçiminde gir. Paranın yerini **Bende** veya **Kasaya verdim** olarak bildir ve tutarı doğrula. Fişte nakit bilgisi yer almaz.
+- Nakitli gönderim için internet gerekir. İş ve tahsilat birlikte kabul edilir veya ikisi de yazılmaz. Yanıt kesilirse aynı formdan yeniden dene ve bildirim listeni kontrol et. Ayrı tahsilat açma. Nakit içermeyen işler çevrimdışı kuyrukta bekleyebilir. Aynı gün, aynı personel, ödeyen ve tutar tekrarında önce yöneticiyle karşılaştır.
+- Düzeltme önceki tahsilatı değiştirmez. İş veya tahsilat hatalıysa yöneticiye bildir. Reddedilen bir işin tahsilatını otomatik olarak başka müşteriye taşıma.
+
+**Yönetici** Ekip'te iki bildirimi ayrı inceler. SOLO Saha Gelen Kutusu'nda önce işi, sonra aynı cihazda işe bağlı tahsilatı kontrol edip aktarır. İşin müşterisi veya personeli tahsilatla uyuşmazsa aktarım durur. İş reddedildiyse gerçek nakdi ayrıca inceleyin. Hatalı bildirimi reddedip mükerrer tahsilat olmadığını doğrulamadan ayrı kayıt açmayın.
+
+- Müşterinin bakiyesi tahsilatı SOLO'ya işleyince bir kez azalır. **Kasaya verdim** beyanı **Teslim bildirildi** durumunda kalır. Parayı fiilen aldıktan sonra **Finans → Kasa / Tahsilat → Kasaya Teslim** ile aynı kaydı ilerletin. Ekip'teki bildirim ilk beyanı gösterir. Güncel kasa durumu SOLO'dadır.
+- Vinç seferinde eşleşen mazot anlaşması için uygulama kararını açıkça verin. Araç, tür veya vinç işine özgü tarife bulunmazsa genel sefer/adet tarifesi uygulanmaz. Şantiye sözleşmesinde dahil veya ek iş seçimini kontrol edin.
+
+**Dağıtım sırası** — Mevcut Ekip ortamında önce kurulu işlevleri ve yedeği doğrulayın. Yalnız Ekip için customers177 sonrasında db/work_cash179.sql bir kez uygulanır. Komut önceki birim denetimlerini bulamazsa işlem geri alınır. Eski kurulum betiklerini tekrar çalıştırmayın. Ardından SOLO ve Ekip statik dosyalarını aynı sürümde yayınlayın. SOLO IndexedDB şeması 8 olarak kalır. Geri dönüşte ek alanları veya nakit geçmişini silmeyin. Eski istemcide bağlı tahsilat aktarımı engellenir.

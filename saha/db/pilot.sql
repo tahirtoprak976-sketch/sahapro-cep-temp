@@ -23,7 +23,7 @@ create table solo_field.assignment (
   personnel_id text not null references solo_field.access(personnel_id),
   site_id text not null,
   site text not null, worker text not null,
-  activity text not null, unit text not null check(unit in ('Sefer','Saat','Ton','Yevmiye')),
+  activity text not null, unit text not null check(unit in ('Sefer','Saat','Ton','Yevmiye','Adet','m³')),
   starts date not null, ends date not null, enabled boolean not null default true,
   check(starts<=ends),
   check(length(btrim(site_id))>0)

@@ -1,3 +1,4 @@
+import {units,whole,money,parseKurus,setupWorkCash,cashLabel} from './work-cash.js';
 import {resetDirectory,setupDirectory,setupProposal} from './sites.js';
 import {addSlips} from './slips.js';
 import {showRequests,closeRequests} from "./requests.js";
@@ -38,7 +39,7 @@ const errors={
   FIELD_INVALID:'Bildirim geçersiz. Alanları kontrol et.',
   FIELD_SCOPE:'Bu göreve erişimin yok.',
   FIELD_CLOSED:'Bu bildirim kapanmış.',
-  FIELD_CONFLICT:'Bildirim değişti. Güncel durumu kontrol et.',
+  FIELD_CONFLICT:'Bildirim değişti veya aynı gün için bu iş zaten var. Güncel durumu kontrol et.',
   FIELD_REASON:'Düzeltme veya ret nedenini yaz.',
   FIELD_DATE:'Görev tarihini kontrol et.',
   FIELD_QUANTITY:'Miktar seçilen birime uygun değil.'
@@ -163,7 +164,8 @@ function render(s){
     item.append(text('b','Telefonda bekliyor'),text('p',human(cmd.day)+' · '+(cmd.proposal?.site||a?.site||'Görev kapalı')+' · '+(fleet.find(v=>v.id===cmd.vehicle)?.label||'Aracı kontrol et')+' · '+fmt(cmd.quantity)+' '+(cmd.unit||'')));
     if(cmd.note)item.append(text('p',cmd.note));
     const problem=s.problems.get(cmd.request);
-    if(problem)item.append(text('p',errors[problem],'note'));
+    if(problem)item.append(text('p',problem==='FIELD_CONFLICT'?
+      'Aynı gün ve araç için bu iş zaten bildirilmiş olabilir. Birimi değiştirip ikinci kez göndermeden önce mevcut bildirimi yöneticiyle kontrol et.':errors[problem],'note'));
     if(problem==='FIELD_SITE_CHANGED'&&cmd.proposal&&!manager){
       item.append(button('Seçimi düzelt',()=>edit(s,{id:null,...cmd.proposal},null,'submit',cmd),'primary'));
     }
@@ -203,6 +205,8 @@ function render(s){
       const mode={existing:'Eşleştirildi',new_site:'Yeni şantiye önerisi',new_customer:'Yeni müşteri önerisi'};
       el.append(text('p',mode[r.resolution.mode]+' · '+r.resolution.customerLabel+' / '+r.resolution.siteLabel,'note'));
     }
+    const linked=s.data.cash.find(c=>c.report_id===r.id);
+    if(linked)el.append(text('p','Nakit · '+cashLabel(linked)+' · '+states[linked.state],'note'));
     if(r.note)el.append(text('p',r.note));
     if(r.feedback)el.append(text('p','Yönetici • '+r.feedback,'note'));
     addSlips(el,s,r,a,{rpc,sync,explain});
@@ -254,6 +258,7 @@ async function sync(s){
 }
 function edit(s,a,r,op,pending=null){
   const form=$('action'), q=form.elements.quantity, note=form.elements.note;
+  form.inert=false;
   const sending=op==='submit', day=pending?.day||r?.day||s.data.today;
   const labels={submit:r?'Düzeltmeyi gönder':'Bildirimi gönder',accepted:'Bildirimi onayla',correct:'Düzeltme iste',rejected:'Bildirimi reddet'};
   $('title').textContent=$('confirm').textContent=labels[op];
@@ -277,6 +282,9 @@ function edit(s,a,r,op,pending=null){
     $('details').append(text('p','Önceki seçim · '+a.customer+' / '+a.site,'note'));
   }
   if(r)$('details').append(text('p',r.vehicle+' · '+fmt(r.quantity)+' '+r.unit+' · '+(r.feedback||r.note||'Açıklama yok'),'note'));
+  const readCash=setupWorkCash(form,sending&&!r&&!pending,proposed);
+  const linked=r&&s.data.cash.find(c=>c.report_id===r.id);
+  if(linked)$('details').append(text('p','Ayrı tahsilat bildirimi · '+cashLabel(linked)+' · '+states[linked.state],'note'));
   const {vehicle,unit}=form.elements;
   $('vehicleFields').hidden=vehicle.disabled=unit.disabled=!sending;
   vehicle.replaceChildren(new Option('Araç seç',''));
@@ -286,11 +294,21 @@ function edit(s,a,r,op,pending=null){
     if(proposed||!taken)vehicle.add(new Option(v.label,v.id));
   }
   vehicle.value=pending?.vehicle||r?.vehicle_id||'';
-  unit.replaceChildren(new Option('Birim seç',''),...['Sefer','Saat','Ton','Yevmiye'].map(u=>new Option(u,u)));
+  unit.replaceChildren(new Option('Birim seç',''),...units.map(u=>new Option(u,u)));
   const extra=s.data.reports.some(x=>x.task===a.id&&x.day===day)||s.queue.some(x=>x.cmd.task===a.id&&x.day===day);
   unit.value=pending?.unit||r?.unit||(proposed||extra?'':a.unit);
   $('number').hidden=!sending;
-  unit.onchange=()=>$('number').firstChild.nodeValue='Bu araçla günlük toplam'+(unit.value?' ('+unit.value+')':'');
+  const keys=units.map(u=>button(u,()=>{
+    unit.value=u;
+    unit.dispatchEvent(new Event('input',{bubbles:true}));
+    unit.onchange();
+  }));
+  $('unitKeys').replaceChildren(...keys);
+  unit.onchange=()=>{
+    keys.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===unit.value)));
+    q.inputMode=whole(unit.value)?'numeric':'decimal';
+    $('number').firstChild.nodeValue='Günlük toplam';
+  };
   unit.onchange();
   $('noteLabel').textContent=sending?'Not (isteğe bağlı)':op==='accepted'?'Yanıt (isteğe bağlı)':'Neden';
   note.required=!sending&&op!=='accepted';
@@ -328,15 +346,20 @@ function edit(s,a,r,op,pending=null){
     }
     if(sending){
       const v=q.value.trim().replace(',','.'), n=Number(v);
-      if(!/^\d{1,5}(\.\d{1,3})?$/.test(v)||!(n>0&&n<=99999)||(unit.value==='Sefer'&&!Number.isInteger(n))||(unit.value==='Saat'&&n>24)||(unit.value==='Yevmiye'&&n>1)){
-        $('error').textContent=errors.FIELD_QUANTITY;return;
+      if(!/^\d{1,5}(\.\d{1,3})?$/.test(v)||!(n>0&&n<=99999)||(whole(unit.value)&&!Number.isInteger(n))||(unit.value==='Saat'&&n>24)||(unit.value==='Yevmiye'&&n>1)){
+        $('error').textContent=errors.FIELD_QUANTITY+(whole(unit.value)?' '+unit.value+' için pozitif tam sayı gir.':'');return;
       }
       body.vehicle=vehicle.value; body.unit=unit.value; body.quantity=n;
     }
     $('confirm').disabled=true;
     if(matching)$('resolutionFields').disabled=true;
     try{
-      if(pending){
+      readCash(body,s.online);
+      if(body.cash){
+        form.inert=true;
+        const result=await rpc(s,body);
+        if(!result?.cash_id)throw Error('FIELD_CASH');
+      }else if(pending){
         await replacePending(s.uid,pending,body);
         s.problems.delete(pending.request);
       }else if(sending)await enqueue(s.uid,body);
@@ -344,10 +367,11 @@ function edit(s,a,r,op,pending=null){
       if(current===s&&form.onsubmit===submitWork)$('editor').close();
     }catch(err){
       if(current!==s||form.onsubmit!==submitWork)return;
-      $('error').textContent=err.name==='ConstraintError'?'Bu gün için zaten bekleyen bir bildirim var.':explain(err);
+      $('error').textContent=err.name==='CashInput'?err.message:err.name==='ConstraintError'?'Bu gün için zaten bekleyen bir bildirim var.':explain(err);
       if(err.message==='FIELD_ACCESS')return signOut(explain(err));
     }finally{
       if(form.onsubmit===submitWork){
+        form.inert=false;
         if(matching)$('resolutionFields').disabled=false;
         $('confirm').disabled=false;
       }
@@ -358,14 +382,16 @@ function edit(s,a,r,op,pending=null){
   $('editor').showModal();
   $('editor').scrollTop=0;
 }
-const money=kurus=>(kurus/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' TL';
+
 function cashCard(s,n){
   const item=text('article','','cash');
   const row=text('div','','row');
   row.append(text('span',human(n.day),'date'),text('span',n.state==='accepted'?'Bildirim onaylandı':states[n.state],'pill '+n.state));
   item.append(row,text('h2',n.payer+' · '+money(n.kurus)),text('p','Elden alan · '+n.worker));
+  const work=n.report_id&&s.data.reports.find(r=>r.id===n.report_id);
+  if(work)item.append(text('p',work.vehicle+' · '+fmt(work.quantity)+' '+work.unit+' · '+(work.proposal?.site||s.data.tasks.find(t=>t.id===work.task)?.site||'')));
   if(n.feedback)item.append(text('p',n.feedback,'note'));
-  if(n.state!=='rejected')item.append(text('p','Kasaya teslim doğrulanmadı.','date'));
+  if(n.state!=='rejected')item.append(text('p',n.custody==='reported'?'Teslim bildirildi. Kasayı SOLO’da doğrula.':'Kasaya teslim doğrulanmadı.','date'));
   if(s.data.manager&&n.state==='pending'){
     const actions=text('div','','actions');
     actions.append(button('Bildirimi incele',()=>cashForm(s,n),'primary'),
@@ -394,13 +420,11 @@ function cashForm(s,n=null,reject=false){
   $('cashTitle').textContent=n?'Nakit tahsilat bildirimi':'Nakit tahsilat bildir';
   $('cashDetails').replaceChildren(text('p',human(day)));
   if(n)$('cashDetails').append(text('b',n.payer+' · '+money(n.kurus)),text('p','Elden alan · '+n.worker));
+  if(n?.report_id)$('cashDetails').append(text('p',cashLabel(n),'note'));
   $('receiptFields').hidden=payer.disabled=amount.disabled=!!n;
   $('reasonField').hidden=feedback.disabled=!reject;
   send.textContent=!n?'Tahsilatı bildir':reject?'Bildirimi reddet':'Bildirimi onayla';
-  const parse=()=>{
-    const match=/^(\d{1,9})(?:[,.](\d{1,2}))?$/.exec(amount.value.trim());
-    return match?Number(match[1])*100+Number((match[2]||'').padEnd(2,'0')):0;
-  };
+  const parse=()=>parseKurus(amount.value);
   const update=()=>{
     verified.checked=false;
     $('cashCheck').textContent=n?'Ödeyen kişiyi, tutarı ve parayı alan personeli kontrol ettim.':
@@ -489,6 +513,7 @@ $('logout').onclick=async()=>{
   await signOut();
 };
 $('refresh').onclick=()=>sync(current);
+$('editor').oncancel=e=>{if($('action').inert)e.preventDefault();};
 $('cancel').onclick=()=>$('editor').close();
 client.auth.onAuthStateChange((ev,session)=>{
   if(ev==='SIGNED_OUT'||(current&&session&&session.user.id!==current.uid))clear();

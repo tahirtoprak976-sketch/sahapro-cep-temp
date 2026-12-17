@@ -1,3 +1,4 @@
+import {units} from './src/work-cash.js';
 // Local administrator tool. Input via stdin, no network, no privileged keys.
 import {pathToFileURL} from 'node:url';
 import {customerLabel} from '../js/driver-customer.js';
@@ -67,7 +68,7 @@ export function prepare({managerUid,workers,tasks,data}){
     const p=find(data.personnel,t.personnelId);
     const s=find(data.sites,t.siteId);
     requireValid(roster.has(p.id),'Görev sahibi ekipte yok');
-    requireValid(t.starts<=t.ends&&['Sefer','Saat','Ton','Yevmiye'].includes(t.unit),'Tarih aralığı veya birim geçersiz');
+    requireValid(t.starts<=t.ends&&units.includes(t.unit),'Tarih aralığı veya birim geçersiz');
     requireValid(!seen.has(t.id)&&!tasks.some(x=>x!==t&&x.personnelId===p.id&&x.siteId===s.id&&x.activity===t.activity&&x.starts<=t.ends&&x.ends>=t.starts),'Çakışan görev');
     seen.add(t.id);
     const cols=[uuid(t.id),...[p.id,s.id,s.name,p.name,t.activity,t.unit].map(value),date(t.starts),date(t.ends)];

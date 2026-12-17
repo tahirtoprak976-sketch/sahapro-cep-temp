@@ -18,6 +18,12 @@ console.log(day);
 for await(const line of createInterface({input:process.stdin})){
  const {fn,cmd,photo}=JSON.parse(line);
  try{
+   if(fn==='work_cash'){
+     await send({op:'submit',task:null,proposal:{customer:'TEST Merkez',site:'Kuzey Şantiyesi',activity:'Vinç Çalışması'},
+       rev:0,day,vehicle:'TEST_V2',quantity:2,unit:'Adet',note:'TEST 179',
+       cash:{payer:'TEST Merkez',kurus:250025,received:true,custody:'reported'}});
+     console.log('ok');continue;
+   }
    if(fn==='operations'){
      const w=await send({op:'submit',task,rev:0,day,vehicle:'TEST_V2',quantity:7,unit:'Sefer',note:'TEST signed'});
      for(const [qty,prior] of [[4,0],[3,4]])await send({op:'send_request',kind:'receipt',details:{slip:w.id,rev:w.revision,qty,prior,receiver:'TEST Şef'},day,note:'',photo:photo[prior?1:0]});

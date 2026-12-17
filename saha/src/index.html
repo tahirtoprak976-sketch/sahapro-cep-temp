@@ -59,10 +59,29 @@
 </fieldset>
 <div id="vehicleFields">
 <label>Kullandığın araç veya makine<select name="vehicle" required></select></label>
-<label>Birim<select name="unit" required></select></label>
+<div class="unitRow"><label>Birim<select name="unit" required></select></label>
+<label id="number">Miktar<input name="quantity" inputmode="decimal" autocomplete="off" maxlength="10"></label></div>
+<div id="unitKeys" role="group" aria-label="Hızlı birim seçimi"></div>
 </div>
-<label id="number">Miktar<input name="quantity" inputmode="decimal" autocomplete="off" maxlength="10"></label>
 <label><span id="noteLabel"></span><textarea rows="2" maxlength="240" name="note"></textarea></label>
+<fieldset name="cashBox" hidden disabled>
+<legend>Bu iş için nakit aldın mı?</legend>
+<div class="choices">
+<label><input type="radio" name="tookCash" value="no" checked>Hayır</label>
+<label><input type="radio" name="tookCash" value="yes">Evet</label>
+</div>
+<fieldset name="cashFields" disabled hidden>
+<label>Kimden aldın?<input name="paidBy" maxlength="90" required></label>
+<label>Elden aldığın tutar (TL)<input name="cashAmount" inputmode="decimal" placeholder="Örn. 2500,50" maxlength="12" required></label>
+<b>Para nerede?</b>
+<div class="choices">
+<label><input type="radio" name="position" value="worker" required>Bende</label>
+<label><input type="radio" name="position" value="reported" required>Kasaya verdim</label>
+</div>
+<p class="note" id="cashHint"></p>
+<label class="check"><input type="checkbox" name="cashConfirmed" required><span id="cashProof"></span></label>
+</fieldset>
+</fieldset>
 <p id="error" role="alert"></p>
 <div class="actions"><button id="cancel" type="button">Vazgeç</button><button id="confirm" class="primary"></button></div>
 </form></dialog>
