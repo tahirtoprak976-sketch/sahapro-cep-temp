@@ -1387,3 +1387,26 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
   .finance-workspace .finance-task{padding-top:6px;padding-bottom:6px}
   .finance-workspace .finance-caption{margin-top:2px;margin-bottom:2px}
 }
+
+/* Manager-only staff inbox */
+.field-link{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#14334e;color:#fff;padding:13px 15px;border-radius:13px;margin:8px 0 12px;text-decoration:none;flex-wrap:wrap}
+.field-link span{color:#ffcb70;font-weight:700;font-size:14px}
+.field-inbox{overflow-wrap:anywhere;padding-bottom:60px}
+.field-inbox .card{margin:10px 0}
+.field-inbox .field-badge{border-radius:20px;background:#e3f2f1;color:#0f5551;padding:5px 9px;font-weight:700;font-size:13px}
+.field-inbox .field-money{border-left:4px solid #f7a817}
+.field-inbox .btn.block{margin-top:10px}
+.field-inbox .field-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.field-inbox .field-actions .btn{flex:1 1 120px;margin:0}
+.field-inbox summary,.field-inbox .field-check{cursor:pointer;padding:12px 0;font-weight:600}
+.field-inbox .field-check{display:flex;gap:12px;align-items:center}
+.field-inbox .field-check input{flex:none;width:23px;height:23px}
+.field-inbox select,.field-inbox input{min-width:0;max-width:100%}
+.field-inbox [data-error]{color:#ac3523}
+.field-inbox img{width:100%;border-radius:10px}
+.field-preview{margin-top:12px;background:#e6f1fa;border-radius:10px;padding:13px;color:#153954}
+.field-inbox [data-choices]{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.field-inbox .field{display:block;font-size:14px;font-weight:600}
+.field-inbox .field select,.field-inbox .field input{display:block;margin-top:5px;font-size:16px;font-weight:400;min-height:46px}
+.field-inbox [data-add]{justify-self:start;margin-top:-8px}
+.field-inbox .field-actions .btn{text-align:center;justify-content:center;padding:12px 6px}

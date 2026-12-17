@@ -121,6 +121,7 @@ async function dashboard(ctx) {
   const periodResult=financePeriodSummary(data,{from:scope.from,to:scope.to,today});
   const item=t=>`<a class="home-priority" href="${esc(t.href||'#/saha-akisi')}"><b>${esc(t.title)}</b>${t.why?`<small>${esc(t.why)}</small>`:''}<span>İncele ›</span></a>`;
   root.innerHTML=appbar('Günlük özet',trDate(today),{right:'<a class="btn" href="#/ara" aria-label="Kayıtlarda ara">Ara</a>'})+`
+    <a class="field-link" href="#/saha-gelen"><b>Saha Gelen Kutusu</b><span data-field-count>İncele ›</span></a>
     <section class="card home-day" data-home-day><div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div class="home-actions"><a class="btn primary" href="#/isler/new">İş ekle</a><a class="btn" href="#/akilli-asistan?yapistir=1">Mesaj yapıştır</a><a class="btn" href="#/akilli-asistan?foto=1">Fiş yükle</a></div><a class="btn block" href="#/akilli-asistan" style="margin-top:8px">Asistana yaz / sesle anlat</a></section>
     ${periodResult.resultIncomplete?`<section class="card" role="status" data-home-profit>${esc(financeResultText(periodResult))}<p class="small">Seçili dönemin eksik kaynaklarını doğrulamadan sayısal sonuç gösterilmez.</p>${dumpReviewNotice([periodResult])}<a href="#/veri-sagligi">Kaynakları incele</a></section>`:''}
     <section class="card" data-home-priorities><div class="row between"><h2>Öncelikli kontroller</h2><a class="btn sm" href="#/saha-akisi">Günlük kontrol</a></div>${priorities.slice(0,3).map(item).join('')||'<p>Bu kontrollerde öncelikli kayıt yok.</p>'}${priorities.length>3?`<details><summary>Diğer ${priorities.length-3} kontrolü gör</summary>${priorities.slice(3).map(item).join('')}</details>`:''}<div data-brief></div></section>
@@ -128,6 +129,7 @@ async function dashboard(ctx) {
     <details class="card" ${periodResult.dump||periodResult.dumpUnknown||periodResult.dumpUnverified?'open':''}><summary>Seçili dönemin maliyet ayrıntıları</summary><div data-monthly-costs>${kv('Kayıtlı maliyet · tahmin dahil',fmtTL(periodResult.cost)+' ₺')}${periodResult.dump||periodResult.dumpUnknown||periodResult.dumpUnverified?`<div data-home-dump>${kv('Döküm — kesinleşen',fmtTL(periodResult.dumpConfirmed)+' ₺')}${kv('Döküm — kalan tahmin',periodResult.dumpUnknown?'Hesaplanamadı — kalan tahmin eksik':fmtTL(periodResult.dumpEstimated)+' ₺')}</div>`:''}<p class="small muted">Bilinmeyen maliyetler sıfır değildir. Kesinleşen ve tahmini tutarlar ayrıdır; bu toplam kasadan çıkan para değildir.</p><a class="btn" href="#/gider?from=${scope.from}&to=${scope.to}">Dönemin maliyet kaynaklarını aç</a></div></details>
     <section class="card" data-home-last><div class="row between"><h2>Son işler · ${scope.label}</h2><a class="btn sm" href="#/isler?from=${scope.from}&to=${scope.to}">Tümü</a></div>${works.slice(0,3).map(w=>li({ic:'⚒',href:'#/isler/'+w.id,t1:esc(names.customers[w.customer_id]||'Müşteri'),t2:esc(names.vehicles[w.vehicle_id]||'Araç')+' · '+trDate(w.date),end:fmtNum(w.quantity)+' '+esc(w.unit||'')})).join('')||'<p class="muted">Henüz kayıt yok.</p>'}</section>
     <div data-fleet-home-mount></div><div class="home-actions"><a class="btn" href="#/saha-akisi">Operasyon ve kapanış</a><a class="btn" href="#/isletme-panosu">Grafikler ve dönem analizi</a><a class="btn" href="#/filo">Filo ve belgeler</a></div>`;
+  if(localStorage.getItem('solo-saha-172-session'))void import('./field-ui.js').then(m=>m.homeHint(qs('[data-field-count]',root))).catch(()=>{});
   const brief=qs('[data-brief]',root);
   await (await import('./brief.js')).briefCard({...ctx,toast},brief,data,{compact:true});
   await mountFleetHome(ctx);
@@ -639,6 +641,7 @@ async function more(ctx) {
   ];
   root.innerHTML =
     appbar("Daha Fazla", "Tüm modüller") +
+    '<a class="field-link" href="#/saha-gelen"><b>Saha Gelen Kutusu</b><span>Personel ›</span></a>' +
     '<a class="ultimate-home-link" href="#/saha-akisi"><b>Saha Akışı →</b><small>Günlük saha kayıtları ve hızlı giriş</small></a>' +
     '<button class="ultimate-home-link" data-go="#/isletme-panosu"><b>İşletme Panosu →</b><small>Grafikler, kayıt kaynakları ve kontrol listesi</small></button>' +
     `

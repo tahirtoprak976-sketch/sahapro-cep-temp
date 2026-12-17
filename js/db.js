@@ -872,7 +872,7 @@ const opConflict = (x) => Object.assign(Error("Bu kayıt daha önce farklı bilg
 function opDecide(t, opReq, op, onSame) {
   const x = opReq?.result?.value;
   if (!op || !x) return "new";
-  if (x.hash !== op.hash) return "conflict";
+  if (x.hash !== op.hash || op.id?.startsWith?.("field173:")) return "conflict";
   const r = t.objectStore(x.store).get(x.record_id);
   r.onsuccess = () => onSame(r.result && !r.result.deleted_at ? r.result : null);
   return "same";
@@ -1457,7 +1457,7 @@ function assertNumericFields(f) {
     if(f.price_snapshot.kdv_included!=null&&typeof f.price_snapshot.kdv_included!=='boolean')throw Error('KDV dahil/hariç bilgisi geçersiz');
   }
 }
-async function validateFields(store, fields, previous = null) {
+export async function validateFields(store, fields, previous = null) {
   if(store==='work_records'&&!previous&&['billing_only','physical_work_id','billing_source_snapshot','billing_linked_at'].some(k=>Object.hasOwn(fields,k)))throw Error('Ek müşteri bedeli yalnız kendi onay ekranından eklenebilir.');
   assertNumericFields(fields);
   const f = store === "vehicles" ? normalizedVehicleFields(fields,previous) : { ...fields };

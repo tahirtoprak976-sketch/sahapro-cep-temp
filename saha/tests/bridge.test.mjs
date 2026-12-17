@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture,driver,owner,task,feed} from './fixture.mjs';
+import {randomUUID} from 'node:crypto';
+test('Only a live manager session can reserve accepted rows. Acknowledgment is durable and scoped.',async t=>{
+ const {db,command,as}=await fixture();t.after(()=>db.close());
+ const inbox={op:'inbox'},session=randomUUID();
+ await assert.rejects(as(driver,'select public.solo_field_bridge($1)',[inbox]),/FIELD_ACCESS/);
+ await assert.rejects(as(owner,'select public.solo_field_bridge($1)',[inbox]),/FIELD_ACCESS/);
+ await assert.rejects(as(owner,'select * from solo_field.transfer'),/denied/);
+ const {today:day}=await command(driver,feed);
+ const w=await command(driver,{op:'submit',task,request:randomUUID(),rev:0,day,vehicle:'TEST_V1',quantity:5,unit:'Sefer',note:''});
+ await db.query('update solo_field.access set device_session=$1 where uid=$2',[session,owner]);
+ await db.query('insert into auth.sessions values($1,$2)',[session,owner]);
+ const act=(cmd,fn='bridge')=>db.transaction(async tx=>{
+   await tx.exec('set local role authenticated');
+   await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[owner,JSON.stringify({session_id:session})]);
+   return (await tx.query('select public.solo_field_'+fn+'($1) data',[cmd])).rows[0].data;
+ });
+ assert.equal((await act(inbox)).siteKeys[task],'TEST_SITE_1');
+ const claim={op:'reserve',kind:'work',source:w.id,token:'c'.repeat(64)};
+ await assert.rejects(act(claim),/CLOSED/);
+ await act({op:'accepted',task,request:randomUUID(),day,rev:w.revision,report:w.id,note:''},'command');
+ await assert.rejects(act({...claim,op:'finish'}),/HELD/);
+ assert.deepEqual(await act(claim),{done:false});
+ await assert.rejects(act({...claim,token:'d'.repeat(64)}),/HELD/);
+ assert.deepEqual(await act({...claim,op:'finish'}),{done:true});
+ assert.deepEqual(await act(claim),{done:true});
+ assert.equal((await act(inbox)).links[0].done,true);
+ assert(!JSON.stringify(await act(inbox)).includes(claim.token));
+ assert.equal((await command(driver,feed)).links,undefined);
+ await db.query('delete from auth.sessions where id=$1',[session]);
+ await assert.rejects(act(inbox),/ACCESS/);
+});

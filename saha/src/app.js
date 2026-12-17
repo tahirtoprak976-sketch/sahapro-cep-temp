@@ -89,6 +89,9 @@ function render(s){
   }
   board.append(stats);
   if(manager){
+    const inbox=text('a','SOLO Gelen Kutusu →','inbox');
+    inbox.href='../#/saha-gelen';
+    board.append(inbox);
     board.append(button('Ekibi ve görevleri yönet',()=>showTeam(s,{rpc,sync,active:()=>current===s,explain}),'manage'));
     if(!s.data.team.length)board.append(text('p','İlk kurulum için önce personel ve araç ekle. Sonra her çalışana kendi cihaz kodunu ver.','note'));
     const scheduled=tasks.filter(a=>a.starts<=today&&today<=a.ends);
