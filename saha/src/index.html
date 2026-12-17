@@ -33,8 +33,10 @@
 <dialog id="editor" aria-labelledby="title"><form id="action">
 <h2 id="title"></h2><div id="details"></div>
 <fieldset id="proposalFields" hidden disabled>
-<label>Şantiyeli müşteri<select name="workCustomer"></select></label>
-<label>Listede yoksa müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
+<label class="customerSearch">Müşteri ara<input type="search" name="customerSearch" maxlength="90" autocomplete="off" placeholder="Ad veya firma yaz"></label>
+<label>Müşteri veya alt firma<select name="workCustomer" required></select></label>
+<button type="button" id="newCustomer" class="secondary" hidden>+ Yeni müşteri bildir</button>
+<label>Yeni müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
 <label>Şantiye seçimi<select name="workSite" required></select></label>
 <label>Şantiye veya konum<input name="place" autocomplete="off" maxlength="90" required placeholder="Şantiye veya konum adı"></label>
 <p id="siteHelp" class="note" aria-live="polite" hidden></p>

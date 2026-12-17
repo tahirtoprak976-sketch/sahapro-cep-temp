@@ -93,7 +93,7 @@ export function showTeam(s,{rpc,sync,active,explain}){
     const desc={
       staff:'Önce ekip üyesini ekleyin. Cihaz kodunu yalnız o kişiye verin.',
       vehicle:'Bu listedeki araçları bütün ekip seçebilir. Zimmet gerekmez.',
-      party:'Yalnız yöneticinin eşleştirme listesi. SOLO carisi açılmaz.',
+      party:'Müşteri adlarını tüm ekibe açabilirsiniz. Şantiyeleri Şantiye sekmesinden ayrıca seçin. Fiyat, bakiye ve tahsilat geçmişi paylaşılmaz.',
       site:'Şantiyeler başlangıçta yalnız yöneticiye görünür. Personele açtığınız müşteri ve şantiye adları Yeni iş bildir ekranında seçilir.',
       assign:'Önce araç, müşteri ve şantiye ekleyin. Görevler etkin personelin kendi ekranına gider.'
     };
@@ -116,7 +116,31 @@ export function showTeam(s,{rpc,sync,active,explain}){
     if(tab==='vehicle')for(const v of fleet)row(v.label,'Etkin').append(control('Listeden çıkar',()=>{
       if(confirm(v.label+' yeni bildirimlere kapatılsın mı? Önce bekleyen bildirimleri kontrol edin.'))void save({op:'retire_vehicle',id:v.id});
     },'danger'));
-    if(tab==='party')for(const c of directory.customers)row(c.label,'Saha listesi');
+    if(tab==='party'){
+      const open=new Set(s.data.visibleCustomerIds);
+      const sites=new Set(s.data.visibleSiteIds);
+      const linked=new Set(directory.sites.filter(x=>sites.has(x.id)).map(x=>x.party));
+      const pending=directory.customers.filter(c=>!open.has(c.id));
+      const count=directory.customers.filter(c=>open.has(c.id)||linked.has(c.id)).length;
+      detail.append(div('strong',count+' / '+directory.customers.length+' müşteri personel listesinde','customerCount'));
+      function publish(customers,visible){
+        if(busy)return;
+        const message=visible?customers.length+' müşteri adı bağlı tüm çalışanlara gösterilecek. Devam edilsin mi?':
+          'Bu adı personel listesinden kaldırmak istiyor musunuz? Eski bildirimler korunur.';
+        if(confirm(message))void save({op:'customer_visibility',visible,ids:customers.map(c=>c.id)});
+      }
+      if(pending.length>1&&pending.length<=500){
+        detail.append(control('Tüm müşterileri personele aç',()=>publish(pending,true),'primary publishAll'));
+      }
+      for(const c of directory.customers){
+        const visible=open.has(c.id);
+        const status=linked.has(c.id)?'Şantiyesi açık. Gizlemek için önce şantiyeyi kapatın.':
+          visible?'Personele açık':'Yalnız yönetici';
+        const actions=row(c.label,status);
+        if(!linked.has(c.id)||!visible)actions.append(control(visible?'Personelden gizle':
+          linked.has(c.id)?'Şantiye kapansa da göster':'Personele aç',()=>publish([c],!visible)));
+      }
+    }
     if(tab==='site'){
       const open=new Set(s.data.visibleSiteIds);
       const hidden=directory.sites.filter(site=>!open.has(site.id));

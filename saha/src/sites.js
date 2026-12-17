@@ -11,70 +11,103 @@ export function resetDirectory(){
     field.onchange=null;
   }
   party.oninput=place.oninput=mode.onchange=$('proposeSite').onclick=null;
+  const search=$('action').elements.customerSearch;
+  search.oninput=$('newCustomer').onclick=null;
+  search.value='';
   mode.value='';
   for(const field of [party,place,workCustomer,workSite])field.setCustomValidity('');
   for(const id of ['siteHelp','decisionHelp','siteReason'])$(id).textContent='';
   $('noSite').hidden=$('siteHelp').hidden=true;
 }
-export function setupProposal(choices){
-  const {workCustomer,workSite,party,place}=$('action').elements;
+// Accent folding narrows the list, never determines the selected customer.
+const searchKey=value=>key(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i');
+export function setupProposal(sites,customers,retry){
+  const {workCustomer,customerSearch,workSite,party,place}=$('action').elements;
   const original={customer:party.value,site:place.value};
-  const catalog=[...choices].sort((a,b)=>a.label.localeCompare(b.label,'tr'));
-  const selected=()=>catalog[workCustomer.selectedIndex-1];
+  const catalog=[...sites,...customers.map(c=>({...c,sites:[]}))].sort((a,b)=>a.label.localeCompare(b.label,'tr'));
+  const byLabel=new Map(catalog.map(c=>[c.label,c]));
+  const selected=()=>byLabel.get(workCustomer.value);
   const matches=name=>catalog.filter(c=>[c.label,c.name].some(v=>key(v)===key(name)));
-  workCustomer.add(new Option('Müşteri seç veya aşağıya yaz',''));
-  for(const c of catalog)workCustomer.add(new Option(c.label,c.label));
-  show(workCustomer,catalog.length>0);
+  const add=$('newCustomer');
+  let manual=false;
   function validate(){
     const c=selected();
-    const duplicate=!c&&matches(party.value).length;
+    const duplicate=manual&&matches(party.value).length;
     const known=c&&workSite.value==='new'&&c.sites.some(x=>key(x)===key(place.value));
-    const warning=duplicate?'Bu müşterinin şantiyesi var. Üstteki listeden müşteriyi seç.':
+    const warning=duplicate?'Bu müşteri listede var. Kayıtlı müşterilerden seç.':
       known?'Bu şantiye kayıtlı. Listeden seç.':'';
     party.setCustomValidity(duplicate?warning:'');
     place.setCustomValidity(known?warning:'');
-    const help=warning||(c&&workSite.value==='new'?'Yeni şantiye yöneticinin incelemesine gidecek.':'');
+    const help=warning||(manual?'Yeni müşteri önerisini yönetici inceleyecek.':
+      c&&!c.sites.length?'Paylaşılan şantiye yok. Çalıştığın yerin adını yaz.':
+      c&&workSite.value==='new'?'Yeni şantiye yöneticinin incelemesine gidecek.':'');
     $('siteHelp').textContent=help;
     $('siteHelp').hidden=!help;
     return !warning;
   }
   function siteChanged(){
-    show(place,!selected()||workSite.value==='new');
+    const c=selected();
+    show(place,manual||!!c&&(!c.sites.length||workSite.value==='new'));
     place.value='';
     validate();
   }
   function customerChanged(){
     const c=selected();
-    show(party,!c);
-    show(workSite,!!c);
+    show(workSite,!!c?.sites.length);
     party.value='';
     workSite.replaceChildren(new Option('Şantiye seç',''));
-    if(c){
+    if(c?.sites.length){
       c.sites.forEach((site,i)=>workSite.add(new Option(site,String(i))));
       workSite.add(new Option('Listede yok · yeni şantiye öner','new'));
     }
     siteChanged();
   }
+  function filter(){
+    const query=searchKey(customerSearch.value);
+    const rows=catalog.filter(c=>[c.label,c.name].some(v=>searchKey(v).includes(query)));
+    workCustomer.replaceChildren(new Option(rows.length?'Müşteri seç ('+rows.length+')':'Eşleşme yok',''));
+    for(const c of rows)workCustomer.add(new Option(c.label,c.label));
+    customerChanged();
+  }
+  function setManual(active){
+    manual=active;
+    show(customerSearch,!manual);
+    show(workCustomer,!manual);
+    show(party,manual);
+    add.hidden=!catalog.length;
+    add.textContent=manual?'Kayıtlı müşterilerden seç':'+ Yeni müşteri bildir';
+    customerSearch.value='';
+    filter();
+  }
+  add.onclick=()=>{
+    setManual(!manual);
+    (manual?party:customerSearch).focus();
+  };
+  customerSearch.oninput=filter;
   workCustomer.onchange=customerChanged;
   workSite.onchange=siteChanged;
   party.oninput=place.oninput=validate;
-  const previous=matches(original.customer);
-  if(previous.length===1)workCustomer.value=previous[0].label;
-  customerChanged();
-  if(selected()){
-    const i=selected().sites.indexOf(original.site);
-    workSite.value=i<0?'new':String(i);
-    siteChanged();
-  }else party.value=original.customer;
-  if(!place.disabled)place.value=original.site;
+  // Never recast a withdrawn site or customer as a new one on a failed send.
+  const previous=byLabel.get(original.customer);
+  setManual(!catalog.length||!!original.customer&&!previous&&!retry);
+  if(previous){
+    workCustomer.value=previous.label;
+    customerChanged();
+    if(previous.sites.length){
+      const i=previous.sites.indexOf(original.site);
+      workSite.value=i<0?(retry?'':'new'):String(i);
+      siteChanged();
+    }
+  }else if(!retry)party.value=original.customer;
+  if(!place.disabled&&!retry)place.value=original.site;
   validate();
   return ()=>{
     const c=selected();
-    if(!validate()||(c&&!workSite.value))return null;
-    const listed=c&&workSite.value!=='new';
-    return {customer:c?c.label:party.value.trim(),
+    if(!validate()||(!manual&&!c)||(c?.sites.length&&!workSite.value))return null;
+    const listed=c?.sites.length&&workSite.value!=='new';
+    return {customer:manual?party.value.trim():c.label,
       site:listed?c.sites[Number(workSite.value)]:place.value.trim(),
-      siteMode:listed?'listed':c?'new_site':'manual'};
+      siteMode:manual?'new_customer':listed?'listed':c.sites.length?'new_site':'location'};
   };
 }
 export function setupDirectory(directory,proposal){
