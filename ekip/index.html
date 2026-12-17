@@ -30,8 +30,11 @@
 <dialog id="editor" aria-labelledby="title"><form id="action">
 <h2 id="title"></h2><div id="details"></div>
 <fieldset id="proposalFields" hidden disabled>
-<label>Müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
-<label>Şantiye<input name="place" autocomplete="off" maxlength="90" required placeholder="Şantiye veya konum adı"></label>
+<label>Şantiyeli müşteri<select name="workCustomer"></select></label>
+<label>Listede yoksa müşteri veya alt firma<input name="party" autocomplete="off" maxlength="90" required placeholder="İşi kimin için yaptın?"></label>
+<label>Şantiye seçimi<select name="workSite" required></select></label>
+<label>Şantiye veya konum<input name="place" autocomplete="off" maxlength="90" required placeholder="Şantiye veya konum adı"></label>
+<p id="siteHelp" class="note" aria-live="polite" hidden></p>
 <label>Yapılan iş<input name="activity" autocomplete="off" maxlength="90" required placeholder="Örn. temel kazısı"></label>
 </fieldset>
 <fieldset id="resolutionFields" hidden disabled>
@@ -43,7 +46,11 @@
 </select></label>
 <label id="customerLabel">Kayıtlı müşteri<select name="customerId" required></select></label>
 <label id="siteLabel">Bu müşterinin şantiyesi<select name="siteId" required></select></label>
-<p class="note">Karar pilotta saklanır. SOLO’da müşteri, şantiye veya borç oluşturulmaz.</p>
+<div id="noSite" class="note" hidden>
+<p id="siteReason" role="status"></p>
+<button type="button" id="proposeSite"></button>
+</div>
+<p id="decisionHelp" class="note"></p>
 </fieldset>
 <div id="vehicleFields">
 <label>Kullandığın araç veya makine<select name="vehicle" required></select></label>

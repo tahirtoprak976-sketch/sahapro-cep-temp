@@ -94,7 +94,7 @@ export function showTeam(s,{rpc,sync,active,explain}){
       staff:'Önce ekip üyesini ekleyin. Cihaz kodunu yalnız o kişiye verin.',
       vehicle:'Bu listedeki araçları bütün ekip seçebilir. Zimmet gerekmez.',
       party:'Yalnız yöneticinin eşleştirme listesi. SOLO carisi açılmaz.',
-      site:'Önce müşteriyi seçin. Bu şantiyeye görev gönderebilirsiniz.',
+      site:'Şantiyeler başlangıçta yalnız yöneticiye görünür. Personele açtığınız müşteri ve şantiye adları Yeni iş bildir ekranında seçilir.',
       assign:'Önce araç, müşteri ve şantiye ekleyin. Görevler etkin personelin kendi ekranına gider.'
     };
     detail.append(div('p',desc[tab],'date'));
@@ -117,7 +117,23 @@ export function showTeam(s,{rpc,sync,active,explain}){
       if(confirm(v.label+' yeni bildirimlere kapatılsın mı? Önce bekleyen bildirimleri kontrol edin.'))void save({op:'retire_vehicle',id:v.id});
     },'danger'));
     if(tab==='party')for(const c of directory.customers)row(c.label,'Saha listesi');
-    if(tab==='site')for(const v of directory.sites)row(v.name,directory.customers.find(c=>c.id===v.party)?.label);
+    if(tab==='site'){
+      const open=new Set(s.data.visibleSiteIds);
+      const hidden=directory.sites.filter(site=>!open.has(site.id));
+      function publish(sites,visible){
+        const message=visible?'Müşteri ve şantiye adları tüm ekip üyelerine gösterilecek. Devam edilsin mi?':
+          'Şantiye personelin yeni iş listesinden kaldırılsın mı? Eski bildirimler korunur.';
+        if(!busy&&confirm(message))void save({op:'site_visibility',visible,ids:sites.map(site=>site.id)});
+      }
+      if(hidden.length>1&&hidden.length<=500){
+        detail.append(control('Tümünü personele aç ('+hidden.length+')',()=>publish(hidden,true),'primary'));
+      }
+      for(const v of directory.sites){
+        const visible=open.has(v.id);
+        row(v.name,directory.customers.find(c=>c.id===v.party)?.label).append(
+          control(visible?'Personelden gizle':'Personele aç',()=>publish([v],!visible)));
+      }
+    }
     if(tab==='assign')for(const t of tasks.filter(t=>t.ends>=today))row(t.worker+' · '+t.site,t.starts.split('-').reverse().join('.')+' · '+t.activity);
     dialog.scrollTop=0;
   }
