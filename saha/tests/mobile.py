@@ -490,43 +490,47 @@ finally:
     server.terminate()
     server.wait(timeout=8)
 
-# Isolated verification, no device sessions or customer data.
-from tempfile import TemporaryDirectory
-import http.server, threading, functools, shutil, urllib.request, hashlib
-class Static(http.server.SimpleHTTPRequestHandler):
-    def end_headers(self):
-        self.send_header('Cache-Control','no-store')
-        super().end_headers()
-    def log_message(self,*args): pass
-base='https://tahirtoprak976-sketch.github.io/sahapro-cep-temp/ekip/'
-files=['app.js','ekip.svg','style.css','manifest.webmanifest','index.html','sw.js']
-with TemporaryDirectory() as work,sync_playwright() as pw:
-    folder=Path(work)
-    for name in files:
-        (folder/name).write_bytes(urllib.request.urlopen(base+name,timeout=25).read())
-    assert b'customerSearch' not in (folder/'index.html').read_bytes()
-    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Static,directory=work))
-    threading.Thread(target=server.serve_forever,daemon=True).start()
+# Public artifacts and fresh Chromium only. No sign-in, credentials or form submission.
+import urllib.request, hashlib, time
+base='https://tahirtoprak976-sketch.github.io/sahapro-cep-temp/'
+paths=['js/core.js','sw.js','ekip/app.js','ekip/index.html','ekip/style.css','ekip/sw.js','ekip/manifest.webmanifest','ekip/ekip.svg']
+proof={path:hashlib.sha256((root.parent/path).read_bytes()).hexdigest() for path in paths}
+pending=set(paths)
+for trial in range(25):
+    for name in list(pending):
+        try:
+            actual=urllib.request.urlopen(base+name,timeout=20).read()
+            if hashlib.sha256(actual).hexdigest()==proof[name]:
+                pending.remove(name)
+        except OSError:
+            continue
+    if not pending:break
+    time.sleep(8)
+assert not pending,pending
+print('PASS deployed SHA-256',len(paths))
+with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ['CHROMIUM'],args=['--no-sandbox'])
-    ctx=b.new_context(viewport={'width':360,'height':800},is_mobile=True)
+    ctx=b.new_context(viewport={'width':360,'height':800},is_mobile=True,has_touch=True)
     p=ctx.new_page()
-    url=f'http://127.0.0.1:{server.server_port}/'
-    p.goto(url)
-    p.evaluate("async()=>{await navigator.serviceWorker.ready;localStorage.setItem('SYNTHETIC','TEST')}")
-    p.reload()
-    p.wait_for_function('navigator.serviceWorker.controller!==null')
-    for name in files:
-        shutil.copy(root.parent/'ekip'/name,folder/name)
-    p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;await r.update()}')
-    p.wait_for_function('async()=>!!(await navigator.serviceWorker.ready).waiting')
-    p.close()
-    p=ctx.new_page()
-    p.wait_for_timeout(1000)
-    p.goto(url)
-    p.wait_for_function("document.querySelector('[name=customerSearch]')!==null")
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.set_default_timeout(60000)
+    p.goto(base+'ekip/',wait_until='domcontentloaded')
+    p.wait_for_selector('#login')
+    p.wait_for_function("async()=>!!(await navigator.serviceWorker.ready).active")
+    p.reload(wait_until='domcontentloaded')
+    p.wait_for_function("url=>navigator.serviceWorker.controller?.scriptURL===url",arg=base+'ekip/sw.js')
+    for f in ['app.js','index.html','style.css']:
+        actual=p.evaluate("""async url=>{
+          const r=await caches.match(url);
+          return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.arrayBuffer()))).map(b=>b.toString(16).padStart(2,'0')).join('')
+        }""",base+'ekip/'+f)
+        assert actual==proof['ekip/'+f]
     ctx.set_offline(True)
-    p.reload()
-    assert p.locator('#newCustomer').count()==1 and p.evaluate('localStorage.getItem("SYNTHETIC")')=='TEST'
-    print('PASS Ekip upgrade, offline reopen, synthetic storage retained',p.evaluate('caches.keys()'))
+    p.reload(wait_until='domcontentloaded')
+    p.wait_for_selector('#login')
+    assert p.locator('[name=customerSearch]').count()==1
+    assert p.locator('#newCustomer').count()==1
+    assert not errors,errors
+    print('PASS live active worker, matching cache and offline reopen',p.evaluate('caches.keys()'))
     b.close()
-    server.shutdown()
