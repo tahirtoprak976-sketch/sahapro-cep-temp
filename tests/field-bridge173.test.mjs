@@ -28,3 +28,19 @@ assert.throws(()=>build(d,{...cash,kind:'fuel',details:{source:'other',ml:2000}}
 d.work_records=[{...f,id:'TEST_JOB'}];
 assert.throws(()=>build(d,{...work,kind:'leave',details:{category:'unpaid',start:day,end:day}},{...v,back:'2099-01-01'}),/çalışma kaydı/);
 console.log('PASS field source scope, price, allowance, cash, person, leave and site validation');
+const service={kind:'fault',state:'pending',id:'TEST-reference',day,note:'TEST teklif',details:{
+ stage:'quote',action:'Lastik',shop:'TEST Usta',position:'Sağ ön',meter:'42000 km',kurus:125000,condition:'Kullanma',vehicle:'TEST_V1'}};
+const quote=build(d,service,v);
+assert.equal(quote.store,'maintenance_records');
+assert.equal(quote.fields.cost,null);
+assert.equal(quote.fields.severity,'Kritik');
+assert.equal(quote.fields.service_company,'TEST Usta');
+assert.equal(quote.fields.maint_type,'Lastik');
+assert.match(quote.fields.description,/Sağ ön.*42000 km.*Teklif.*1.250/);
+const delivered=build(d,{...service,details:{...service.details,stage:'drop',kurus:undefined,condition:'Serviste'}},v);
+assert.equal(delivered.fields.status,'Serviste');
+assert.equal(delivered.fields.cost_mode,'tracking');
+const serviceDone={...service,kind:'expense',details:{stage:'done',action:'Lastik',payer:'credit',vehicle:'TEST_V1',kurus:125000}};
+assert.throws(()=>build(d,serviceDone,{...v,category:'Lastik',method:'Nakit'}),/Ödeyen/);
+assert.throws(()=>build(d,serviceDone,{...v,category:'Lastik',method:'Veresiye'}),/ustayı/);
+console.log('PASS service quote, drop-off, unpaid work cannot become a cash expense');

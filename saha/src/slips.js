@@ -81,7 +81,8 @@ function prepare(s,r,a,remaining,{rpc,explain,sync}){
  const head=node('div','','row');head.append(node('h2','İş fişi hazırla'),button('Kapat',close));
  const preview=node('button','Müşteriye göster','primary');form.append(err,preview);
  dialog.replaceChildren(head,node('p',a.site+' · '+r.vehicle),node('p','Günlük toplam '+fmt(r.quantity)+' '+r.unit+' • Fişe kalan '+fmt(remaining/1000)+' '+r.unit,'note'),form);
- dialog.showModal();
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
  form.onsubmit=e=>{
   e.preventDefault();
   const amount=qty.value.trim().replace(',','.'),n=Number(amount),name=receiver.value.trim();

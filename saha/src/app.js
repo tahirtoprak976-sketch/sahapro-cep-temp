@@ -125,6 +125,22 @@ function render(s){
     shortcuts.append(button('Yeni iş bildir',()=>edit(s,{id:null},null,'submit'),'secondary'),
       button('Nakit tahsilat bildir',()=>cashForm(s),'collect'));
     board.append(shortcuts);
+    board.append(button('Dijital iş fişi',()=>{
+      const box=$('requests'),heading=text('div','','row');
+      heading.append(text('h2','Dijital iş fişi'),button('Kapat',closeRequests));
+      box.replaceChildren(heading,text('p','Önce işi bildir. Onay bekleyen bugünkü işten fiş hazırla veya önceki fişini indir. İnternet gerekir.','date'));
+      const eligible=reports.filter(r=>r.state==='pending'&&r.day===today||s.data.slips?.some(x=>x.slip===r.id));
+      if(!eligible.length)box.append(text('p','Henüz uygun iş yok. Görevlerim veya Yeni iş bildir ile başla. Aynı işi tekrar bildirme.','note'));
+      for(const r of eligible){
+        const activity=r.proposal||tasks.find(t=>t.id===r.task);
+        const item=text('article','');
+        item.append(text('small',human(r.day)),text('b',activity.site+' · '+r.vehicle),text('p',activity.activity+' · '+fmt(r.quantity)+' '+r.unit));
+        addSlips(item,s,r,activity,{rpc,sync,explain});
+        box.append(item);
+      }
+      box.showModal();box.scrollTop=0;
+    },'ticketShortcut'));
+
   }
   showRequests(board,s,{rpc,sync,explain,requests});
   if(cash.length){

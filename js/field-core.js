@@ -170,8 +170,13 @@ export function build(d,r,v){
   if(v.method==='Banka')required(d,'bank_accounts',v.bank,'Banka hesabı seçin.');
   return result({...base,amount,date:v.paid,period:v.paid.slice(0,7),kind:'Avans',method:v.method,bank_account_id:v.method==='Banka'?v.bank:null,note:'Personel avansı'},
     'Yalnız zaten ödediğiniz avansı kaydedin. '+money(amount)+' ücret defterine ve '+(v.method==='Banka'?'bankaya':'kasaya')+' işlenecek.');
- case 'fault':
-  return result({...base,description:r.note,severity:x.urgent?'Kritik':'Normal',maint_type:'Arıza',status:'Açık',cost_mode:'tracking',cost:null},'Açık arıza olarak izlenecek. Gider yazılmaz.');
+ case 'fault': {
+  const status=x.stage==='drop'||x.condition==='Serviste'?'Serviste':'Açık';
+  const maint_type=x.action==='Lastik'?'Lastik':x.action==='Bakım / Onarım'?'Bakım':'Arıza';
+  const description=[serviceInfo(x),r.note,'Ref '+r.id.slice(0,8)].filter(Boolean).join(' · ');
+  return result({...base,description,service_company:x.shop||'',severity:x.urgent||x.condition==='Kullanma'?'Kritik':'Normal',
+   maint_type,status,cost_mode:'tracking',cost:null},maint_type+' • '+status+' • Yalnız takip. Gider yazılmaz.');
+ }
  case 'receipt': {
    check(Object.hasOwn(files,v.target),'Fotoğrafın ekleneceği kayıt türünü seçin.');
    const dest=required(d,v.target,v.record,'Hedef kaydı doğrulayın.');
