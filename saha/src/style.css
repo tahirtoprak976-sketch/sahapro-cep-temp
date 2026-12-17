@@ -91,3 +91,8 @@ button.manage{width:100%;background:#1b4c67;color:white;margin:14px 0 0}
 #noSite p{color:inherit;margin:0 0 9px}
 #proposeSite{background:white;border:1px solid #ad7516;width:100%}
 #editor #confirm:disabled{cursor:not-allowed}
+
+#newCustomer{display:block;width:100%;color:#174565;border-color:#c6d6df;background:#f4f8fb}
+#editor .customerSearch input{background:#f5f8fb}
+#teamDialog .publishAll{width:100%;margin:6px 0}
+#teamDialog .customerCount{font-size:14px;line-height:1.5}

@@ -3,7 +3,7 @@ import {addSlips} from './slips.js';
 import {showRequests,closeRequests} from "./requests.js";
 import {showTeam,closeTeam} from './team.js';
 import {createClient} from '@supabase/supabase-js';
-import {list,enqueue,remove} from './queue.js';
+import {list,enqueue,remove,replacePending} from './queue.js';
 
 const client=createClient(FIELD_URL, FIELD_KEY, {
   auth:{storage:FIELD_TEST?sessionStorage:localStorage,storageKey:'solo-saha-172-session',detectSessionInUrl:false},
@@ -28,7 +28,7 @@ const errors={
   FIELD_PHOTO:'16 MB veya daha küçük bir JPEG, PNG ya da WebP fotoğraf seç.',
   FIELD_ACCESS:'Bu hesabın saha erişimi kapalı. Yöneticinle görüş.',
   FIELD_PROPOSAL:'Müşteri, şantiye ve yapılan işi kontrol et.',
-  FIELD_SITE_CHANGED:'Şantiye listesi değişti. Gönderim yapılmadı. Müşteriyi ve şantiyeyi güncel listeden kontrol et.',
+  FIELD_SITE_CHANGED:'Müşteri veya şantiye listesi değişti. Bildirim telefonda bekliyor. Seçimi kontrol et.',
   FIELD_MATCH:'Bu müşteriye bağlı bir şantiye seç.',
   FIELD_EXISTING_CUSTOMER:'Aynı isimde bir kayıt var. Müşteriyi ve varsa ana firmayı kontrol et.',
   FIELD_EXISTING_SITE:'Bu müşteride aynı adlı şantiye var. Kayıtlı şantiyeyi seç.',
@@ -162,7 +162,11 @@ function render(s){
     const item=text('article','');
     item.append(text('b','Telefonda bekliyor'),text('p',human(cmd.day)+' · '+(cmd.proposal?.site||a?.site||'Görev kapalı')+' · '+(fleet.find(v=>v.id===cmd.vehicle)?.label||'Aracı kontrol et')+' · '+fmt(cmd.quantity)+' '+(cmd.unit||'')));
     if(cmd.note)item.append(text('p',cmd.note));
-    if(s.problems.has(cmd.request))item.append(text('p',s.problems.get(cmd.request),'note'));
+    const problem=s.problems.get(cmd.request);
+    if(problem)item.append(text('p',errors[problem],'note'));
+    if(problem==='FIELD_SITE_CHANGED'&&cmd.proposal&&!manager){
+      item.append(button('Seçimi düzelt',()=>edit(s,{id:null,...cmd.proposal},null,'submit',cmd),'primary'));
+    }
     item.append(button('Gönderimi yeniden dene',()=>sync(s)),button('Cihazdaki kopyayı kaldır',async()=>{
       if(!confirm('Yalnız telefondaki bekleyen kopya silinecek. Sunucuya ulaşmış bildirimler korunur. Devam edilsin mi?'))return;
       await remove(s.uid,cmd);
@@ -229,7 +233,7 @@ async function sync(s){
         s.problems.delete(cmd.request);
       }catch(err){
         if(!errors[err.message]||err.message==='FIELD_ACCESS')throw err;
-        s.problems.set(cmd.request,explain(err));
+        s.problems.set(cmd.request,err.message);
       }
     }
     if(s.queue.length){
@@ -248,9 +252,9 @@ async function sync(s){
     if(s.again){s.again=false;void sync(s);}
   }
 }
-function edit(s,a,r,op){
+function edit(s,a,r,op,pending=null){
   const form=$('action'), q=form.elements.quantity, note=form.elements.note;
-  const sending=op==='submit', day=r?.day||s.data.today;
+  const sending=op==='submit', day=pending?.day||r?.day||s.data.today;
   const labels={submit:r?'Düzeltmeyi gönder':'Bildirimi gönder',accepted:'Bildirimi onayla',correct:'Düzeltme iste',rejected:'Bildirimi reddet'};
   $('title').textContent=$('confirm').textContent=labels[op];
   $('details').replaceChildren(text('p',human(day)+' · '+a.worker),text('b',a.site),text('p','Planlanan iş · '+a.activity));
@@ -261,12 +265,16 @@ function edit(s,a,r,op){
   $('resolutionFields').hidden=$('resolutionFields').disabled=!matching;
   const {party,place,activity,mode,customerId,siteId}=form.elements;
   party.value=a.customer||'';place.value=a.site||'';activity.value=a.activity||'';
-  const readSite=writing?setupProposal(s.data.siteChoices||[]):null;
+  const readSite=writing?setupProposal(s.data.siteChoices||[],s.data.customerChoices||[],!!pending):null;
   if(proposed){
     $('title').textContent=writing?'Yeni iş bildir':'Yeni işi incele';
     $('details').replaceChildren(text('p',human(day)+(r?' · '+a.worker:'')));
     if(!writing)$('details').append(text('b',a.customer+' · '+a.site),text('p',a.activity));
     if(matching)setupDirectory(s.data.directory,a);
+  }
+  if(pending){
+    $('title').textContent='Seçimi düzelt';
+    $('details').append(text('p','Önceki seçim · '+a.customer+' / '+a.site,'note'));
   }
   if(r)$('details').append(text('p',r.vehicle+' · '+fmt(r.quantity)+' '+r.unit+' · '+(r.feedback||r.note||'Açıklama yok'),'note'));
   const {vehicle,unit}=form.elements;
@@ -277,25 +285,25 @@ function edit(s,a,r,op){
       ||s.queue.some(x=>x.cmd.task===a.id&&x.day===day&&x.cmd.vehicle===v.id);
     if(proposed||!taken)vehicle.add(new Option(v.label,v.id));
   }
-  vehicle.value=r?.vehicle_id||'';
+  vehicle.value=pending?.vehicle||r?.vehicle_id||'';
   unit.replaceChildren(new Option('Birim seç',''),...['Sefer','Saat','Ton','Yevmiye'].map(u=>new Option(u,u)));
   const extra=s.data.reports.some(x=>x.task===a.id&&x.day===day)||s.queue.some(x=>x.cmd.task===a.id&&x.day===day);
-  unit.value=r?.unit||(proposed||extra?'':a.unit);
+  unit.value=pending?.unit||r?.unit||(proposed||extra?'':a.unit);
   $('number').hidden=!sending;
   unit.onchange=()=>$('number').firstChild.nodeValue='Bu araçla günlük toplam'+(unit.value?' ('+unit.value+')':'');
   unit.onchange();
   $('noteLabel').textContent=sending?'Not (isteğe bağlı)':op==='accepted'?'Yanıt (isteğe bağlı)':'Neden';
   note.required=!sending&&op!=='accepted';
-  note.value=sending?r?.note||'':'';
-  q.value=r?String(r.quantity).replace('.',','):'';
+  note.value=sending?pending?.note||r?.note||'':'';
+  q.value=(pending||r)?String((pending||r).quantity).replace('.',','):'';
   $('error').textContent='';
   $('confirm').disabled=false;
-  const cmd={op,request:crypto.randomUUID(),task:a.id,day,rev:r?.revision||0};
+  const cmd=pending?{...pending}:{op,request:crypto.randomUUID(),task:a.id,day,rev:r?.revision||0};
   if(r)cmd.report=r.id;
   form.onsubmit=async e=>{
     e.preventDefault();
     if(s!==current||$('confirm').disabled)return;
-    if(sending&&!r&&(day!==s.data.today||day!==localDay())){
+    if(sending&&!r&&!pending&&(day!==s.data.today||day!==localDay())){
       $('error').textContent='İşlem günü değişmiş olabilir. Saatini kontrol et ve sayfayı yenile.';
       return;
     }
@@ -328,7 +336,10 @@ function edit(s,a,r,op){
     $('confirm').disabled=true;
     if(matching)$('resolutionFields').disabled=true;
     try{
-      if(sending)await enqueue(s.uid,body);
+      if(pending){
+        await replacePending(s.uid,pending,body);
+        s.problems.delete(pending.request);
+      }else if(sending)await enqueue(s.uid,body);
       else await rpc(s,body);
       if(current===s&&form.onsubmit===submitWork)$('editor').close();
     }catch(err){

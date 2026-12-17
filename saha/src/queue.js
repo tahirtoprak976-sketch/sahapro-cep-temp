@@ -30,3 +30,19 @@ export const remove=(uid,cmd)=>transact(s=>{
   const read=s.get(id);
   read.onsuccess=()=>{if(read.result?.cmd.request===cmd.request)s.delete(id)};
 });
+
+// Only replace the exact local proposal. Reuse the request key to avoid a
+// second server-side record, even when another tab was online meanwhile.
+export const replacePending=(uid,before,after)=>transact(s=>{
+  const id=[uid,slot(before),before.day];
+  const read=s.get(id);
+  read.onsuccess=()=>{
+    if(!before.proposal||before.request!==after.request||before.day!==after.day||
+      JSON.stringify(read.result?.cmd)!==JSON.stringify(before)){
+      s.transaction.abort();
+      return;
+    }
+    s.delete(id);
+    s.add({uid,task:slot(after),day:after.day,cmd:after});
+  };
+});

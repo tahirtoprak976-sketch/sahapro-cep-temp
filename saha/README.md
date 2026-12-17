@@ -12,13 +12,18 @@ Giriş sayfası herkese açıktır. Yalnız yetkilendirilmiş cihazlar saha veri
 4. Doğruysa kutuyu işaretleyin ve işlemi onaylayın. Saha durumunu kabul etmek ve telefona işlemek iki ayrı adımdır. Saha'da daha önce onayladıklarınızı da inceleyebilirsiniz. İş bildirimi için fiyat bulunmazsa tutar boş kalır. Nakit müşterinin borcunu düşürür ve personelde bekler. Kasaya teslim ayrıdır. Avansı ancak fiilen ödediyseniz işleyin. İzin taslak olur. Fotoğraf için aynı günün ilgili kaydını seçin.
 5. **Yarım kaldı** görürseniz listeyi yenileyin ve ilk cihazda **Aktarımı kontrol et** düğmesine dokunun. Kayıt varsa yalnız eksik ek ve teyit gönderilir. Kaynak kimliğiyle tek cihaz hakkı ayrılır. Kesinti sırasında verileri temizlemeyin. İlk cihaz kaybolursa önce yerel yedeği ve Saha durumunu inceleyin. Otomatik kilit kaldırma yoktur. İşlenmiş bir bildirim yeni cihazda yeniden yazılmaz. Bu bağlantı tam SOLO yedeği değildir.
 
-## Personelin şantiye listesi
+## Personelin müşteri ve şantiye listesi
+
+1. Ekip yöneticisi **Ekibi ve görevleri yönet → Müşteri** üzerinden **Tüm müşterileri personele aç** ya da tek kartta **Personele aç** seçer. Onaydan sonra o anki adlar bağlı personele görünür. Sonradan eklenen yeni müşterileri ayrıca seçin. Fiyat, bakiye, iletişim ve tahsilat geçmişi bu listeye eklenmez.
+2. **Şantiye** sekmesinde yerleri ayrıca açın. Şantiye paylaşıldığında bağlı müşterinin adı da gösterilir. Bir müşteriyi gizlemek için açık şantiyelerini kapatın, müşteri bağımsız paylaşılmışsa **Personelden gizle** seçin. Eski bildirimler değişmez.
+3. **Yeni iş bildir** ekranında adı arayın ve sonuçlardan birini seçin. Benzer isimleri ve alt firmanın bağlı olduğu müşteriyi kontrol edin. Şantiye paylaşılmamışsa konumu yazın. Paylaşılmışsa listeden seçim gerekir. Yeni yer için **Listede yok · yeni şantiye öner**, yeni firma için **+ Yeni müşteri bildir** kullanın. Öneriler yönetici incelemesi bekler.
+4. Çevrimdışıyken yönetici listeyi değiştirirse sunucu güncelliğini kaybeden seçimi reddedebilir. Telefonda bekleyen bildirimde **Seçimi düzelt** ile bilgileri kontrol edip yeniden gönderin. Aynı istek numarası korunur.
 
 - **SOLO → Saha Gelen Kutusu → Listeleri paylaş** yalnız Ekip yönetici dizinini hazırlar. Müşteri seçmek tek başına şantiyelerini paylaşmaz.
 - Ekip yöneticisi **Ekibi ve görevleri yönet → Şantiye** bölümünden **Personele aç** veya **Tümünü personele aç** ile mevcut şantiyeleri seçer. Onayla birlikte kısa müşteri ve şantiye adları bütün bağlı çalışanlara görünür. Yeni eklenen şantiyeler ayrıca açılır. **Personelden gizle** ile sonraki liste güncellemelerinde seçim kaldırılır. Geçmiş bildirimler korunur.
 - Personel **Yeni iş bildir** ekranında müşteriyi ve ona bağlı şantiyeyi seçer. Yeni bir yer için listeden **Listede yok · yeni şantiye öner** seçilir ve adı yazılır. Listede müşterisi olmayan kişi müşteri ve konum adını yazar. Bunların tümü yönetici incelemesini bekler.
 - **İncele** sırasında seçili müşterinin Ekip'te şantiyesi yoksa var olan kartı SOLO'dan paylaşın, yenileyin ve yeniden açın. Gerçekten yeni bir yer için **Yeni şantiye öner** ile müşteriyi koruyun ve bildirimi ayrıca onaylayın. SOLO'ya aktarımda kayıtlı kartı seçin veya gerekiyorsa yeni kartı oluşturun.
-- Yeni sürüm gönderiminde liste değişirse bildirim cihazda bekler. Listeyi yenileyin, sunucuda gönderim olmadığını kontrol edin, bekleyen kaydın bilgilerini koruyarak güncel seçimi yapın. Eski sürüm kuyrukları da yönetici incelemesine gider.
+- Eski sürüm kuyrukları da yönetici incelemesine gider.
 
 ## Yönetici
 
@@ -77,4 +82,4 @@ Yerel testler geçici hesaplar ve PGlite kullanır. Ekran görüntüleri dist/ev
 - İmzalı görüntü kişisel veri içerir. Yalnız ilgili kişiye gönderin. İş fişi miktar teyididir. Mali belge, güvenli elektronik imza veya ödeme belgesi olarak kullanmayın. Yönetici imzalı görseli, müşteri, araç ve miktarı incelemelidir. SOLO onayında fişler tek işin eklerine alınır. PDF tekrarları Ekip’teki kayıt üzerinden açılır.
 - Kurulumda yalnız Ekip projesinde bridge.sql sonrasında db/operations175.sql uygulanır. İki mevcut fonksiyon değişir. Tablo ve eski kayıtlar yeniden yazılmaz. Önce yöneticinin SOLO ve Ekip ekranlarını güncelleyin. Eski oturumlardan yeni hizmet bildirimlerini işlemeyin.
 
-Ekip kurulumu için `db/operations175.sql` sonrasında `db/sites176.sql` uygulayın. Görünürlük kararları mevcut yönetim günlüğünde tutulur. Hiçbir eski şantiye kendiliğinden personele açılmaz.
+Ekip kurulumu için `db/operations175.sql` sonrasında `db/sites176.sql` ve `db/customers177.sql` sırasıyla uygulanır. Görünürlük kararları mevcut yönetim günlüğünde tutulur. Hiçbir eski şantiye kendiliğinden personele açılmaz.
