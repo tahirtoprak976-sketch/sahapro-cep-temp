@@ -1,5 +1,5 @@
 // No restore, network, mutable database or storage API.
-import {APP_ID,ENTITY_STORES,SCHEMA_VERSION,stableStringify,mergePreview} from './core.js';
+import {APP_ID,ENTITY_STORES,SCHEMA_VERSION,stableStringify,mergePreview,auditFormatOnly} from './core.js';
 import {decodeBackup,backupKind,MAX_BACKUP_FILE} from './backup-crypt.js';
 const names={work_records:'Saha işi',fuel_records:'Yakıt',fuel_tank_movements:'Tank hareketi',customers:'Müşteri',vehicles:'Araç',personnel:'Personel',hakedis:'Hakediş',slips:'Fiş',cash_records:'Kasa',expense_records:'Gider',documents:'Belge',sites:'Şantiye',audit_log:'İşlem geçmişi',cari_movements:'Cari',price_book:'Fiyat kartı',attachments:'Ek',aliases:'Diğer adlar'};
 const label=k=>names[k]||k;
@@ -56,7 +56,7 @@ export function inspectRows(phone,backup=null){
    const kind=stableStringify(plain(current))===stableStringify(r)?'format':'content';
    const allow=['work_records','fuel_records','cash_records','expense_records','hakedis','slips','vehicles'].includes(k);
    const date=String(current.date||current.created_at||'').slice(0,10);
-   changes.push({store:k,n,b:index.get(r.id).n,kind,date:allow&&/^\d{4}-\d\d-\d\d$/.test(date)?date:'',fields:fields(r,current,allow)});
+   changes.push({auditOnly:kind==='format'&&auditFormatOnly(k,current,r),store:k,n,b:index.get(r.id).n,kind,date:allow&&/^\d{4}-\d\d-\d\d$/.test(date)?date:'',fields:fields(r,current,allow)});
    summary[kind]++
   }
   for(const {id} of preview.new){summary.backupOnly++;single.push({store:k,side:'Yalnız yedekte',n:index.get(id).n})}
@@ -104,9 +104,11 @@ function choice(parent,title,items,fn){
 export function report(host,results,files,hasBackup){
  const {changes,single,summary:s}=results,seen=new Set();
  const grid=put(host,'div','','bh-grid');
- for(const [txt,num] of [['Çakışma',changes.length],['Aynı',s.same],['Biçim farkı',s.format],['İçerik farkı',s.content]]){
+ for(const [txt,num] of [['Çakışma',changes.filter(r=>!r.auditOnly).length],['Aynı',s.same],['Biçim farkı',s.format],['İçerik farkı',s.content]]){
   const cell=put(grid,'div',txt);put(cell,'b',num.toLocaleString('tr-TR'))
  }
+ const auditCount=changes.filter(r=>r.auditOnly).length;
+ if(auditCount)put(host,'p',auditCount+' işlem geçmişi satırında yalnızca tanımsız entity_id veya after.blob alanı eksik. Bu satırlar biçim listesinde gösterilir ve çakışma sayısına girmez.');
  put(host,'p',hasBackup?'Sıralar her kayıt türünde 1’den başlar. Biçim farkında JSON çıktıları aynı kalır.':'Telefon kayıtlarının bellekte yedeğe dönüşümü. Bu tarama geçmişteki yedekle karşılaştırma yapmaz.');
  put(host,'p',files.drafts+' PDF taslak dosyası tam yedeğin dışında. '+files.count+' kayıtlı ek.'+(files.same===null?'':' '+files.same+' ek aynı.'),'bh-info');
  if(files.issues.length||single.length){

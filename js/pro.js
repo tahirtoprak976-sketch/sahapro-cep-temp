@@ -1875,8 +1875,9 @@ async function backupPanel(ctx) {
             " yeni / " +
             p.same +
             " aynı / " +
-            p.conflicts +
+            (p.conflicts - p.auditFormats) +
             " çakışma / " +
+            (p.auditFormats ? p.auditFormats + " işlem geçmişi biçim farkı / " : "") +
             p.attachments +
             " ek",
         ) +
