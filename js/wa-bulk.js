@@ -69,12 +69,12 @@ export async function screen(ctx) {
   const render = () => {
     const sum = qs("[data-sum]", root), list = qs("[data-list]", root);
     if (!src) { sum.innerHTML = ""; list.innerHTML = ""; return; }
-    const { plan, skippedDone, skippedChatter } = core.planDays(src.msgs, { done, from });
+    const { plan, skippedDone, skippedChatter, skippedField } = core.planDays(src.msgs, { done, from });
     const omitted = src.msgs.filter((m) => m.omitted && !done[m.key]).length;
     const missing = plan.reduce((n, p) => n + p.msgs.reduce((k, m) => k + m.files.filter((f) => src.zip && !src.mediaNames.has(f)).length, 0), 0);
     const nMsg = plan.reduce((n, p) => n + p.msgs.length, 0), nPh = plan.reduce((n, p) => n + p.photos, 0);
     sum.innerHTML = `<div class="card"><div class="row between"><b>${nMsg} yeni mesaj · ${new Set(plan.map((p) => p.date)).size} gün${nPh ? ` · ${nPh} fotoğraf/ses` : ""}</b></div>
-      <div class="muted tiny" style="margin-top:4px">${skippedDone ? `${skippedDone} mesaj daha önce işlendi, atlandı · ` : ""}${skippedChatter ? `${skippedChatter} kısa sohbet ("tamam", "👍") atlandı` : ""}</div>
+      <div class="muted tiny" style="margin-top:4px">${skippedDone ? `${skippedDone} mesaj daha önce işlendi, atlandı · ` : ""}${skippedChatter ? `${skippedChatter} kısa sohbet ("tamam", "👍") atlandı · ` : ""}${skippedField ? `${skippedField} SAHAPRO Ekip bilgilendirmesi kayıt oluşturulmadan ayrıldı` : ""}</div>
       ${omitted && !src.zip ? `<div class="tiny" style="color:#b9770e;margin-top:4px">⚠ ${omitted} mesajın fotoğrafı dosyada yok (medyasız dışa aktarım). Fişler gerekiyorsa "Medya dahil et" ile tekrar dışa aktarın.</div>` : ""}
       ${missing ? `<div class="tiny" style="color:#b9770e;margin-top:4px">⚠ ${missing} fotoğraf ZIP içinde bulunamadı.</div>` : ""}
       ${plan.length ? `<button class="btn sm ghost" style="margin-top:6px" data-alldone>Hepsini işlendi say (göndermeden)</button>` : ""}</div>`;
@@ -84,7 +84,7 @@ export async function screen(ctx) {
         <div class="muted tiny">${esc(p.senders.join(", "))}</div>
         <div class="tiny" style="white-space:pre-wrap;margin:6px 0;max-height:7.5em;overflow:hidden;background:var(--bg2);border-radius:8px;padding:6px 8px">${esc(p.msgs.slice(0, 6).map((m) => `${m.time} ${m.sender}: ${m.text || (m.files.length ? "📷" : "")}`).join("\n"))}${p.msgs.length > 6 ? "\n…" : ""}</div>
         <div class="row" style="gap:6px"><button class="btn primary sm grow" data-go-ai="${i}">🤖 Asistanda işle</button><button class="btn sm" data-skip="${i}">✓ İşlendi say</button></div>
-      </div>`).join("") : notice("ok", "Yeni mesaj yok — hepsi işlenmiş. Yarın grubu yeniden dışa aktarın.");
+      </div>`).join("") : notice("ok", skippedField ? "Aktarılacak yeni mesaj yok. Ekip bildirimleri için Saha Gelen Kutusu’nu kontrol edin." : "Yeni mesaj yok — hepsi işlenmiş. Yarın grubu yeniden dışa aktarın.");
     qs("[data-alldone]", root)?.addEventListener("click", async () => {
       if (!(await confirmDialog("Hepsi işlendi sayılsın mı?", `${nMsg} mesaj asistana gönderilmeden "işlendi" işaretlenecek. Bir daha listede çıkmaz.`, "İşlendi say"))) return;
       done = core.markDone(done, plan.flatMap((p) => p.msgs), today);

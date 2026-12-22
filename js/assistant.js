@@ -1,3 +1,4 @@
+import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt,clearCollectionReceiptDraft} from './collection-receipt-ui.js';
 import {prepareCollectionReceipt} from './collection-receipt-core.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
@@ -390,6 +391,7 @@ export async function screen(ctx) {
     let chatTurn=null,chatFinished=false;
     const finishChat=async result=>{if(!chatTurn)return true;const ok=await conversation.finish(chatTurn,result);chatFinished=true;return ok;};
     try {
+    try{assertNotFieldShare(msgEl.value);}catch(e){return toast(e.message,'err');}
     if (attachmentError) return toast(attachmentError, "err");
     try { files = await Promise.all(files.map(prepareInput)); }
     catch (error) { attachmentError = error.message; return toast(attachmentError, "err"); }

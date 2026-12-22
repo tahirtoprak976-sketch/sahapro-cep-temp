@@ -98,3 +98,26 @@ Ekip kurulumu için `db/operations175.sql` sonrasında `db/sites176.sql` ve `db/
 - Vinç seferinde eşleşen mazot anlaşması için uygulama kararını açıkça verin. Araç, tür veya vinç işine özgü tarife bulunmazsa genel sefer/adet tarifesi uygulanmaz. Şantiye sözleşmesinde dahil veya ek iş seçimini kontrol edin.
 
 **Dağıtım sırası** — Mevcut Ekip ortamında önce kurulu işlevleri ve yedeği doğrulayın. Yalnız Ekip için customers177 sonrasında db/work_cash179.sql bir kez uygulanır. Komut önceki birim denetimlerini bulamazsa işlem geri alınır. Eski kurulum betiklerini tekrar çalıştırmayın. Ardından SOLO ve Ekip statik dosyalarını aynı sürümde yayınlayın. SOLO IndexedDB şeması 8 olarak kalır. Geri dönüşte ek alanları veya nakit geçmişini silmeyin. Eski istemcide bağlı tahsilat aktarımı engellenir.
+
+## Ekip iş bildirimini WhatsApp grubunda paylaşma (pilot)
+
+Sunucuya ulaşmış ve onay bekleyen veya Ekip’te onaylanan kendi iş kartında **WhatsApp’ta paylaş** seçilir. Telefonun paylaşım ekranından yalnız işletmenin yetkili iş grubunu seçip gönderilir. Gönderildiği veya teslim edildiği SAHAPRO tarafından doğrulanamaz. Paylaşım desteklenmezse **Metni kopyala** ile WhatsApp'a yapıştırılır. Kayıt, onay ve finans durumu değişmez.
+
+Mesajdaki [SAHAPRO-EKIP-BILGI] işaretini ve kayıt numarasını silmeyin; yeni iş veya masraf eklemeyin. Düzeltmenin ardından aynı kayıt numarasıyla güncel miktarı paylaşın. Telefonda bekleyen, düzeltme istenen ve reddedilen işlerin paylaşım düğmesi yoktur. Firma yalnız mevcut bilgilerden kesin olarak belirlenirse paylaşılır. Fiyat, nakit, iç not, müşteri imzası, fotoğraf, oturum ve erişim kodu gönderilmez.
+
+SOLO WhatsApp Grubu toplu işleme ekranında bu işaretli mesajlar ayrı sayılır ve asistana iletilmez; normal mesajlar işlenmeye devam eder. İşaretli bir metin elle asistana yapıştırılırsa kayıt taslağı engellenir. Ekip kaydını Saha Gelen Kutusu'ndan inceleyin; bekleyen kayıtlar yeni iş olarak tekrar açılmamalı. İşareti kaldırılmış veya manuel tekrar yazılmış mesajı yine yönetici kontrol etmelidir.
+
+### Bir haftalık kontrollü pilot — iki çalışan
+
+Yayın onayı ve yeni adayın testleri tamamlanmadan gerçek personele yeni erişim verme. Pilot boyunca bir şoför ve bir operatör; diğer çalışanlar mevcut WhatsApp düzeninde kalır. Yetkili iş grubunu personel kendisi seçer; paylaşım otomatik gerçekleşmez, teslim teyidi yoktur. İşaretli Ekip kopyaları tekrar ayrıştırılmaz. İşaret kaldırılmış ya da elle aynı iş yazılmışsa yönetici tarih, araç, şantiye, faaliyet, miktar ve kaynak kimliğini karşılaştırır.
+
+| Zaman | İşlem |
+| --- | --- |
+| Sabah | Yönetici görev, araç ve gereken müşteri/şantiye seçimlerini kontrol eder. |
+| İş bitince | Personel doğru görev/araç ve günlük toplamı bildirir; bağlantı varsa onay bekliyor durumundan WhatsApp grubuna paylaşır. |
+| Ağ yoksa | Açık oturumda normal iş telefonda bekler. İnternet gelince listeyi kontrol et, aynı işi tekrar girme. Nakit, mazot, masraf, fotoğraf/imza, diğer talepler ve ilk oturum için ağ gerekir. |
+| Gün sonu | Yönetici bekleyen, düzeltme, ret ve onaylı işleri gözden geçirir; WhatsApp kopyalarıyla kaynak kimliği ve sefer/saat/yevmiye toplamını karşılaştırır. |
+| SOLO | Saha Gelen Kutusu'ndan onaylı iş eşleştirilip bir kez aktarılır. Nakit ve diğer bildirimler ayrı incelenir; nakit fiilî teslimi, fiyat, cari, hakediş ve kasa yönetici kontrolündedir. |
+| 7. gün | Her Ekip işinin kaynak kimliğine göre mutabakatı; mükerrer, kayıp iş veya yetkisiz görünüm sıfır olmalı. Başarısızlıkta pilot durur, kayıtlar korunur. |
+
+Personel kısa talimat: İşini Ekip'e yaz; aynı işi WhatsApp'ta elle yeniden yazma. İş kartının WhatsApp düğmesinden yalnız yetkili gruba gönder, işaret ve numarayı silme. Yanlışsa yöneticiye bildir, yeni iş açma; düzeltme sonrası aynı kayıt numarasıyla güncel miktarı paylaş. Telefonda bekliyorsa bağlantı gelene kadar yeniden kayıt açma. Çevrimdışı verilen iş bildirimi başka telefonda görünmez; tarayıcı verilerini temizleme. Gerçek ücret, fiyat, müşteri bakiyesi, erişim kodu ve kişisel bilgileri gruba yazma.

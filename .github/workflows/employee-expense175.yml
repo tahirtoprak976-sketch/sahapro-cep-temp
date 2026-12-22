@@ -40,5 +40,6 @@ jobs:
           /tmp/employee175-env/bin/python tools/e2e/employee_expense175.py --artifacts /tmp/employee175-browser
           /tmp/employee175-env/bin/python tools/e2e/contract_personal_expense139.py http://127.0.0.1:8877/ --artifacts /tmp/employee175-legacy
           /tmp/employee175-env/bin/python tools/e2e/upgrade_employee_expense175.py --source-root . --artifacts /tmp/employee175-upgrade
+          /tmp/employee175-env/bin/python tools/e2e/upgrade_employee_expense175.py --source-root . --baseline-ref aceed692e33386ad4f45c8c3d2ef02079d6cfd56 --baseline-version 3.10.74 --artifacts /tmp/employee175-upgrade-v31074
       - name: Tests must not rewrite application sources
         run: git diff --exit-code
