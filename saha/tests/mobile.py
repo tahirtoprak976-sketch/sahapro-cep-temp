@@ -67,6 +67,34 @@ try:
         a.click('#confirm')
         has(boss,'4 Sefer')
         has(a,'Onay bekliyor')
+        # Only the worker's server-confirmed job may open native share.
+        a.evaluate('''() => {
+          window.TEST_SHARED=[];
+          Object.defineProperty(navigator,'share',{configurable:true,value:async x=>window.TEST_SHARED.push(x.text)});
+          Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+        }''')
+        click(a,'WhatsApp’ta paylaş')
+        shared=a.evaluate('window.TEST_SHARED[0]')
+        assert '[SAHAPRO-EKIP-BILGI]' in shared and '4 Sefer' in shared and 'Son sefer depo teslimi' not in shared
+        assert 'EKP-' in shared
+        assert not b.get_by_role('button',name='WhatsApp’ta paylaş').count()
+        assert not boss.get_by_role('button',name='WhatsApp’ta paylaş').count()
+        # A cancelled share does not mutate the job or imply delivery.
+        a.evaluate("""() => Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('TEST cancel','AbortError')}})""")
+        click(a,'WhatsApp’ta paylaş')
+        has(a,'Paylaşım tamamlanmadı. İş bildirimin değişmedi.')
+        assert a.evaluate('window.TEST_SHARED.length')==1
+        # Explicit clipboard fallback and share when native API is unavailable.
+        a.evaluate("""() => {
+          Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
+          Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.TEST_COPIED=text}}});
+        }""")
+        click(a,'Metni kopyala')
+        assert a.evaluate('window.TEST_COPIED')==shared
+        a.evaluate('window.TEST_COPIED=null')
+        click(a,'WhatsApp’ta paylaş')
+        assert a.evaluate('window.TEST_COPIED')==shared
+        a.evaluate("delete navigator.share;delete navigator.canShare;delete navigator.clipboard")
         assert '4 Sefer' not in b.inner_text('body')
         has(boss,'1 / 2')
         shot(boss,'02-inceleme')
@@ -76,6 +104,7 @@ try:
         boss.fill('[name=note]','Depo teslimi dahil toplamı teyit et.')
         boss.click('#confirm')
         has(a,'Depo teslimi dahil toplamı teyit et.')
+        assert not a.get_by_role('button',name='WhatsApp’ta paylaş').count()
         shot(a,'03-duzeltme')
         click(a,'Bildirimi düzelt')
         a.fill('[name=quantity]','5')
@@ -84,6 +113,16 @@ try:
         click(boss,'Onayla')
         boss.click('#confirm')
         has(a,'Onaylandı')
+        a.evaluate('''() => {
+          Object.defineProperty(navigator,'share',{configurable:true,value:async x=>window.TEST_SHARED.push(x.text)});
+          Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+        }''')
+        click(a,'WhatsApp’ta paylaş')
+        corrected=a.evaluate('window.TEST_SHARED[1]')
+        assert '5 Sefer' in corrected and 'Ekip’te onaylandı' in corrected
+        assert next(x for x in shared.splitlines() if x.startswith('Kayıt:'))==next(x for x in corrected.splitlines() if x.startswith('Kayıt:'))
+        assert 'Son sefer depo teslimi' not in corrected and 'Depo teslimi dahil toplamı teyit et.' not in corrected
+        a.evaluate("delete navigator.share;delete navigator.canShare")
         shot(a,'04-onay')
         print('PASS · sign-in scope, real-time hints, review, correction and acceptance',flush=True)
         b.evaluate('async()=>await navigator.serviceWorker.ready')
@@ -94,6 +133,7 @@ try:
         b.fill('[name=quantity]','7,5')
         b.click('#confirm')
         has(b,'Telefonda bekliyor')
+        assert not b.get_by_role('button',name='WhatsApp’ta paylaş').count()
         shot(b,'05-cevrimdisi')
         assert '7,5 Saat' not in boss.inner_text('body')
         b.reload()
@@ -107,6 +147,7 @@ try:
         boss.fill('[name=note]','Görev başka güne ait.')
         boss.click('#confirm')
         has(b,'Görev başka güne ait.')
+        assert not b.get_by_role('button',name='WhatsApp’ta paylaş').count()
         has(boss,'2 / 2')
         shot(boss,'06-sonuc')
         click(b,'Başka araçla iş bildir')

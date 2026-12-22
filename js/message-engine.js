@@ -1,3 +1,4 @@
+import {isFieldShare,FIELD_SHARE_NOTICE} from './field-whatsapp-share.js';
 import {isPhysicalWork} from './work-role.js';
 // Evidence-led local parser. Raw UTF-16 offsets, explicit uncertainty, no writes.
 import { normKey, todayStr } from "./core.js";
@@ -711,6 +712,11 @@ function targetCandidates(message, d, notices, cards) {
     }));
 }
 export function analyzeMessage(message, d) {
+  if(isFieldShare(message.text))return {
+    schemaVersion:ENGINE_VERSION,raw:String(message.text),tokens:[],intents:[],rows:[],distribution:null,targetCandidates:[],
+    notices:[{type:'field_share',blocking:true,text:FIELD_SHARE_NOTICE,span:{start:0,end:String(message.text).length}}],
+    blocking:true
+  };
   if (String(message.text || "").length > 20000)
     return {
       schemaVersion: ENGINE_VERSION,
