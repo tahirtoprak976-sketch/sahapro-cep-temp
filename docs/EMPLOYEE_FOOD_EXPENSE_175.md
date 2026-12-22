@@ -1,6 +1,7 @@
 # Personelin ödediği yemek gideri aktarımı
 
-Durum: taslak PR; canlıya yayın veya gerçek gider kaydı yapılmadı.
+Durum: PR #350 için kullanıcı yayın onayı verdi; yayın öncesi CI kontrolü.
+Canlı gider kaydı henüz yapılmadı.
 Temel: `05925f80375b255437c4cc1d5e2416e47cf78a0d` (SOLO 3.10.73).
 Aday: SOLO 3.10.74, şema 8. Ana SAHAPRO ve merkezi eşitleme değişmez.
 
@@ -82,6 +83,11 @@ ve fiziksel Android testi yapılmadı; model/API isteği sayısı sıfırdır.
   3.10.74'e gerçek güncelleme; işletme kayıtları, metadata, taslaklar ve ek
   dosya baytları birebir korundu. Şema 8 ve çevrimdışı açılış doğrulandı.
 - CI: `employee-expense175.yml` bu kontrolleri sentetik verilerle tekrarlar.
+- İlk CI turunda yemek gideri, asistan dekontu, faturalı iş ve finans kapıları
+  geçti. Eski PDF/çok müşterili nakliye yükseltmelerinde yalnız hedef sürüm
+  ve önbellek adı 3.10.73’e sabit kaldığı için iki kapı durdu. Bu iki testte
+  hedef 3.10.74/aday önbelleğe taşındı; tüm kayıt/ek/taslak değişmezliği
+  assertion’ları ve finans kontrolleri aynen korundu.
 
 ## Canlı tamamlama
 
