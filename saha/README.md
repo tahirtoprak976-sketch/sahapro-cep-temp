@@ -98,3 +98,11 @@ Ekip kurulumu için `db/operations175.sql` sonrasında `db/sites176.sql` ve `db/
 - Vinç seferinde eşleşen mazot anlaşması için uygulama kararını açıkça verin. Araç, tür veya vinç işine özgü tarife bulunmazsa genel sefer/adet tarifesi uygulanmaz. Şantiye sözleşmesinde dahil veya ek iş seçimini kontrol edin.
 
 **Dağıtım sırası** — Mevcut Ekip ortamında önce kurulu işlevleri ve yedeği doğrulayın. Yalnız Ekip için customers177 sonrasında db/work_cash179.sql bir kez uygulanır. Komut önceki birim denetimlerini bulamazsa işlem geri alınır. Eski kurulum betiklerini tekrar çalıştırmayın. Ardından SOLO ve Ekip statik dosyalarını aynı sürümde yayınlayın. SOLO IndexedDB şeması 8 olarak kalır. Geri dönüşte ek alanları veya nakit geçmişini silmeyin. Eski istemcide bağlı tahsilat aktarımı engellenir.
+
+## Ekip iş bildirimini WhatsApp grubunda paylaşma (pilot)
+
+Sunucuya ulaşmış ve onay bekleyen veya Ekip’te onaylanan kendi iş kartında **WhatsApp’ta paylaş** seçilir. Telefonun paylaşım ekranından yalnız işletmenin yetkili iş grubunu seçip gönderilir. Gönderildiği veya teslim edildiği SAHAPRO tarafından doğrulanamaz. Paylaşım desteklenmezse **Metni kopyala** ile WhatsApp'a yapıştırılır. Kayıt, onay ve finans durumu değişmez.
+
+Mesajdaki [SAHAPRO-EKIP-BILGI] işaretini ve kayıt numarasını silmeyin; yeni iş veya masraf eklemeyin. Düzeltmenin ardından aynı kayıt numarasıyla güncel miktarı paylaşın. Telefonda bekleyen, düzeltme istenen ve reddedilen işlerin paylaşım düğmesi yoktur. Firma yalnız mevcut bilgilerden kesin olarak belirlenirse paylaşılır. Fiyat, nakit, iç not, müşteri imzası, fotoğraf, oturum ve erişim kodu gönderilmez.
+
+SOLO WhatsApp Grubu toplu işleme ekranında bu işaretli mesajlar ayrı sayılır ve asistana iletilmez; normal mesajlar işlenmeye devam eder. İşaretli bir metin elle asistana yapıştırılırsa kayıt taslağı engellenir. Ekip kaydını Saha Gelen Kutusu'ndan inceleyin; bekleyen kayıtlar yeni iş olarak tekrar açılmamalı. İşareti kaldırılmış veya manuel tekrar yazılmış mesajı yine yönetici kontrol etmelidir.

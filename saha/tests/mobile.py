@@ -67,6 +67,19 @@ try:
         a.click('#confirm')
         has(boss,'4 Sefer')
         has(a,'Onay bekliyor')
+        # Only the worker's server-confirmed job may open native share.
+        a.evaluate('''() => {
+          window.TEST_SHARED=[];
+          Object.defineProperty(navigator,'share',{configurable:true,value:async x=>window.TEST_SHARED.push(x.text)});
+          Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+        }''')
+        click(a,'WhatsApp’ta paylaş')
+        shared=a.evaluate('window.TEST_SHARED[0]')
+        assert '[SAHAPRO-EKIP-BILGI]' in shared and '4 Sefer' in shared and 'Son sefer depo teslimi' not in shared
+        assert 'EKP-' in shared
+        assert not b.get_by_role('button',name='WhatsApp’ta paylaş').count()
+        assert not boss.get_by_role('button',name='WhatsApp’ta paylaş').count()
+        a.evaluate("delete navigator.share;delete navigator.canShare")
         assert '4 Sefer' not in b.inner_text('body')
         has(boss,'1 / 2')
         shot(boss,'02-inceleme')
@@ -76,6 +89,7 @@ try:
         boss.fill('[name=note]','Depo teslimi dahil toplamı teyit et.')
         boss.click('#confirm')
         has(a,'Depo teslimi dahil toplamı teyit et.')
+        assert not a.get_by_role('button',name='WhatsApp’ta paylaş').count()
         shot(a,'03-duzeltme')
         click(a,'Bildirimi düzelt')
         a.fill('[name=quantity]','5')

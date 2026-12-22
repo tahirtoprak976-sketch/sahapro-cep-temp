@@ -105,3 +105,5 @@ fieldset[name=cashBox]{border-top:1px solid #c8d4df;padding:12px 0}
 fieldset[name=cashBox] legend{font-weight:750;padding-right:8px}
 .choices label{display:flex;gap:5px;justify-content:center;align-items:center;margin:4px 0}
 .choices input[type=radio]{width:17px;min-height:17px;margin:0;accent-color:#ffb134}
+
+button.waShare{background:#167844;color:white;font-size:15px}

@@ -1,4 +1,5 @@
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
+import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {validatePlan,validateExtras} from './assistant-core.js';
 import {analyzeMessage} from './message-engine.js';
 import {foldTr} from './parser.js';
@@ -64,6 +65,7 @@ function contextFor(row,block,contexts){
  return candidates.find(x=>x.date===row.date)||candidates[0]||contexts[0];
 }
 export function offlinePlan(raw,{d,today,rules=''}){
+ assertNotFieldShare(raw);
  if(typeof raw!=='string'||!raw.trim())return null;
  if(raw.length>500000)throw Error('Mesaj çok uzun; daha küçük parçalar halinde ayrıştırın.');
  const result=validatePlan(empty(),{d,message:'',today,rules});Object.assign(result,validateExtras({},{d,message:'',today,rules}));

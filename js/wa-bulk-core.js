@@ -2,6 +2,8 @@
 // daha önce işlenenler atlanır, kalanlar gün gün (ve en çok 8 fotoğraflık parçalar halinde) asistana hazırlanır.
 // Her gece aynı grubu yeniden dışa aktarmak yeter: yalnız yeni mesajlar gelir.
 
+import {isFieldShare} from './field-whatsapp-share.js';
+
 // Başlık: "15.10.2026 21:09 - Ali: ..." (Android) · "[15.10.2026 21:09:33] Ali: ..." (iPhone) · "15/10/2026, 21:09 - ..."
 const HEAD = /^‎?\[?(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})[,\s]+(\d{1,2}[:.]\d{2})(?:[:.]\d{2})?\]?\s*(?:-\s*)?(.*)$/;
 const ATTACH = [
@@ -57,9 +59,10 @@ export function isChatter(m) {
 // Günlere ayır, işlenmişleri ve boş sohbeti at; her gün en çok maxPhotos fotoğraf / maxChars karakterlik parçalar
 export function planDays(msgs, { done = {}, from = "", maxPhotos = 8, maxChars = 7000 } = {}) {
   const days = new Map();
-  let skippedDone = 0, skippedChatter = 0;
+  let skippedDone = 0, skippedChatter = 0, skippedField = 0;
   for (const m of msgs) {
     if (from && m.date < from) continue;
+    if (isFieldShare(m.text)) { skippedField++; continue; }
     if (done[m.key]) { skippedDone++; continue; }
     if (isChatter(m)) { skippedChatter++; continue; }
     if (!days.has(m.date)) days.set(m.date, []);
@@ -77,7 +80,7 @@ export function planDays(msgs, { done = {}, from = "", maxPhotos = 8, maxChars =
     }
     parts.forEach((p, i) => plan.push({ id: `${date}#${i + 1}`, date, part: i + 1, parts: parts.length, msgs: p.msgs, photos: p.media, senders: [...new Set(p.msgs.map((m) => m.sender))], text: p.msgs.map(formatLine).join("\n") }));
   }
-  return { plan, skippedDone, skippedChatter };
+  return { plan, skippedDone, skippedChatter, skippedField };
 }
 
 export function formatLine(m) {

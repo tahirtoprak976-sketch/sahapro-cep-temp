@@ -1,3 +1,4 @@
+import {isFieldShare} from './field-whatsapp-share.js';
 // SAHAPRO SOLO — WhatsApp ayrıştırıcı + alias motoru + sesli taslak
 // Kurallar: sahapro-whatsapp-parser / sahapro-domain skill'leri.
 // Parser asla fiyat üretmez, bilinmeyeni uydurmaz, belirsizde kontrol_gerekli=true.
@@ -142,6 +143,7 @@ const WA_LINE =
   /^\[?(\d{1,2}:\d{2})(?:[,\s]+(\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}))?\]?\s*([^:]{2,25}):\s*(.+)$/;
 
 export function parseWhatsApp(raw, ctx) {
+  if(isFieldShare(raw))return [];
   // ctx: { vehicles, customers, sites, personnel, aliasIdx, defaultDate }
   const out = [];
   const lines = String(raw || "")
