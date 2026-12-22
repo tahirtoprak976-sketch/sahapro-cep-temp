@@ -1,0 +1,44 @@
+name: Employee-paid food expense integrity
+on:
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'sw.js'
+      - 'tests/**'
+      - 'tools/e2e/employee_expense175.py'
+      - 'tools/e2e/upgrade_employee_expense175.py'
+      - '.github/workflows/employee-expense175.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    container: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Trust checked-out repository
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Complete Node regression suite
+        run: node --test tests/*.test.mjs
+      - name: Browser dependencies
+        run: |
+          apt-get update
+          apt-get install -y chromium python3-venv
+          python3 -m venv /tmp/employee175-env
+          /tmp/employee175-env/bin/pip install playwright==1.62.0 Pillow==12.0.0
+      - name: Synthetic employee claim, legacy review and schema8 upgrade
+        shell: bash
+        run: |
+          python3 -m http.server 8877 --bind 127.0.0.1 >/tmp/employee175-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          /tmp/employee175-env/bin/python tools/e2e/employee_expense175.py --artifacts /tmp/employee175-browser
+          /tmp/employee175-env/bin/python tools/e2e/contract_personal_expense139.py http://127.0.0.1:8877/ --artifacts /tmp/employee175-legacy
+          /tmp/employee175-env/bin/python tools/e2e/upgrade_employee_expense175.py --source-root . --artifacts /tmp/employee175-upgrade
+      - name: Tests must not rewrite application sources
+        run: git diff --exit-code

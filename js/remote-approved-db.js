@@ -1,3 +1,5 @@
+import {EMPLOYEE_EXPENSE_FORMAT} from './employee-expense-core.js';
+import {commitEmployeeExpense} from './employee-expense-db.js';
 import {REMOTE_BILLING_FORMAT} from './remote-work-billing-core.js';
 import {commitRemoteBilling} from './remote-work-billing-db.js';
 import {INVOICED_WORK_FORMAT} from './invoiced-work-core.js';
@@ -34,7 +36,7 @@ export async function remoteAuthority(){const [a,consent]=await Promise.all([get
 export const remoteReceiptKey=(channel,id)=>'remote-approved:'+channel+':'+id;
 export async function commitApprovedPacket(value,channel,{canWrite=()=>true}={}){
  if(!REMOTE_ID.test(channel)||!canWrite())throw Error('Bağlantı veya oturum uygun değil');
- const p=readApprovedPacket(value);if(p.format===REMOTE_BILLING_FORMAT)return commitRemoteBilling(p,channel,{canWrite});if(p.format===INVOICED_WORK_FORMAT)return commitInvoicedWork(p,channel,{canWrite});if(p.format===FUEL_DELIVERY_FORMAT)return stageFuelDelivery(p,channel,{canWrite});if(p.format===BARTER_FORMAT)return commitBarterPacket(p,channel,{canWrite});if(p.format===COST_REVIEW_FORMAT)return stageCostReview(p,channel,{canWrite});if(isPersonalExpenseFormat(p.format))return stagePersonalExpense(p,channel,{canWrite});if(p.format===PAID_WORK_FORMAT)return stagePaidWork(p,channel,{canWrite});if(isActionsFormat(p.format))return commitRemoteActions(p,channel,{canWrite});
+ const p=readApprovedPacket(value);if(p.format===EMPLOYEE_EXPENSE_FORMAT)return commitEmployeeExpense(p,channel,{canWrite});if(p.format===REMOTE_BILLING_FORMAT)return commitRemoteBilling(p,channel,{canWrite});if(p.format===INVOICED_WORK_FORMAT)return commitInvoicedWork(p,channel,{canWrite});if(p.format===FUEL_DELIVERY_FORMAT)return stageFuelDelivery(p,channel,{canWrite});if(p.format===BARTER_FORMAT)return commitBarterPacket(p,channel,{canWrite});if(p.format===COST_REVIEW_FORMAT)return stageCostReview(p,channel,{canWrite});if(isPersonalExpenseFormat(p.format))return stagePersonalExpense(p,channel,{canWrite});if(p.format===PAID_WORK_FORMAT)return stagePaidWork(p,channel,{canWrite});if(isActionsFormat(p.format))return commitRemoteActions(p,channel,{canWrite});
  const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stableStringify(p))))].map(x=>x.toString(16).padStart(2,'0')).join('');
  const receiptKey=remoteReceiptKey(channel,p.id),previous=await db.metaGet(receiptKey);
  if(previous){if(previous.digest!==digest)throw Object.assign(Error('Paket numarası farklı içerikle tekrar kullanılmış'),{code:'OP_CONFLICT'});return {...previous,replayed:true};}
