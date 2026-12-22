@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditFormatOnly, mergePreview, ENTITY_STORES} from '../js/core.js';
+import {inspectRows} from '../js/backup-health.js';
+test('Audit formatting stays inspectable and raw restore decisions are preserved',()=>{
+ const logs=Array.from({length:39},(_,i)=>({id:String(i),...(i<34?{entity_id:undefined}:{after:{blob:undefined,size:4}})}));
+ const data=Object.fromEntries(ENTITY_STORES.map(k=>[k,k==='audit_log'?logs:[]]));
+ data.work_records=Array.from({length:3588},(_,i)=>({id:String(i)}));
+ const before=structuredClone(data);
+ const result=inspectRows({data});
+ assert.equal(result.summary.same,3588);
+ assert.equal(result.changes.length,39);
+ assert.equal(result.changes.filter(r=>r.auditOnly).length,39);
+ assert.equal(mergePreview(logs,JSON.parse(JSON.stringify(logs))).conflict.length,39);
+ assert.deepEqual(data,before);
+});
+test('Do not excuse any other differences',()=>{
+ const check=(x,y,store='audit_log')=>auditFormatOnly(store,{id:'A',...x},{id:'A',...y});
+ const a={entity_id:undefined};
+ assert.ok(check(a,{}));
+ assert.ok(check({...a,after:{blob:undefined}},{after:{}}));
+ assert.ok(!check(a,{},'work_records'));
+ for(const entity_id of [null,false,0,'','X'])assert.ok(!check({entity_id},{}));
+ for(const blob of [null,0,false,'',new Blob(['x'])])assert.ok(!check({after:{blob}},{after:{}}));
+ assert.ok(!check({after:{blob:undefined}},{}));
+ assert.ok(!check({after:{blob:undefined,amount:1}},{after:{amount:2}}));
+ assert.ok(!check({...a,other:undefined},{}));
+ assert.ok(!check({...a,amount:1},{amount:2}));
+ assert.ok(!check(a,{id:'B'}));
+ assert.ok(!check({...a,other:NaN},{other:null}));
+});

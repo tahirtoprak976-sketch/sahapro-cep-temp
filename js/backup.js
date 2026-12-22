@@ -19,7 +19,7 @@ import {
   SCHEMA_VERSION,
   APP_ID,
   APP_VERSION,
-  mergePreview,
+  mergePreview, auditFormatOnly,
   isValidBackup,
   stableStringify,
 } from "./core.js";
@@ -154,7 +154,7 @@ export async function previewBackup(db, obj, basis = null) {
     stores = {};
   let added = 0,
     same = 0,
-    conflicts = 0;
+    conflicts = 0, auditFormats = 0;
   for (const s of ENTITY_STORES) {
     if (obj.data[s] && !Array.isArray(obj.data[s]))
       throw Error("Yedek kayıtları geçersiz");
@@ -170,12 +170,16 @@ export async function previewBackup(db, obj, basis = null) {
     added += p.new.length;
     same += p.existing.length;
     conflicts += p.conflict.length;
+    if (s === 'audit_log' && p.conflict.length) {
+      const byId = new Map((local[s] || []).map(row => [row.id,row]));
+      auditFormats = p.conflict.filter(row => auditFormatOnly(s,byId.get(row.id),row)).length;
+    }
   }
   return {
     stores,
     added,
     same,
-    conflicts,
+    conflicts, auditFormats,
     attachments: (obj.attachments || []).length,
   };
 }

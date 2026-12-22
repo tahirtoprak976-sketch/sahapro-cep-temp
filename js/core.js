@@ -1041,3 +1041,33 @@ export function buildZip(files, date = new Date()) {
   }
   return out;
 }
+
+// Display classification only. Never feed this into the restore write set.
+export function auditFormatOnly(store, local, saved) {
+  if (store !== 'audit_log' || !local || !saved || !local.id || local.id !== saved.id) return false;
+  const row = {...local};
+  let changed = false;
+  if (Object.hasOwn(row, 'entity_id') && row.entity_id === undefined && !Object.hasOwn(saved, 'entity_id')) {
+    delete row.entity_id;
+    changed = true;
+  }
+  const plain = v => v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+  if (plain(row.after) && plain(saved.after) && Object.hasOwn(row.after, 'blob') &&
+      row.after.blob === undefined && !Object.hasOwn(saved.after, 'blob')) {
+    row.after = {...row.after};
+    delete row.after.blob;
+    changed = true;
+  }
+  if (!changed) return false;
+  // Fail closed for non-JSON values, array holes and special objects.
+  function equal(a, b) {
+    if (a === null || typeof a !== 'object')
+      return Object.is(a,b) && (a === null || typeof a === 'string' || typeof a === 'boolean' || Number.isFinite(a));
+    if (Array.isArray(a)) {
+      if (!Array.isArray(b) || a.length !== b.length || Object.keys(a).length !== a.length) return false;
+    } else if (!plain(a) || !plain(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b,k) && equal(a[k], b[k]));
+  }
+  return equal(row,saved);
+}
