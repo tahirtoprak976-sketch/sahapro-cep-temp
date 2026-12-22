@@ -1,3 +1,4 @@
+import {mountHealth} from "./backup-health.js";
 import {rentalAccount,rentalOwnerPatch,rentalCostURL} from './rental-core.js';
 import {mountPersonnelWorkspace} from './personnel-workspace.js';
 import {VEHICLE_TYPES} from "./vehicle-type-core.js";
@@ -1809,6 +1810,33 @@ async function backupPanel(ctx) {
     '<div class="card"><h3>Tam Yedek ve Geri Yükleme</h3><p>Veriler, orijinal dosyalar, imzalar ve ayarlar tek dosyada (.sahapro; eski .json yedekler de geri yüklenir).</p><button class="btn primary" data-full-backup>Tam Yedeği İndir</button><div class="field"><label>Tam yedeği geri yükle</label><input type="file" data-full-restore></div><div data-full-preview></div></div>',
   );
   const backupCard = qs("[data-full-backup]", root).closest(".card");
+  const health = document.createElement("section");
+  backupCard.before(health);
+  if (!document.querySelector("link[data-health-style]")) {
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.dataset.healthStyle = "1";
+    sheet.href = new URL("./backup-health.css", import.meta.url).href;
+    document.head.append(sheet);
+  }
+  const sec = await import("./security.js");
+  const canRead = () => health.isConnected && !document.hidden &&
+    sec.isSessionUnlocked() && !document.querySelector("#lock-root") &&
+    localStorage.getItem("sp_driver") !== "1";
+  const clearHealth = mountHealth(health,
+    () => db.readSnapshot({attachments:true, meta:true, drafts:true}), canRead);
+  const hideHealth = () => { if (document.hidden) clearHealth(); };
+  document.addEventListener("visibilitychange", hideHealth);
+  const observer = new MutationObserver(() => {
+    if (!health.isConnected) {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", hideHealth);
+      clearHealth();
+    } else if (document.querySelector("#lock-root") && health.querySelector("[data-results]").hasChildNodes()) {
+      clearHealth();
+    }
+  });
+  observer.observe(document.body, {childList:true, subtree:true});
   backupCard.insertAdjacentHTML("beforeend", `<div class="notice info"><span>ℹ</span><span>Bu yedek bu cihazın kaydedilmiş işlerini, ayarlarını ve kayda eklenmiş dosyalarını kapsar. Henüz arşivlenmemiş PDF dosyaları ve şoför telefonundaki paylaşılmamış kayıtlar dahil değildir. PDF asıllarını ayrıca saklayın. Şoför bağlantı anahtarları yalnız şifreli yedekte bulunur.</span></div><div data-device-storage class="small">Cihazdaki saklama durumu okunuyor…</div><button class="btn sm" data-device-refresh>Durumu yenile</button>`);
   const refreshStorage = async () => {
     const el = qs("[data-device-storage]", backupCard), btn = qs("[data-device-refresh]", backupCard); btn.disabled = true;

@@ -1,0 +1,16 @@
+.bh{min-width:0;overflow-wrap:anywhere;color:#163043;font:16px/1.48 system-ui,sans-serif}
+.bh h3{font-size:1.14em;line-height:1.35;margin:0 0 5px}
+.bh small{color:#53697b;display:block;margin:6px 0 12px}
+.bh p{margin:9px 0}
+.bh .btn,.bh input,.bh select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;border-radius:12px;padding:11px 8px;margin:7px 0;min-height:46px;background:#f4f7fa;color:#15324a;border:1px solid #cdd9e1;font:inherit}
+.bh .btn{font-weight:700;cursor:pointer}
+.bh .primary,.bh [data-probe]{background:#ffb72c;border-color:#eeab25}
+.bh details[hidden]{display:none}
+.bh details{border-top:1px solid #dbe4ed;padding:2px 0}
+.bh summary{padding:14px 0;cursor:pointer;font-weight:650;min-height:48px;box-sizing:border-box}
+.bh .bh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.bh-grid div{padding:11px;background:#f0f5fa;border-radius:12px;color:#53697b;font-size:.9em}
+.bh-grid b{display:block;font-size:1.55em;color:#15324a}
+.bh span.bh-format,.bh span.bh-content{display:inline-block;font-size:.8em;padding:3px 8px;border-radius:8px;background:#e0f5ef;color:#146457;margin-left:8px}
+.bh span.bh-content{background:#fff0d5;color:#874608}
+.bh .bh-info{background:#eef6fc;border-left:3px solid #3886ba;padding:10px}
