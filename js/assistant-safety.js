@@ -1,4 +1,5 @@
 // Reject incomplete batches before rendering. Never silently discard business rows.
+import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {foldTr} from './parser.js';
 export const PLAN_SOURCE_LIMIT=40000;
 export const PLAN_JSON_LIMIT=256000;
@@ -22,6 +23,7 @@ export function assertAssistantPlan(plan){
  return plan;
 }
 export function assertAssistantSource(source){
+ assertNotFieldShare(source);
  if(String(source||'').length>PLAN_SOURCE_LIMIT)throw Error('Mesaj çok uzun; en fazla '+PLAN_SOURCE_LIMIT+' karakter kullanılabilir. Mesaj ve ekler korunuyor.');
  return source;
 }

@@ -1,3 +1,4 @@
+import {fieldShareText} from '../../js/field-whatsapp-share.js';
 import {units,whole,money,parseKurus,setupWorkCash,cashLabel} from './work-cash.js';
 import {resetDirectory,setupDirectory,setupProposal} from './sites.js';
 import {addSlips} from './slips.js';
@@ -210,6 +211,38 @@ function render(s){
     if(r.note)el.append(text('p',r.note));
     if(r.feedback)el.append(text('p','Yönetici • '+r.feedback,'note'));
     addSlips(el,s,r,a,{rpc,sync,explain});
+    // Only a visible, server-confirmed employee report can be shared. No queue,
+    // rejected/correction-required report, cash fields, notes or session data.
+    if(!manager&&s.online&&['pending','accepted'].includes(r.state)){
+      const message=fieldShareText(r,a);
+      if(message){
+        const share=button("WhatsApp’ta paylaş",async()=>{
+          if(current!==s||!s.online||!navigator.onLine){notify('Önce internete bağlanıp bildirimin güncel durumunu kontrol et.');return;}
+          share.disabled=true;
+          try{
+            if(navigator.share&&(!navigator.canShare||navigator.canShare({text:message}))){
+              await navigator.share({text:message});
+              notify('Paylaşım ekranı açıldı. WhatsApp iş grubunda gönderildiğini kontrol et.');
+            }else{
+              // No unsupported group link or automated messaging. User chooses destination.
+              if(!navigator.clipboard?.writeText)throw Error('COPY_UNAVAILABLE');
+              await navigator.clipboard.writeText(message);
+              notify('Mesaj kopyalandı. WhatsApp iş grubunu açıp yapıştır ve gönder.');
+            }
+          }catch(error){
+            if(error.name!=='AbortError'){
+              notify('Paylaşım tamamlanmadı. Aşağıdaki Metni kopyala seçeneğini kullan.');
+            }
+          }finally{share.disabled=false;}
+        },'waShare');
+        const copy=button('Metni kopyala',async()=>{
+          if(current!==s||!s.online||!navigator.onLine){notify('Önce internete bağlanıp bildirimi güncelle.');return;}
+          try{await navigator.clipboard.writeText(message);notify('Mesaj kopyalandı. Yalnız iş grubuna yapıştır.');}
+          catch{notify('Kopyalama desteklenmiyor. WhatsApp’ta paylaş düğmesini dene.');}
+        });
+        el.append(share,copy);
+      }
+    }
     if(manager&&r.state==='pending'){
       const actions=text('div','','actions');
       for(const [label,op,cls] of [['Onayla','accepted','primary'],['Düzeltme iste','correct',''],['Reddet','rejected','danger']])
