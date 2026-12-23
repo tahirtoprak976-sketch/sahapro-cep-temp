@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Patron kendi telefonunda şoför bağlantısını denedi: çıkış kodu yerine bu telefonun yönetici şifresiyle de çıkabilir.
 # Şoför telefonunda (yönetici kilidi yok) yalnız çıkış kodu sorulur. Yanlış şifre çıkış yaptırmaz. TEST VERİSİ.
 import sys
@@ -12,6 +13,7 @@ with sync_playwright() as p:
     boss = b.new_context(viewport={'width': 390, 'height': 844}); boss.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1)}}catch(e){}")
     boss.grant_permissions(["clipboard-read", "clipboard-write"], origin=U.rstrip("/"))
     pg = boss.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg,U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     pg.evaluate("()=>{localStorage.setItem('sp_role','boss')}")
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');

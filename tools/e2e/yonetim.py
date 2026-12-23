@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 4 — ana ekranda dikkat isteyen işler, günlük iş grafiği, araçlar (birimler ayrı), mazot anlaşmaları; asistanda kayıt temelli cevap. TEST VERİSİ.
 import sys
 from playwright.sync_api import sync_playwright
@@ -12,6 +13,7 @@ with sync_playwright() as p:
     CALLS = []
     ctx.route("https://generativelanguage.googleapis.com/**", lambda r: (CALLS.append(1), r.abort()))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ids = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');const core=await import('./js/core.js');
@@ -31,9 +33,12 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(3000); unlock()
     s0 = snap()
     pg.goto(U + "index.html#/"); pg.wait_for_timeout(3000); unlock()
-    t = ev("document.querySelector('[data-yonetim]').textContent")
-    check("Dikkat isteyen işler" in t and "işin fiyatı yok" in t and "işte müşteri yok" in t and "Neden:" in t and "Sonraki adım:" in t, "dikkat isteyen işler: neden ve sonraki adımla")
+    t = ev("document.querySelector('[data-home-priorities]').textContent")
+    check("Öncelikli kontroller" in t and "işin fiyatı yok" in t and "işte müşteri yok" in t and "Neden:" in t and "Sonraki adım:" in t, "dikkat isteyen işler: neden ve sonraki adımla")
     check(snap() == s0 and len(CALLS) == 0, "ana ekran hiçbir kayıt yazmadı, yapay zekâ çağırmadı")
+    pg.click("[data-home-trends] > summary")
+    pg.wait_for_selector("[data-daychart] button")
+    t = pg.inner_text("[data-home-trends]")
     bars = ev("[...document.querySelectorAll('[data-daychart] button')].map(b=>b.getAttribute('aria-label'))")
     check(len(bars) == 14 and "2 iş (21 sefer, 4 saat)" in bars[-1] or "2 iş (4 saat, 21 sefer)" in bars[-1], f"14 günlük grafik; bugünün çubuğu iş sayısı ve birimleri ayrı ({bars[-1]})")
     check("Araçlar — bu ay" in t and "Saat" in t and "Sefer" in t and "Yevmiye" in t, "araç tablosunda saat / sefer / yevmiye ayrı sütunlar")
@@ -58,3 +63,4 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)

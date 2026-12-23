@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 """Real assistant import: mixed signed driver packet with multiple photos per record. Synthetic data only."""
 import io, sys
 from PIL import Image
@@ -9,6 +10,7 @@ with sync_playwright() as p:
  c.grant_permissions(['clipboard-read','clipboard-write'],origin=U.rstrip('/'))
  pg=c.new_page();errs=[];calls=[];pg.on('pageerror',lambda e:errs.append(str(e)))
  pg.route('https://generativelanguage.googleapis.com/**',lambda r:(calls.append(r.request.url),r.abort()))
+ install_catalog(pg, U)
  pg.goto(U);pg.wait_for_timeout(1000)
  packet=pg.evaluate("""async()=>{const db=await import('./js/db.js'),D=await import('./js/driver-core.js'),C=await import('./js/core.js');await db.metaSet('gemini_key','TEST');await db.metaSet('gemini_model','gemini-2.5-flash');await db.metaSet('gemini_consent',true);const d=await db.dumpAll();const v=d.vehicles[0].id,p=d.personnel[0].id;const customer=await db.saveNew('customers',{name:'Driver Import TEST'},'TEST');const link=await (await import('./js/security.js')).newDriverLink({pid:p,name:d.personnel[0].name});const cfg={...D.driverConfig(await db.dumpAll(),{personnel_id:p,vehicle_id:v,company:'TEST'}),...link.forDriver};const date=C.todayStr();return {text:await D.driverMessage([{id:'fuel-many',k:'f',date,vid:v,L:20,src:'Akaryakıt İstasyonu',tl:900,ph:2},{id:'expense-many',k:'g',date,vid:v,cat:'Yemek',tl:200,pay:'sirket',ph:2},{id:'maintenance-many',k:'m',date,vid:v,mt:'Lastik',desc:'Test lastik',st:'Açık',ph:2},{id:'work-many',date,vid:v,cid:customer.id,wt:'Hafriyat Nakliye',q:2,u:'Sefer',ph:2}],cfg),pid:p}}""")
  files=[]

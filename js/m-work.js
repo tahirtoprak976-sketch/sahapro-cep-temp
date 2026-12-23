@@ -1596,7 +1596,7 @@ async function whatsapp(ctx) {
     try {
       const [{offlinePlan},{renderOfflinePlan},{effectiveRules}]=await Promise.all([import('./offline-whatsapp.js'),import('./assistant.js'),import('./assistant-rules.js')]);
       const d=await db.dumpAll(),rules=effectiveRules(await db.metaGet('assistant_rules'));
-      const v=offlinePlan(message,{d,today:todayStr(),rules});if(!root.isConnected)return;
+      const v=offlinePlan(message,{d,today:todayStr(),rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});if(!root.isConnected)return;
       if(!v||!v.works.length&&!v.fuel.length){out.innerHTML=notice('info',v?._offlineNotices?.map(esc).join(' ')||'İş veya yakıt satırı bulunamadı. Tarih, ödeme notu ve başlıklar boş iş kaydına çevrilmedi.');return;}
       await renderOfflinePlan(ctx,out,v,d,{message});edited=false;
     }catch(e){if(root.isConnected)out.innerHTML=notice('warn',esc(e.message||'Mesaj okunamadı; yeniden deneyin.'));}

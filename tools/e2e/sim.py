@@ -1,8 +1,9 @@
+from support.synthetic_catalog import install_catalog
 # SAHAPRO işletme simülasyonu: 3 şoför telefonu + patron telefonu, birkaç gün; gerçek ekranlar üzerinden.
 # Sonunda: Veri Sağlığı = 0 hata, sayılar tutarlı, yedek → başka telefona geri yükleme birebir.
 import json, base64, os, sys, random
 from playwright.sync_api import sync_playwright
-U = "http://localhost:8841/"
+U = os.environ.get("SOLO_TEST_URL", "http://localhost:8841/")
 PIN = "482917"
 OUT = os.environ.get("SIM_OUT", "/tmp/sahapro_sim") + "/tohum-" + (sys.argv[1] if len(sys.argv) > 1 else "7"); os.makedirs(OUT, exist_ok=True)  # paralel koşular birbirinin dosyasını ezmesin
 random.seed(int(sys.argv[1]) if len(sys.argv) > 1 else 7)
@@ -31,13 +32,14 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox"]); errs = []
     # ---------------- Patron telefonu ----------------
     boss = b.new_context(viewport={'width': 412, 'height': 900}); boss.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
-    boss.grant_permissions(["clipboard-read", "clipboard-write"], origin="http://localhost:8841")
+    boss.grant_permissions(["clipboard-read", "clipboard-write"], origin=U.rstrip("/"))
     PLANS = []
     def gem(route):
         plan = PLANS.pop(0) if PLANS else {}
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = boss.new_page(); pg.on("pageerror", lambda e: errs.append("BOSS " + str(e)))
     pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     TODAY = pg.evaluate("(async()=>(await import('./js/ui.js')).todayStr())()")
     def day(n):
@@ -48,9 +50,11 @@ with sync_playwright() as p:
       const k=await db.saveNew('customers',{name:'Kaya İnşaat'},'sim');const h=await db.saveNew('customers',{name:'Hisar Polat'},'sim');
       const s=await db.saveNew('sites',{name:'Göktürk Villa',customer_id:k.id},'sim');
       for (const [c,pr] of [[k,3500],[h,4000]]) await db.saveNew('price_book',{customer_id:c.id,site_id:null,vehicle_id:null,work_type:'Hafriyat Nakliye',unit:'Sefer',price:pr,kdv_rate:20,kdv_included:false,valid_from:null,valid_to:null,active:true},'sim');
-      const ps=await db.listActive('personnel');const vs=await db.listActive('vehicles');const pick=(n)=>ps.find(x=>x.name===n);
-      const drivers=['Soner','Olcay','Bayram'].map(pick);
-      for(let i=0;i<3;i++){await db.saveExisting('vehicles',vs[i],{assignee_id:drivers[i].id,load_ton:25},'sim');await db.saveExisting('personnel',drivers[i],{salary:30000,pay_type:'Aylık',start_date:'2022-01-10'},'sim');}
+      const ps=await db.listActive('personnel');const vs=await db.listActive('vehicles');
+      const names=['Soner','Olcay','Bayram'];
+      const drivers=ps.slice(0,3).map((person,i)=>({...person,name:names[i]}));
+      await db.saveNew('dump_sites',{name:'Bolluca'},'TEST');
+      for(let i=0;i<3;i++){await db.saveExisting('vehicles',vs[i],{assignee_id:drivers[i].id,load_ton:25},'sim');await db.saveExisting('personnel',drivers[i],{name:drivers[i].name,salary:30000,pay_type:'Aylık',start_date:'2022-01-10'},'sim');}
       return {k:k.id,h:h.id,s:s.id,drivers:drivers.map(x=>[x.id,x.name]),vehicles:vs.slice(0,3).map(v=>[v.id,v.name])}}""")
     pg.reload(); pg.wait_for_timeout(3000); unlock_if(pg)
     print("Kurulum: bugün", TODAY, "· şoförler", [d[1] for d in ids["drivers"]])
@@ -96,12 +100,19 @@ with sync_playwright() as p:
         sh = dp.evaluate("(window.__shares||[]).at(-1)") if dp.evaluate("(window.__shares||[]).length") > n0 else None
         return sh
 
+    def clear_assistant_files(page):
+        clear = page.locator("[data-clearfiles]")
+        if clear.is_visible():
+            clear.click()
+            clear.wait_for(state="hidden")
+
     def boss_process(share, label):
         files = []
         for i, f in enumerate(share["files"]):
             path = f"{OUT}/{label}-{i}-{f['name']}"; open(path, "wb").write(base64.b64decode(f["b64"])); files.append(path)
         pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
         pg.evaluate("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
+        clear_assistant_files(pg)
         if files: pg.set_input_files("[data-photos]", files); pg.wait_for_timeout(500)
         pg.fill("[data-msg]", share["text"]); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
         out = pg.inner_text("[data-out]")
@@ -154,33 +165,58 @@ with sync_playwright() as p:
     check(att >= 9, f"iş fişi fotoğrafları kayda bağlandı ({att})")
 
     # ---------------- İzin formları ----------------
-    def leave(pid, a, bdate, approve):
-        pg.goto(U + f"index.html#/izinler/form/new?pid={pid}"); pg.reload(); pg.wait_for_timeout(2000); unlock_if(pg)
-        pg.select_option("[data-k]", "Yıllık izin"); pg.fill("[data-a]", a); pg.dispatch_event("[data-a]", "change"); pg.fill("[data-b]", bdate); pg.dispatch_event("[data-b]", "change")
-        pg.click("[data-save]"); pg.wait_for_timeout(1500)
-        pg.fill("[data-apn]", "Mahir Toprak")
-        if approve:
-            pg.click("[data-ok]"); pg.wait_for_timeout(600)
-            for x in pg.query_selector_all(".sheet button"):
-                if x.inner_text().strip() == "Onayla": x.click(); break
-        else:
-            pg.click("[data-rej]"); prompt(pg, "İş yoğun")
-        pg.wait_for_timeout(1500)
-        return pg.inner_text("#screen")
     import datetime
-    nx = lambda n: (datetime.date.fromisoformat(TODAY) + datetime.timedelta(days=n)).isoformat()
-    t = leave(ids["drivers"][1][0], nx(10), nx(14), True); check("Onaylandı" in t, "Olcay izin formu onaylandı")
-    t = leave(ids["drivers"][2][0], nx(10), nx(12), False); check("Reddedildi" in t, "Bayram izin formu reddedildi")
+    # The supported holiday calendar covers 2026. Pin only the leave flow so
+    # its future dates do not cross into an unverified calendar year.
+    leave_today = datetime.date(2026, 12, 8)
+    pg.clock.install(time=datetime.datetime(2026, 12, 8, 12, tzinfo=datetime.timezone.utc))
+    nx = lambda n: (leave_today + datetime.timedelta(days=n)).isoformat()
+    olcay, bayram = ids["drivers"][1][0], ids["drivers"][2][0]
+    hak_yili = f"{leave_today.year}-01-10"
+    pg.goto(U + f"index.html#/izin-puantaj?pid={olcay}&tab=ayar"); unlock_if(pg)
+    pg.fill("[data-birth]", "1985-02-01")
+    pg.fill("[data-asof]", leave_today.isoformat()); pg.fill("[data-yearkey]", hak_yili); pg.fill("[data-days]", "14")
+    pg.check("[data-confirm]"); pg.click("[data-profile]")
+    pg.wait_for_function("""async pid=>(await(await import('./js/db.js')).get('personnel',pid)).izinHesapAcilisi?.years?.length===1""",arg=olcay)
+    pg.click("[data-tab=izin]"); pg.wait_for_selector("[data-saveleave]")
+    pg.select_option("[data-purpose]", "approval")
+    pg.fill("[data-from]", nx(10)); pg.fill("[data-to]", nx(23)); pg.fill("[data-return]", nx(24))
+    pg.select_option("[data-year]", hak_yili); pg.click("[data-saveleave]")
+    pg.locator(".sheet").get_by_role("button",name="Kaydet",exact=True).click()
+    pg.wait_for_selector("[data-legal-leave]")
+    check("onayli" in pg.inner_text("[data-legal-leave]"), "Olcay izin planı açık onayla kaydedildi")
+
+    # Existing legacy requests can still be rejected on their original screen.
+    old_id = pg.evaluate("""async({pid,today,from,to})=>{
+      const db=await import('./js/db.js');
+      const doc=await db.saveNew('documents',{category:'İzin Formu',doc_no:'TEST-IZ-RED',
+        owner_type:'personnel',owner_id:pid,personnel_id:pid,date:today,status:'Onay bekliyor',
+        leave:{kind:'Yıllık izin',from,to,days:3}},'TEST existing legacy leave');
+      return doc.id;
+    }""",{"pid":bayram,"today":leave_today.isoformat(),"from":nx(10),"to":nx(12)})
+    pg.goto(U + f"index.html#/izinler/form/{old_id}"); unlock_if(pg)
+    pg.fill("[data-apn]", "TEST Yetkili"); pg.click("[data-rej]"); prompt(pg, "İş yoğun")
+    pg.get_by_text("Reddedildi",exact=True).first.wait_for()
+    check("Reddedildi" in pg.inner_text("#screen"), "Bayram'ın eski izin formu reddedildi")
     lv = count("personnel_events", f"r.personnel_id==='{ids['drivers'][2][0]}'&&r.event_type==='İzin'")
     check(lv == 0, "reddedilen formun günleri puantaja yazılmadı")
+    pg.clock.set_system_time(datetime.datetime.now(datetime.timezone.utc))
 
     # ---------------- Mazot faturası (Gemini sahte) ----------------
     T = "AYANGİL PETROL VKN: 7870325721 Fatura No: AYG2026000009999 İrsaliye No: IRS2026000009999 Motorin 5.000,0 lt 375.791,67 TL KDV 75.158,33 TL Ödenecek Tutar 450.950,00 TL"
-    PLANS.append({"photo_texts": [T], "tank_in": [{"date": day(1), "liters": 5000, "unit_price": 75.15833333, "total": 450950, "credit": True, "photo": None,
+    PLANS.append({"photo_texts": [T], "tank_in": [{"date": day(1), "liters": 5000, "unit_price": 75.15833333, "total": 450950, "credit": True, "photo": 0,
         "company": "AYANGİL PETROL", "irsaliye_no": "IRS2026000009999", "invoice_no": "AYG2026000009999", "seller_tax_no": "7870325721", "net": 375791.67, "kdv": 75158.33}]})
     pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
-    pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"]); pg.wait_for_timeout(400); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
-    if pg.query_selector("[name=tank_link]"): pg.select_option("[name=tank_link]", "new")
+    clear_assistant_files(pg)
+    pg.set_input_files("[data-photos]", [OUT + "/fis.jpg"])
+    pg.locator("[data-thumbs] img").wait_for()
+    pg.click("[data-ask]"); pg.wait_for_selector("[data-kind=tank]")
+    link = pg.locator("[name=tank_link]")
+    if link.count():
+        link.evaluate("""element=>{for(let current=element.parentElement;current;current=current.parentElement)
+          if(current.tagName==='DETAILS')current.open=true;}""")
+        link.select_option("new")
+    pg.locator("[data-kind=tank] [data-pick]").check()
     pg.click("[data-save]"); pg.wait_for_timeout(3000)
     tk = pg.evaluate("async()=>{const db=await import('./js/db.js');const m=(await db.listActive('fuel_tank_movements')).find(x=>x.invoice_no==='AYG2026000009999');return m?[m.unit_price,m.total,(await db.attachmentsFor('tank',m.id)).length]:null}")
     check(tk and tk[0] == 90.19 and tk[2] == 1, f"mazot faturası: KDV dahil 90,19 ₺/L, fotoğraf bağlı ({tk})")
@@ -291,16 +327,20 @@ with sync_playwright() as p:
     pg.fill("[data-from]", day(2)); pg.dispatch_event("[data-from]", "change"); pg.set_input_files("[data-file]", [OUT + "/sohbet.txt"]); pg.wait_for_timeout(2000)
     check(len(pg.query_selector_all("[data-go-ai]")) == 1, "WhatsApp dışa aktarımı okundu: 1 gün, sohbet ('tamam 👍') atlandı")
     pg.click("[data-go-ai]"); pg.wait_for_timeout(3000)
+    clear_assistant_files(pg)
     pg.click("[data-ask]"); pg.wait_for_timeout(3000); pg.click("[data-save]"); pg.wait_for_timeout(3000)
     check(count("work_records") == w0 + 1, "WhatsApp toplu: şoför işi kaydedildi")
     pg.goto(U + "index.html#/whatsapp-toplu"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
-    check(len(pg.query_selector_all("[data-go-ai]")) == 0, "aynı sohbet tekrar seçildiğinde işlenmiş gün çıkmıyor")
+    check(pg.locator('[data-go-ai]').count() == 1, 'Kaydet sonrasında kaynak açık onaya kadar listede kaldı')
+    pg.click('[data-skip]'); pg.click('.sheet [data-x="1"]'); pg.get_by_text('Yeni mesaj yok', exact=False).wait_for()
+    check(pg.locator('[data-go-ai]').count() == 0, 'aynı sohbet tekrar seçildiğinde açıkça işlenmiş sayılan gün çıkmıyor')
     # Aynı telefonda iki sekme aynı anda kaydediyor
     dp = phones["Soner"]; driver_work(dp, day(1), "Hisar Polat", 2, "B8888", 25); sh = driver_send(dp)
     pg2 = boss.new_page(); pg2.on("pageerror", lambda e: errs.append("TAB2 " + str(e))); pg2.route("https://generativelanguage.googleapis.com/**", gem)
     tabs = [pg, pg2]
     for t in tabs:
         t.goto(U + "index.html#/akilli-asistan"); t.reload(); t.wait_for_timeout(2500); unlock_if(t)
+        clear_assistant_files(t)
         t.fill("[data-msg]", sh["text"]); t.click("[data-ask]")
     for t in tabs: t.wait_for_timeout(3000)
     w0 = count("work_records")

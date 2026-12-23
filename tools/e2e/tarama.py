@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Genel tarama: zengin TEST VERİSİ kurulur, her ekran (liste, kart, yeni form) 360 px'te açılır.
 # Sayfa hatası, konsol hatası, "Ekran yüklenirken hata", yatay taşma ve boş ekran raporlanır. Gemini ağı kapalı (abort).
 import sys, json, os
@@ -13,6 +14,7 @@ with sync_playwright() as p:
     errs = []; cur = {"r": ""}
     pg.on("pageerror", lambda e: errs.append((cur["r"], "PAGE " + str(e)[:200])))
     pg.on("console", lambda m: errs.append((cur["r"], "CONSOLE " + m.text[:200])) if m.type == "error" and "net::ERR" not in m.text and "Failed to load resource" not in m.text else None)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const core=await import('./js/core.js');const T=core.todayStr();
       const k=await db.saveNew('customers',{name:'Tarama Yapı',phone:'05320000000'},'t');const k2=await db.saveNew('customers',{name:'Tarama İnşaat'},'t');

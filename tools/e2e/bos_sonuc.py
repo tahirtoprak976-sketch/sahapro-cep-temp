@@ -1,5 +1,6 @@
 # Gemini boş döndüğünde: "bulunamadı" yerine yerel okumanın gördüğü satırlar; formlar dolu açılır, eksikler seçtirilir. TEST VERİSİ.
 import sys, json
+from support.synthetic_catalog import install_catalog
 from playwright.sync_api import sync_playwright
 U = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8846/"; PIN = "482917"
 FAIL = []
@@ -16,6 +17,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{}"}]}, "finishReason": "STOP"}]}))
     ctx.route("https://generativelanguage.googleapis.com/**", gem)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg,U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ids = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');
@@ -40,7 +42,11 @@ with sync_playwright() as p:
     check("Kaydedilecek bir şey bulunamadı" not in t and cnt() == c0, "kayıt yazılmadı, 'bulunamadı' denmedi")
     # Önceki sonuç varken aynı WhatsApp dışa aktarımı yeniden: düzeltme sayılmaz (yeni mesaj)
     n0 = len(BODIES)
-    pg.fill("[data-msg]", MSG + "\n[05.09.2026 18:00] Niyazi Abi: tamam"); pg.check("[data-refine]") if pg.query_selector("[data-refine]") else None
+    pg.fill("[data-msg]", MSG + "\n[05.09.2026 18:00] Niyazi Abi: tamam")
+    if not pg.locator("[data-chat-context]").is_checked():
+        pg.click("[data-tools-open]")
+        pg.check("[data-chat-context]")
+    if pg.locator("[data-refine]").is_visible(): pg.check("[data-refine]")
     pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     check(len(BODIES) == n0 + 1 and "[DÜZELTME]" not in BODIES[-1], "WhatsApp biçimli yeni metin, düzeltme kutusu işaretliyken de yeni mesaj olarak gitti")
     # İş formu dolu açılır
@@ -61,3 +67,4 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)

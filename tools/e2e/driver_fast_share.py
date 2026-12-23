@@ -6,9 +6,9 @@ U='http://localhost:8841/'
 image=io.BytesIO();Image.new('RGB',(250,350),'green').save(image,'JPEG')
 photo={'name':'TEST-fis.jpg','mimeType':'image/jpeg','buffer':image.getvalue()}
 MOCK="""(()=>{
-window.__shares=[];window.__reads=0;window.__mode='ok';
+window.__shares=[];window.__reads=0;window.__validationReads=0;window.__mode='ok';
 const original=File.prototype.arrayBuffer;
-File.prototype.arrayBuffer=function(){window.__reads++;if(window.__holdFiles)return new Promise(r=>window.__release=()=>r(original.call(this)));return original.call(this)};
+File.prototype.arrayBuffer=function(){if(new Error().stack.includes('prepareAttachment')){window.__validationReads++;return original.call(this)}window.__reads++;if(window.__holdFiles)return new Promise(r=>window.__release=()=>r(original.call(this)));return original.call(this)};
 navigator.canShare=()=>true;
 navigator.share=d=>{
  if(window.event?.type!=='click')throw Error('lost user activation');
@@ -36,13 +36,13 @@ with sync_playwright() as p:
   pg.click('[data-driver-files-prepare]')
  def pending():return pg.evaluate("!JSON.parse(localStorage.getItem('sp_driver_entries'))[0].sent")
  pg.evaluate('window.__reads=0;window.__holdFiles=true')
- prepare();assert pg.evaluate('window.__reads')==0 and not fonts
+ prepare();assert pg.evaluate('window.__reads')==0 and not fonts;assert pg.evaluate('window.__validationReads')>0
  assert not pg.locator('[data-driver-share-go]').is_disabled()
  assert pg.locator('[data-driver-share-pdf]').is_disabled() and pg.locator('[data-driver-share-download]').is_disabled()
  pg.click('[data-driver-share-go]');pg.wait_for_function("() => !document.querySelector('[data-driver-share]')")
  first=pg.evaluate('window.__shares[0]');assert 'SP1:' in first['text'] and '2500 TL nakit alındı' in first['text']
  assert first['names']==[photo['name']] and pg.evaluate('window.__reads')==0 and not fonts
- print('PASS default signed message + original photo + cash uses no File reads, PDF font fetch or optional file generation',flush=True)
+ print('PASS default signed message + original photo + cash validates image bytes but uses no derived-file reads, PDF font fetch or optional generation',flush=True)
  # Slow optional generation is explicitly requested and never starts native sharing.
  pg.click('[data-shared]>summary');prepare('[data-sendone]');optional()
  pg.wait_for_function('() => !!window.__release')

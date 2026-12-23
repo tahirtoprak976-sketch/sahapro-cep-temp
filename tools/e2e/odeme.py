@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Ödeme / fiyat karışması — gerçek ekran testi (TEST VERİSİ, taklit Gemini YANLIŞ çıktı verir).
 import json
 from playwright.sync_api import sync_playwright
@@ -14,6 +15,7 @@ with sync_playwright() as p:
         CALLS.append(1); plan = PLANS.pop(0) if PLANS else {}
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     T = ev("(async()=>(await import('./js/ui.js')).todayStr())()")

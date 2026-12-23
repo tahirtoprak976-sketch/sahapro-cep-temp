@@ -1,6 +1,7 @@
 import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt,clearCollectionReceiptDraft} from './collection-receipt-ui.js';
 import {prepareCollectionReceipt} from './collection-receipt-core.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid} from './assistant-hybrid.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
@@ -9,7 +10,7 @@ import {standaloneDocumentRead,documentReadRequest,documentReadPlan} from './ass
 import {maintenanceReviewHTML,bindMaintenanceReview,maintenanceCardIntent} from './maintenance-review-ui.js';
 import {saveMaintenanceReview} from './maintenance-review-db.js';
 import {strongReviewOnce,preserveFirstReviewHolds,localFallbackAllowed} from './assistant-resilience.js';
-import {sourceContextHints} from './assistant-source-context.js';
+import {sourceContextHints,withoutSourceReferences} from './assistant-source-context.js';
 import {mountAssistantHub,updateHubConversation} from './assistant-hub-ui.js';
 import {mountConfidenceInputs,clearRuleConfidence,paintRuleConfidence} from './assistant-confidence-ui.js';
 import {priceVehicleContext} from "./core.js";
@@ -48,7 +49,7 @@ import { occupationOnly } from "./assistant-core.js";
 import { priceDecision, priceSummary } from "./price-decision.js";
 import * as JOB from "./job-core.js";
 import { ACTIONS_PROMPT, actionsSchemaProps, actionsContext, validateActions, validateSettings, validateOpen } from "./assistant-actions.js";
-import { planTotals, applyFuelPay } from "./assistant-rules.js";
+import { planTotals, applyFuelPay, similarSavedWork } from "./assistant-rules.js";
 import { assistantContext, assistantSystem, validatePlan, validateExtras, validateCards, validateMemory, businessFacts, checkAnswer, answerMetricIssues, ASSIST_UNITS, assistantSchema, pickExamples, addExample, measureCorrection, addQuality } from "./assistant-core.js";
 
 const opt = (list, val, empty = "— seçin —") =>
@@ -236,11 +237,13 @@ export async function screen(ctx) {
     const next = [...(append?files:files.filter(f=>f._rec)), ...picker.files];
     if (next.length > attachmentLimit) { picker.value = ""; attachmentError = "En fazla 20 dosya seçin. Önceki ekler korunuyor; yeni seçim alınmadı. Yeniden seçin veya ekleri temizleyin."; showThumbs(); return toast(attachmentError, "err"); }
     filesPending=true;fileControls(true);
-    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;picker.value="";attachmentError=""; }
+    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; if(prepared.filter(isTransfer).length>1)throw Error('Aynı anda yalnız bir şoför aktarım paketi seçin; kopya paketler dahil ayrı ayrı inceleyin. Önceki ekler korunuyor.'); const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;picker.value="";attachmentError=""; }
     catch (e) { if(generation===filesGeneration){attachmentError=e.message;picker.value="";showThumbs();toast(attachmentError,"err");}return; }
     finally { if(generation===filesGeneration){filesPending=false;fileControls(false);} }
     showThumbs();
+    return true;
   };
+  ctx.assistantSelectFiles=()=>selectFiles(photosIn,false);
   photosIn.addEventListener("change",()=>selectFiles(photosIn,false));
   const addPhotos=qs("[data-addphotos]",root);addPhotos.addEventListener("change",()=>selectFiles(addPhotos,true));
   // A file picker can change while asynchronous startup is still mounting handlers.
@@ -347,7 +350,7 @@ export async function screen(ctx) {
     let turn;
     try{
       const d=await db.dumpAll(),{offlinePlan}=await import('./offline-whatsapp.js'),{effectiveRules}=await import('./assistant-rules.js');
-      const v=offlinePlan(source,{d,today:todayStr(),rules:effectiveRules(await db.metaGet('assistant_rules'))});
+      const v=offlinePlan(source,{d,today:todayStr(),rules:effectiveRules(await db.metaGet('assistant_rules')),negatives:(await db.metaGet('ai_negative_aliases'))||[]});
       if(!root.isConnected)return;
       if(!v||!(v.works.length+v.fuel.length)){showAssistantRequestError(qs('[data-out]',root),'Yerel okuyucu bu metinde iş / araç yakıtı taslağı bulamadı. Para hareketi veya belge okunmuş sayılmadı; mesaj ve mevcut kartlar korunuyor.');return;}
       const previous=await readTask(db);if(resume&&(previous?.id!==resume.id||previous?.rev!==resume.rev||!taskOpen(previous)))throw Error('Görev değişti; güncel isteği açın.');turn=await conversation.begin('Yerel okuma: '+source);
@@ -552,8 +555,9 @@ export async function screen(ctx) {
     const localFuelPlan = !refine && !files.length && /forklift/i.test(message) ? customerFuelDraft(message, await db.dumpAll()) : null;
     const localStarter=!files.length?startDraftPlan(typed):null;
     const localPlan=localFuelPlan?{customer_fuel:[localFuelPlan]}:localStarter;
+    const hybridMode=!localPlan&&hybridEligible(message,{files:files.length,refine:!!refine});
     // Gemini anahtarı yoksa: yerel komutlar (yukarıda) çalıştı; kayıt okuma için anahtar gerekir
-    if (!localPlan && !g.ready && !/SP1:[A-Za-z0-9_-]{8,}/.test(message)) {
+    if (!localPlan && !hybridMode && !g.ready && !/SP1:[A-Za-z0-9_-]{8,}/.test(message)) {
       const slot=prev?.v._workflow?.panel.querySelector('[data-draft-reply]');
       const reply=slot?.isConnected?'Bu ifadeyi yerel alanlara eşleyemedim. Açık taslağınız korunuyor. Alan adını ve tam seçeneği yazabilir veya karttan seçebilirsiniz. Genel serbest konuşma için Gemini bağlantısı gerekir.':"Bu isteği serbest mesaj veya belge olarak okumak için Gemini bağlantısı gerekiyor. İş merkezindeki yerel işlemler anahtarsız çalışır: müşteri/şantiye/araç/personel oluşturma, iş/tahsilat/gider/yakıt/bakım taslağı, kayıt arama, günlük özet ve ödeme takibi. Metni internetsiz okumak için + İşlem → Metni yerel oku seçin. Genel okuma için Ayarlar → Yapay Zeka bölümünden bağlantıyı ayarlayın.";
       if(slot?.isConnected)showAssistantRequestError(slot,reply);else showAssistantRequestError(qs('[data-out]',root),reply+' Mevcut kontrol kartları korunuyor.');
@@ -562,7 +566,7 @@ export async function screen(ctx) {
     if (rec) return toast("Önce ses kaydını bitirin", "err");
     const images = bundleFiles || files.filter((f) => !isAudio(f) && !isTransfer(f)), audios = files.filter(isAudio);
     await db.metaSet("assistant_draft", message);
-    if(!localPlan&&!navigator.onLine){pendingLocalFallback={message:msgEl.value,reason:'İnternet yok.'};await finishChat({status:'clarify',reply:'İnternet yok; metin yerel okuyucuyla hazırlanacak. Ekler ve açık kartlar korunur.'});return;}
+    if(!localPlan&&!hybridMode&&!navigator.onLine){pendingLocalFallback={message:msgEl.value,reason:'İnternet yok.'};await finishChat({status:'clarify',reply:'İnternet yok; metin yerel okuyucuyla hazırlanacak. Ekler ve açık kartlar korunur.'});return;}
     const out = qs("[data-out]", root), btn = qs("[data-ask]", root);
     const priorNodes=[...out.childNodes];
     btn.disabled = true;
@@ -580,6 +584,22 @@ export async function screen(ctx) {
       // Sorgulama ve plan hazırlama işletme kartı/iş kaydı oluşturmaz.
       let d = await db.dumpAll();
       privacy=assistantPrivacy(d);
+      if(hybridMode&&(hybridKnownSenders(message,d)||!g.ready||!navigator.onLine)){
+        const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
+        const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
+        const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
+        const {withAssistantModelFallback}=await import('./ai-gemini.js');
+        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
+        requestScope.check();if(!msgEl.isConnected)return;
+        const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
+        const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||''}))]));
+        const previous=await readTask(db);
+        activeTask=await saveTaskProposal(db,{epoch:chatTurn.epoch,previous,result:{mode:'new',goal:'Yerel öncelikli WhatsApp kontrolü',plan},source:message});
+        v._chatTurn=chatTurn;v._agentTask=activeTask;v._draftOperation='agent:'+activeTask.id;
+        if(!await finishChat(resultReply(v)))return;
+        prev={message,plan,v,d};manualRefine=null;qs('[data-refine-wrap]',root).hidden=true;qs('[data-refine]',root).checked=false;
+        await renderOfflinePlan(ctx,out,v,d,{message});paintTask();msgEl.value='';await db.metaSet('assistant_draft','');turnPreview();return;
+      }
       const privateData=relevantAssistantData(d,message);
       const today = todayStr();
       // Şoför ekranından gelen kayıtlar (SP1 kodu): Gemini'siz, birebir; fotoğraflar sırayla o işlere. Kalan serbest metin Gemini'ye gider.
@@ -676,6 +696,7 @@ export async function screen(ctx) {
       if(agentResult)agentResult={...agentResult,plan};
       const savedRules=effectiveRules(await db.metaGet("assistant_rules"));
       const v = validatePlan(plan, { message: vmsg, d, today, photoCount: images.length, negatives, rules:savedRules });
+      plan=withoutSourceReferences(plan);if(agentResult)agentResult={...agentResult,plan};
       v._businessRulesSnapshot=savedRules;preserveFirstReviewHolds(v,secondReview.holds);v._strongReviewNote=secondReview.note;
       v._draftOperation=refine?.v._draftOperation||(localStarter?'draft:'+chatTurn.id:null);
       v.rawCount = useGemini ? Object.values(plan || {}).filter(Array.isArray).reduce((n, a) => n + a.length, 0) : null;
@@ -887,6 +908,7 @@ export async function renderOfflinePlan(ctx,out,v,d,{message}) {
   v._localOnly=true;
   render(ctx,out,v,d,{message,files:[],ms:0});
   for(const button of qsa('[data-review-compose],[data-question-reply]',out))button.hidden=true;
+  if(v._hybridCoverage?.length)out.insertAdjacentHTML('afterbegin','<details data-hybrid-coverage><summary>Kaynak kapsamı — '+v._hybridCoverage.filter(x=>x.state==='unresolved').length+' satır çözülemedi</summary>'+v._hybridCoverage.map(x=>'<div class="small" data-coverage-state="'+esc(x.state)+'">'+esc(x.sender||'')+' · '+esc(x.date||'Tarih belirsiz')+' · '+esc(x.text)+'</div>').join('')+'</details>');
   if(v._offlineNotices?.length)out.insertAdjacentHTML('afterbegin',notice('info',v._offlineNotices.map(esc).join(' ')));
 }
 
@@ -902,17 +924,18 @@ function render(ctx, out, v, d, { message, files, ms }) {
     };
     const dp = qs("[data-drvph]", out);
     if (!dp) return;
-    dp.addEventListener("change", () => {
+    dp.addEventListener("change", async () => {
       if (!dp.files.length) return;
       const root = ctx.root, inp = qs("[data-photos]", root);
       try {
         const dt = new DataTransfer();
         for (const f of dp.files) dt.items.add(f);
         inp.files = dt.files;
-        inp.dispatchEvent(new Event("change"));
+        dp.disabled=true;
+        if(!await ctx.assistantSelectFiles()||!dp.isConnected){dp.disabled=false;return;}
       } catch { return toast("Fotoğraf eklenemedi; yukarıdaki fotoğraf kutusundan seçip tekrar gönderin", "err"); }
       const m = qs("[data-msg]", root);
-      if (!m.value.trim()) m.value = message;
+      m.value = message;
       const rf = qs("[data-refine]", root);
       if (rf) rf.checked = false;
       root.scrollTo?.(0, 0);
@@ -1107,7 +1130,7 @@ function render(ctx, out, v, d, { message, files, ms }) {
         <div class="formgrid2">
           <div class="field"><label>Tarih</label><input type="date" name="date" value="${esc(r.date)}"></div>
           <div class="field"><label>Araç</label><select name="vehicle">${opt(vehicles, r.vehicle_id)}</select></div>
-          <div class="field"><label>Nereden</label><select name="source">${opt([["Depo Tankı", "Depo tankından"], ["Akaryakıt İstasyonu", "Akaryakıt istasyonu"], ["Müşteri Verdi", "Müşteri verdi (örn. Kılıç)"]], r.source, "Depo Tankı")}</select></div>
+          <div class="field"><label>Nereden</label><select name="source">${opt([["Depo Tankı", "Depo tankından"], ["Akaryakıt İstasyonu", "Akaryakıt istasyonu"], ["Müşteri Verdi", "Müşteri verdi (örn. Kılıç)"]], r.source, r.sourceUncertain ? "— Kaynağı doğrulayın —" : "Depo Tankı")}</select></div>
           <div class="field"><label>Veren müşteri (müşteri verdiyse)</label><select name="fuel_customer">${opt(customers, r.customer_id, "— yok —")}</select></div>
           <div class="field"><label>Litre</label><input type="number" step="any" name="liters" value="${r.liters ?? ""}"></div>
           <div class="field"><label>Tutar (₺)</label><input type="number" step="any" name="total" value="${r.total ?? ""}"></div>
@@ -1222,9 +1245,19 @@ function render(ctx, out, v, d, { message, files, ms }) {
         if(r0.price_pending){card.dataset.priceAmb='';box.innerHTML='<b>Fiyat bekliyor</b> · Bu işin fiyatı boş kalacak; kayıtlı fiyat ve güncel anlaşmalar otomatik uygulanmayacak.';return;}
         const up = Number(g("unit_price")), q = Number(g("quantity")) || 0;
         if (up > 0) { box.innerHTML = `💰 <b>Fiyat: elle / mesajdan</b> ${fmtTL(up)} ₺ × ${q} = <b>${fmtTL(up * q)} ₺</b> (KDV ayarlardaki varsayılan oranla hesaplanır)${r0.unit_price_src ? ` · kaynak: “${esc(r0.unit_price_src)}”` : ""}`; return; }
+        if (!q && r0.fieldConfidence?.quantity?.reason?.startsWith("Bildirilen toplam")) {
+          card.dataset.priceAmb = "";
+          box.textContent = r0.fieldConfidence.quantity.reason;
+          return;
+        }
         const cust = g("customer");
         if (cust.startsWith("new:")) { box.innerHTML = "💰 Yeni müşteri: fiyat listesinde kuralı yok — fiyat boş kalır"; return; }
         const veh = (d.vehicles || []).find((x) => x.id === g("vehicle"));
+        if (!cust || !veh) {
+          card.dataset.priceAmb = "";
+          box.textContent = "Kayıtlı fiyat için önce müşteri ve araç seçin.";
+          return;
+        }
         const site = g("site").startsWith("new:") ? null : g("site") || null;
         const jp = JOB.jobPreview(d, { customer_id: cust || null, site_id: site, date: g("date"), unit: g("unit"), quantity: q }, { extra: !!qs("[name=job_extra]", card)?.checked });
         if (jp && jp.kind !== "ambiguous" && (jp.kind !== "extra" || jp.rate) && !r0.fuelAllowance) { card.dataset.priceAmb = ""; box.innerHTML = "📐 <b>" + esc(jp.text) + "</b>" + (jp.kind === "sefer" ? ` = <b>${fmtTL(Number(JOB.dealOf(jp.site).price) * q)} ₺</b>` : jp.rate ? ` = <b>${fmtTL(Number(jp.rate.price) * q)} ₺</b>` : ""); return; }
@@ -1373,7 +1406,7 @@ async function save(ctx, out, v, d, { message, files }) {
       k === "work" ? !val(c, "date") || !val(c, "customer") || !val(c, "vehicle") || !val(c, "work_type") || !(Number(val(c, "quantity")) > 0) || !val(c, "unit")
       : k === "expense" ? !val(c, "date") || !(Number(val(c, "amount")) > 0) || (!val(c,"supplier")&&!val(c,"pay"))
       : k === "fuelout" ? v.fuelOut[Number(c.dataset.i)].blocked || !val(c,'customer') || !val(c,'machine').trim() || !val(c,'date') || !(Number(val(c,'liters')) > 0) || !(Number(val(c,'unit_price')) > 0)
-      : k === "fuel" ? !val(c, "date") || !val(c, "vehicle") || !(Number(val(c, "liters")) > 0) || (val(c, "source") === "Müşteri Verdi" && !val(c, "fuel_customer"))
+      : k === "fuel" ? !val(c, "date") || !val(c, "vehicle") || !(Number(val(c, "liters")) > 0) || !val(c, "source") || (val(c, "source") === "Müşteri Verdi" && !val(c, "fuel_customer"))
       : k === "tank" ? !val(c, "date") || !(Number(val(c, "liters")) > 0) || (val(c, "supplier") && !(Number(val(c, "total")) > 0 || Number(val(c, "unit_price")) > 0))
       : k === "collection" ? v.collections[Number(c.dataset.i)]?.notPayment || !val(c, "date") || !val(c, "customer") || !(Number(val(c, "amount")) > 0) || (val(c, "method") === "Havale" && !val(c, "bank"))
       : k === "maintenance" ? !val(c, "date") || !val(c, "vehicle") || !val(c, "description") || (val(c, "supplier") && !(Number(val(c, "cost")) > 0))
@@ -1824,10 +1857,7 @@ async function save(ctx, out, v, d, { message, files }) {
           Object.assign(fields, JOB.applyJob(dNow, fields, { extra: !!qs("[name=job_extra]", c)?.checked }));
           if (fields.job_extra && !fields.price_snapshot) fields.price_snapshot = priceSnapshot(priceVehicleContext(fields,veh), prices, crane); }
         // Aynı gün/araç/müşteri/miktar: gerçekten aynı iş mi? İki şoför kaydı (ayrı kimlik) ya da farklı fiş no → ayrı iştir, sorulmaz
-        const slipK = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-        const dup = existingWorks.some((w) => w.date === fields.date && w.vehicle_id === fields.vehicle_id && w.customer_id === fields.customer_id && w.work_type === fields.work_type && Number(w.quantity) === fields.quantity && w.unit===fields.unit && (w.site_id||null)===(fields.site_id||null) && String(w.material||'').trim().toLocaleLowerCase('tr-TR')===String(fields.material||'').trim().toLocaleLowerCase('tr-TR')
-          && !(fields.driver_entry_id && w.driver_entry_id && w.driver_entry_id !== fields.driver_entry_id)
-          && !(slipK(fields.slip_no) && slipK(w.slip_no) && slipK(fields.slip_no) !== slipK(w.slip_no)));
+        const dup = existingWorks.some(w => similarSavedWork(fields, w));
         let wg = null;
         if (!fields.driver_entry_id) {
           wg = await opGate("work", c.dataset.i, { date: fields.date, customer_id: fields.customer_id, site_id: fields.site_id || null, vehicle_id: fields.vehicle_id, work_type: fields.work_type, quantity: fields.quantity, unit: fields.unit },
@@ -2082,7 +2112,8 @@ async function save(ctx, out, v, d, { message, files }) {
       } else {
         const r = v.fuel[Number(c.dataset.i)];
         const liters = Number(val(c, "liters")), total = Number(val(c, "total")) || null;
-        const src = val(c, "source") || "Depo Tankı";
+        const src = val(c, "source");
+        if (!src) continue;
         const byCustomer = src === "Müşteri Verdi";
         let fg = null;
         if (!r.driver_entry_id) {
@@ -2107,17 +2138,8 @@ async function save(ctx, out, v, d, { message, files }) {
     const plan = await undo.saveUndo(db, snap0, parts.join(", "));
     if(snap0.unsafe)parts.push("Güvenli geri alma kapsamı doğrulanamadı; bu işlem için kayıtları tek tek inceleyin");
     v._done = true;
-    // WhatsApp toplu işlemeden geldiyse: bu günün mesajları işlendi sayılır
-    let waNext = "";
-    if (ctx.query?.wa) {
-      const wa = await db.metaGet("wa_bulk_pending");
-      if (wa?.keys?.length) {
-        const { markDone } = await import("./wa-bulk-core.js");
-        await db.metaSet("wa_bulk_done", markDone((await db.metaGet("wa_bulk_done")) || {}, wa.keys.map((key) => ({ key })), todayStr()));
-        await db.metaSet("wa_bulk_pending", null);
-        waNext = '<button class="btn primary block" style="margin-top:8px" data-go="#/whatsapp-toplu?next=1">💬 Bu parça işlendi — sonraki güne geç ›</button><button class="btn block" style="margin-top:6px" data-go="#/whatsapp-toplu">Listeye dön</button>';
-      }
-    }
+    // A partial save cannot certify every original message.
+    const waNext = ctx.query?.wa ? '<div class="notice info">Kalan mesajları toplu listeden kontrol edin. Parça yalnız açıkça “İşlendi say” seçilirse listeden kaldırılır.</div><button class="btn block" data-go="#/whatsapp-toplu">Toplu listeye dön</button>' : '';
     // Şoförün dijital fişi: kaydedilen işe doğrudan git (imzalı fiş PDF orada)
     let dslipBtns = "";
     if (dslipIds.length) {

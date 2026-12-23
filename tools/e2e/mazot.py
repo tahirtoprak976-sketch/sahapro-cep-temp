@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Mazot (sefer başı litre) hesabı incelemesi — gerçek ekran (TEST VERİSİ, gerçek kayıt yok).
 import sys
 from playwright.sync_api import sync_playwright
@@ -10,6 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     ctx = b.new_context(viewport={'width': 412, 'height': 900}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js, page=None: (page or pg).evaluate(js)
     ids = ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');

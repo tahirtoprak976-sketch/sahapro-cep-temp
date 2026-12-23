@@ -68,7 +68,7 @@ console.log("driver ok");
   const v2 = validatePlan(p2, { message: msg2, d: d2, today: "2026-10-16", photoCount: 2 });
   assert.equal(v2.expenses[0].amount, 450); assert.equal(v2.expenses[0].category, "Yemek"); assert.equal(v2.expenses[1].category, "Otoyol / HGS"); assert.equal(v2.expenses[1].vehicle_id, "T");
   const { validateExtras } = await import("../js/assistant-core.js");
-  const x2 = validateExtras(p2, { message: msg2, d: d2, today: "2026-10-16", photoTexts: [] });
+  const x2 = validateExtras(p2, { message: msg2, d: d2, today: "2026-10-16", photoTexts: [], photoCount: 2 });
   assert.equal(x2.maintenance[0].cost, 1200); assert.equal(x2.maintenance[0].ok, true);
   console.log("driver expense/maint ok");
 }
