@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Telefon kabul adımları 3–5'in ekranda provası (TEST VERİSİ). Adım 1–2 kabul122.py'de.
 import sys
 from playwright.sync_api import sync_playwright
@@ -10,6 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     ctx = b.new_context(viewport={'width': 412, 'height': 900}); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     T = ev("(async()=>(await import('./js/ui.js')).todayStr())()")
@@ -33,7 +35,12 @@ with sync_playwright() as p:
     pg.select_option("[data-form] [name=vehicle_id]", ids["v"]); pg.fill("[data-form] [name=liters]", "300")
     pg.click("[data-save]"); pg.wait_for_timeout(1500)
     check(st()["recv"] == 0, "3: müşteri seçilmeden kaydedilmedi")
-    pg.select_option("[data-fcust] select", ids["k"]); pg.click("[data-save]"); pg.wait_for_timeout(2000)
+    pg.select_option("[data-fcust] select", ids["k"]); pg.click("[data-save]")
+    approval = pg.locator(".sheet").get_by_role("button", name="Teslimatı onayla", exact=True)
+    approval.wait_for()
+    check(st()["recv"] == 0, "3: açık teslimat onayı verilmeden litre yazılmadı")
+    approval.click(); pg.wait_for_selector(".sheet",state="detached")
+    pg.wait_for_timeout(1200)
     s3 = st()
     check(s3["recv"] == 300 and s3["tl"] == 15000, f"3: 300 L Kılıç Test litre hesabına bağlandı; TL alacak değişmedi ({s3})")
     # Müşteri ekranı hangi tutarı gösteriyor? (fiyat KDV hariç girildi: net 15.000; brüt 18.000 hakedişte oluşur)
@@ -60,3 +67,4 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)

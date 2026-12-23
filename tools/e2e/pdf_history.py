@@ -1,3 +1,4 @@
+from support.synthetic_pdf import test_pdf
 """Real mobile UI/IndexedDB; generated source PDF and mocked Gemini; no user records."""
 import json
 from playwright.sync_api import sync_playwright
@@ -28,7 +29,7 @@ with sync_playwright() as p:
  pg.goto(U+'index.html#/akilli-asistan/pdf-gecmis');pg.wait_for_timeout(1800)
  if pg.locator('#lock-root [data-pw]').count():pg.fill('#lock-root [data-pw]','482917');pg.click('#lock-root [data-go-un]')
  pg.wait_for_selector('[data-pdf-file]')
- def upload():pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-history.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n1 0 obj <</Type /Catalog>> endobj\n%%EOF'})
+ def upload():pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-history.pdf','mimeType':'application/pdf','buffer':test_pdf()})
  def snap():return pg.evaluate("async()=>{const db=await import('./js/db.js');return Object.fromEntries(await Promise.all(['work_records','fuel_records','expense_records','hakedis','cash_records','cari_movements','documents','attachments'].map(async s=>[s,(await db.getAll(s)).length])))}")
  upload();pg.check('[data-pdf-consent]');pg.click('[data-pdf-read]');pg.wait_for_selector('[data-pdf-row]')
  assert pg.locator('[data-pdf-row]').count()==4
@@ -61,7 +62,7 @@ with sync_playwright() as p:
  # A later row may fail (empty tank); successful rows must stay locked on retry.
  raw['rows'][0]['quantity']=7;raw['rows'][0]['quote']='11.05.2026 Örnek PDF Müşteri 34TEST123 7 saat kazı'
  raw['rows'][2]['fuel_source']='Depo Tankı'
- pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-partial.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n% PARTIAL TEST\n%%EOF'})
+ pg.locator('[data-pdf-file]').set_input_files({'name':'TEST-partial.pdf','mimeType':'application/pdf','buffer':test_pdf('partial 7 hours')})
  pg.check('[data-pdf-consent]');pg.click('[data-pdf-read]');pg.locator('[data-pdf-row="3"]').wait_for()
  pg.locator('[data-pdf-row="0"] [data-pdf-pick]').check();pg.locator('[data-pdf-row="2"] [data-pdf-pick]').check();pg.locator('[data-pdf-row="2"] [data-pdf-separate]').check();pg.check('[data-pdf-reviewed]')
  pg.click('[data-pdf-save]');pg.locator('.sheet [data-x="1"]').wait_for();pg.locator('.sheet [data-x="1"]').click()

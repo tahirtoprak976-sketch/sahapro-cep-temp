@@ -1,8 +1,9 @@
+from support.synthetic_catalog import install_catalog
 # SAHAPRO denetim e2e (v3.9.04): gerçek ekranlar + taklit Gemini. TEST VERİSİ kullanır (temiz tarayıcı profili).
 # Çalıştırma: python3 -m http.server 8841 (depo kökünde) açıkken  python3 tools/e2e/denetim.py
 import json, os, sys
 from playwright.sync_api import sync_playwright
-U = "http://localhost:8841/"
+U = os.environ.get("SOLO_TEST_URL", "http://localhost:8841/")
 PIN = "482917"
 OUT = os.environ.get("SIM_OUT", "/tmp/sahapro_sim") + "/denetim"; os.makedirs(OUT, exist_ok=True)
 FAIL = []
@@ -24,6 +25,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     TODAY = pg.evaluate("(async()=>(await import('./js/ui.js')).todayStr())()")
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');
@@ -36,9 +38,12 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(3000); unlock_if(pg)
     def ev(js): return pg.evaluate(js)
     def count(store): return ev(f"async()=>{{const db=await import('./js/db.js');return (await db.listActive('{store}')).length}}")
-    def assistant(msg, plan=None):
+    def assistant(msg, plan=None, clear_files=False):
         if plan is not None: PLANS.append(plan)
         pg.goto(U + "index.html#/akilli-asistan"); pg.reload(); pg.wait_for_timeout(2500); unlock_if(pg)
+        if clear_files and pg.locator("[data-clearfiles]").is_visible():
+            pg.locator("[data-clearfiles]").click()
+            pg.locator("[data-clearfiles]").wait_for(state="hidden")
         ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
         pg.fill("[data-msg]", msg); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
     print("Kurulum:", TODAY)
@@ -242,6 +247,7 @@ with sync_playwright() as p:
     check(wcount() == 1 and acount() == 1, f"üçüncü kez: iş ve fotoğraf tek ({wcount()}, {acount()})")
     # d) aynı satır, kartta miktar değiştirilmiş → çakışma, yazılmaz
     assistant(M, json.loads(json.dumps(PW)))
+    pg.locator("[data-kind=work] [data-record-details]:not([open]) summary").click()
     pg.fill("[data-kind=work] [name=quantity]", "6"); pg.click("[data-save]"); pg.wait_for_timeout(2500)
     check(wcount() == 1, f"aynı kimlik + farklı içerik: çakışma, yazılmadı ({wcount()})")
     # e) bilerek ayrı kayıt
@@ -274,8 +280,8 @@ with sync_playwright() as p:
     PLANS.clear()
     sm = ev(f"""async()=>{{const sec=await import('./js/security.js');const dc=await import('./js/driver-core.js');const db=await import('./js/db.js');
       const d=await db.dumpAll();const {{forDriver}}=await sec.newDriverLink({{pid:'{ids['p']}',name:'{ids['pn']}',vid:'{ids['v']}'}});
-      return dc.driverMessage([{{id:'ent-lim-1',k:'w',date:'{TODAY}',vid:'{ids['v']}',cid:'{ids['k']}',wt:'Hafriyat Nakliye',q:2,u:'Sefer'}}],{{...dc.driverConfig(d,{{personnel_id:'{ids['p']}',vehicle_id:'{ids['v']}'}}),lid:forDriver.lid,ls:forDriver.ls}})}}""")
-    assistant(sm); pg.click("[data-save]"); pg.wait_for_timeout(2500)
+      return dc.driverMessage([{{id:'ent-lim-1',k:'w',date:'{TODAY}',vid:'{ids['v']}',cid:'{ids['k']}',wt:'Hafriyat Nakliye',q:19,u:'Sefer'}}],{{...dc.driverConfig(d,{{personnel_id:'{ids['p']}',vehicle_id:'{ids['v']}'}}),lid:forDriver.lid,ls:forDriver.ls}})}}""")
+    assistant(sm, clear_files=True); pg.click("[data-save]"); pg.wait_for_timeout(2500)
     ok = ev("""async()=>{const db=await import('./js/db.js');return (await db.listActive('work_records')).some(w=>w.driver_entry_id==='ent-lim-1')}""")
     check(ok and len(CALLS) == n0, "sınır doluyken imzalı şoför kaydı yerelde işlendi (Gemini'siz)")
     ev("""async()=>{const db=await import('./js/db.js');await db.metaSet('gemini_daily_limit',300)}""")

@@ -26,16 +26,16 @@ async function loadSource() {
   return { file: await fileOf(r, "sohbet.txt"), media };
 }
 async function openSource(file, media = []) {
-  const { parseChat } = await import("./wa-bulk-core.js");
+  const { parseChat, hashChatKeys } = await import("./wa-bulk-core.js");
   const isZip = /\.zip$/i.test(file.name) || /zip/.test(file.type);
   if (isZip) {
     const { openChatZip } = await import("./unzip.js");
     const z = await openChatZip(await file.arrayBuffer());
-    return { name: file.name, zip: z, msgs: parseChat(z.text), mediaNames: new Set(z.names) };
+    return { name: file.name, zip: z, msgs: await hashChatKeys(parseChat(z.text)), mediaNames: new Set(z.names) };
   }
   const byName = new Map(media.map((f) => [f.name, f]));
   const zip = media.length ? { file: async (n) => byName.get(String(n).split("/").pop()) || null, names: [...byName.keys()] } : null;
-  return { name: file.name, zip, msgs: parseChat(await file.text()), mediaNames: new Set(byName.keys()) };
+  return { name: file.name, zip, msgs: await hashChatKeys(parseChat(await file.text())), mediaNames: new Set(byName.keys()) };
 }
 
 export async function screen(ctx) {
@@ -70,7 +70,7 @@ export async function screen(ctx) {
     const sum = qs("[data-sum]", root), list = qs("[data-list]", root);
     if (!src) { sum.innerHTML = ""; list.innerHTML = ""; return; }
     const { plan, skippedDone, skippedChatter } = core.planDays(src.msgs, { done, from });
-    const omitted = src.msgs.filter((m) => m.omitted && !done[m.key]).length;
+    const omitted = src.msgs.filter((m) => m.omitted && !core.messageDone(done,m)).length;
     const missing = plan.reduce((n, p) => n + p.msgs.reduce((k, m) => k + m.files.filter((f) => src.zip && !src.mediaNames.has(f)).length, 0), 0);
     const nMsg = plan.reduce((n, p) => n + p.msgs.length, 0), nPh = plan.reduce((n, p) => n + p.photos, 0);
     sum.innerHTML = `<div class="card"><div class="row between"><b>${nMsg} yeni mesaj · ${new Set(plan.map((p) => p.date)).size} gün${nPh ? ` · ${nPh} fotoğraf/ses` : ""}</b></div>
@@ -87,13 +87,13 @@ export async function screen(ctx) {
       </div>`).join("") : notice("ok", "Yeni mesaj yok — hepsi işlenmiş. Yarın grubu yeniden dışa aktarın.");
     qs("[data-alldone]", root)?.addEventListener("click", async () => {
       if (!(await confirmDialog("Hepsi işlendi sayılsın mı?", `${nMsg} mesaj asistana gönderilmeden "işlendi" işaretlenecek. Bir daha listede çıkmaz.`, "İşlendi say"))) return;
-      done = core.markDone(done, plan.flatMap((p) => p.msgs), today);
-      await db.metaSet(DONE, done);
+      done = await db.metaUpdate(DONE, prior => core.markDone(prior || {}, plan.flatMap(p => p.msgs), today));
       render();
     });
     for (const b of qsa("[data-skip]", list)) b.addEventListener("click", async () => {
-      done = core.markDone(done, plan[Number(b.dataset.skip)].msgs, today);
-      await db.metaSet(DONE, done);
+      const part = plan[Number(b.dataset.skip)];
+      if (!await confirmDialog("Parça işlendi sayılsın mı?", `${part.msgs.length} mesaj listeden kaldırılacak. Bu işlem iş kaydı oluşturmaz. Eksik kart ve ekleri önce kontrol edin.`, "İşlendi say")) return;
+      done = await db.metaUpdate(DONE, prior => core.markDone(prior || {}, part.msgs, today));
       toast("İşlendi sayıldı", "ok");
       render();
     });
@@ -111,7 +111,6 @@ export async function screen(ctx) {
           const file = await src.zip.file(f);
           if (file && /^(image|audio)\/|pdf/.test(file.type)) await share.put(`./__share/file-${i++}`, new Response(file, { headers: { "content-type": file.type, "x-name": encodeURIComponent(file.name) } }));
         }
-        await db.metaSet("wa_bulk_pending", { id: p.id, date: p.date, keys: p.msgs.map((m) => m.key), at: Date.now() });
         await db.metaSet("assistant_draft", "");
         location.hash = `#/akilli-asistan?shared=1&wa=${encodeURIComponent(trDate(p.date) + (p.parts > 1 ? ` (${p.part}/${p.parts})` : ""))}`;
       } catch (e) {

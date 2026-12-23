@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Tek işlemde yazılmayan (kısmi kalabilen) yollar + geri alma (TEST VERİSİ, taklit Gemini).
 # Ön denetim reddi ayrıca ölçülür. Kısmi yazım için son bakım kaydının transaction'ına hata enjekte edilir; öncesinde yazılanlar
 # görülür, "Yarım kalan kaydı geri al" denenir. Ayrıca: bağlanmış kayıtta geri alma, iki kez geri alma, kapat-aç sonrası
@@ -17,6 +18,7 @@ with sync_playwright() as p:
         plan = PLANS.pop(0) if PLANS else {}
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.route("https://generativelanguage.googleapis.com/**", gem)
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js, *a: pg.evaluate(js, *a)
     T = ev("(async()=>(await import('./js/ui.js')).todayStr())()")
@@ -39,10 +41,14 @@ with sync_playwright() as p:
         ev("(()=>{const r=document.querySelector('[data-refine]');if(r)r.checked=false})()")
         pg.fill("[data-msg]", msg); pg.click("[data-ask]"); pg.wait_for_timeout(3000)
         ev("document.querySelectorAll('[data-out] .card[data-kind] [data-pick]').forEach(x=>{if(!x.disabled)x.checked=true})")
+        if pg.locator('[data-kind=price]').count():
+            pg.locator('[data-kind=price] [name=rule_only]').evaluate('(e)=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true}')
+            pg.locator('[data-kind=price] [name=rule_only]').uncheck()
+            pg.wait_for_function("()=>document.querySelector('[data-kind=price]')?._priceReview?.options.applyExisting===true")
         if preflight:
             ev("async id=>await(await import('./js/db.js')).softDelete('vehicles',id,'TEST preflight')", fail_vid)
         else:
-            ev("""id=>{window.__maintFaultHit=false;const proto=IDBObjectStore.prototype,old=proto.put;proto.put=function(row,...args){if(this.name==='maintenance_records'&&row.vehicle_id===id){window.__maintFaultHit=true;proto.put=old;const request=old.call(this,row,...args);this.add(row);return request}return old.call(this,row,...args)}}""", fail_vid)
+            ev("""id=>{window.__maintFaultHit=false;const proto=IDBObjectStore.prototype,add=proto.add,put=proto.put;const wrap=old=>function(row,...args){if(this.name==='maintenance_records'&&row.vehicle_id===id){window.__maintFaultHit=true;proto.add=add;proto.put=put;const request=old.call(this,row,...args);add.call(this,row);return request}return old.call(this,row,...args)};proto.add=wrap(add);proto.put=wrap(put)}""", fail_vid)
         pg.click("[data-save]"); pg.wait_for_timeout(1500)
         while pg.query_selector(".sheet"):
             for x in pg.query_selector_all(".sheet button"):

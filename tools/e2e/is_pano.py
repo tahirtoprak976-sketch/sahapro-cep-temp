@@ -1,6 +1,7 @@
 # İş sözleşmesi panosu: sekmeler, tahmini kâr = gelir − gider, göstergeler, gelir–gider tablosu, günlük grafik, araçlar, uyarılar;
 # pano kayıt yazmaz; 360 px taşma yok. TEST VERİSİ.
 import sys, re
+from support.synthetic_catalog import install_catalog
 from playwright.sync_api import sync_playwright
 U = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8846/"
 FAIL = []
@@ -12,18 +13,19 @@ with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     ctx = b.new_context(viewport={'width': 360, 'height': 800}, timezone_id='Europe/Istanbul'); ctx.add_init_script("try{localStorage.setItem('sp_role','boss');localStorage.setItem('spx_role','boss')}catch(e){}")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg,U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     sid = ev("""async()=>{const db=await import('./js/db.js');const core=await import('./js/core.js');const T=core.todayStr();const A=(n)=>core.addDays(T,n);
       await db.metaSet('fuel_ref_price',46);
       const k=await db.saveNew('customers',{name:'Pano Test Yapı'},'t');
-      const ps=await db.listActive('personnel');await db.saveExisting('personnel',ps[0],{daily_wage:3000},'t');await db.saveExisting('personnel',ps[1],{salary:52000},'t');
+      const ps=await db.listActive('personnel');await db.saveExisting('personnel',ps[0],{daily_wage:3000},'t');await db.saveExisting('personnel',ps[1],{salary:52000,pay_type:"Aylık"},'t');
       const V=async(n,a,pi)=>db.saveNew('vehicles',{name:n,type:a?'Kamyon':'Ekskavatör',ownership:'Özmal',axles:a||null,tare_ton:a?13:null,body_m3:a?17:null,assignee_id:ps[pi].id,active:true},'t');
       const v1=await V('Pano Kamyon',4,0),ex=await V('Pano Ekskavatör',0,1);
       const s=await db.saveNew('sites',{name:'Pano Şantiye',customer_id:k.id},'t');
       await db.saveExisting('sites',s,{deal:{basis:'m³',price:800,kdv_rate:20,kdv_included:false,start_date:A(-8),material:'toprak',status:'Açık'}},'t');
       const W=(o)=>db.saveNew('work_records',{customer_id:k.id,site_id:s.id,work_type:'Hafriyat Nakliye',unit:'Sefer',...o,price_snapshot:{unit_price:0,amount:0,kdv_rate:20,kdv_included:false,price_source:'Sözleşmeye dahil'}},'t');
-      for(let i=-6;i<=0;i++){ await W({date:A(i),vehicle_id:v1.id,quantity:6,tonnage:19.5}); await W({date:A(i),vehicle_id:ex.id,unit:'Saat',work_type:'Kazı',quantity:8}); }
+      for(let i=-6;i<=0;i++){ await W({date:A(i),vehicle_id:v1.id,quantity:6,tonnage:19.5,tonnage_scope:"per_trip"}); await W({date:A(i),vehicle_id:ex.id,unit:'Saat',work_type:'Kazı',quantity:8}); }
       for(let i=-30;i<=0;i+=3){ await db.saveNew('fuel_records',{date:A(i),vehicle_id:v1.id,liters:150,unit_price:46,total:6900,fuel_source:'Petrol İstasyonu'},'t'); await db.saveNew('fuel_records',{date:A(i),vehicle_id:ex.id,liters:100,unit_price:46,total:4600,fuel_source:'Petrol İstasyonu'},'t'); }
       await db.saveNew('expense_records',{date:A(-2),category:'Yemek',amount:2400,description:'Şantiye yemek',site_id:s.id,customer_id:k.id},'t');
       await db.saveNew('cash_records',{date:A(-1),customer_id:k.id,cash_type:'Müşteriden Para Alındı',amount:60000,method:'Havale'},'t');
@@ -61,3 +63,4 @@ with sync_playwright() as p:
     check(not errs, f"sayfa hatası yok {errs[:2]}")
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)

@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 5 — şoför / personel: yarım form taslağı, fotoğraf hazırlama ve sınırlar, çift basma, dürüst paylaşım durumu,
 # tekrar paylaşımda aynı kimlik (patronda tek kayıt), geçersiz paket reddi. TEST VERİSİ; gerçek WhatsApp yok (paylaşım taklit).
 import sys, json, io
@@ -19,6 +20,7 @@ with sync_playwright() as p:
     boss = b.new_context(viewport={'width': 390, 'height': 844}); boss.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
     boss.grant_permissions(["clipboard-read", "clipboard-write"], origin=U.rstrip("/"))
     pg = boss.new_page(); pg.on("pageerror", lambda e: errs.append("BOSS " + str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');
       await db.metaSet('sec_lock',{...(await c.hashSecret('482917')),idle_min:30,away_min:15});

@@ -38,7 +38,7 @@ with sync_playwright() as p:
  def ready():pg.wait_for_function("()=>document.querySelector('[data-new-chat]')&&!document.querySelector('[data-new-chat]').disabled")
  def reader_ready():pg.wait_for_selector('[data-part-reader]');pg.wait_for_function("()=>!document.querySelector('[data-part-read]').disabled&&!document.querySelector('[data-part-form]').inert")
  pg.goto(U+'index.html#/akilli-asistan');ready();before=state()
- pg.set_input_files('[data-photos]',{'name':'TEST-aku-garanti.png','mimeType':'image/png','buffer':PNG});pg.click('[data-ask]');pg.wait_for_selector('[data-part-document-card]')
+ pg.set_input_files('[data-photos]',{'name':'TEST-aku-garanti.png','mimeType':'image/png','buffer':PNG});pg.get_by_alt_text('TEST-aku-garanti.png',exact=True).wait_for();pg.click('[data-ask]');pg.wait_for_selector('[data-part-document-card]')
  assert not pg.locator('[data-kind=expense]').count() and not pg.locator('[data-kind=doc]').count() and not pg.locator('[data-save]').count()
  assert state()==before
  pg.click('[data-part-document-open]');reader_ready();assert len(calls)==1
@@ -91,7 +91,7 @@ with sync_playwright() as p:
 
  # A legacy model may only return photo_texts and a wrong vehicle document.
  pg.goto(U+'index.html#/akilli-asistan');ready();mode='legacy';n=len(calls)
- pg.set_input_files('[data-photos]',{'name':'legacy.png','mimeType':'image/png','buffer':PNG});pg.click('[data-ask]');pg.wait_for_selector('[data-part-document-card]')
+ pg.set_input_files('[data-photos]',{'name':'legacy.png','mimeType':'image/png','buffer':PNG});pg.get_by_alt_text('legacy.png',exact=True).wait_for();pg.click('[data-ask]');pg.wait_for_selector('[data-part-document-card]')
  assert not pg.locator('[data-kind=expense]').count() and not pg.locator('[data-kind=doc]').count()
  pg.click('[data-part-document-open]');reader_ready();assert len(calls)==n+2 and state()==updated
  assert 'TEST-A1' in pg.inner_text('[data-part-reader]')

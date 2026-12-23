@@ -12,7 +12,7 @@ with sync_playwright() as p:
  c.route('https://generativelanguage.googleapis.com/**',mock)
  pg.goto(U+'index.html#/daha');pg.wait_for_selector('#screen[data-view-ready="1"]')
  pg.evaluate("async()=>await Promise.race([navigator.serviceWorker.ready,new Promise((_,r)=>setTimeout(()=>r(Error('SW timeout')),60000))])")
- pg.wait_for_function('!!navigator.serviceWorker.controller')
+ pg.wait_for_function('()=>!!navigator.serviceWorker.controller')
  ids=pg.evaluate("""async()=>{
  const db=await import('./js/db.js');
  const parent=await db.saveNew('customers',{name:'Ulaş Rondela'},'TEST'),a=await db.saveNew('customers',{name:'TEST Alfa'},'TEST'),v=await db.saveNew('vehicles',{name:'TEST JCB',type:'İş Makinesi'},'TEST');

@@ -1,3 +1,4 @@
+import {validationFields,validateField,FIELD_STATE} from './assistant-field-validation.js';
 import {sourceProof} from './assistant-source-context.js';
 // Phone-side evidence only. Model confidence, counts and explanations are never authority.
 import {isActive} from './core.js';
@@ -8,7 +9,7 @@ import {customerSpans,moneyMentions} from './money-roles.js';
 import {openJobs,jobFor} from './job-core.js';
 import {isMachineKind,vehicleTypeInfo} from './vehicle-type-core.js';
 export const CONFIDENCE=Object.freeze({CERTAIN:'KESIN',INFERRED:'CIKARIM',UNKNOWN:'BILINMIYOR'});
-const live=(d,k)=>(d[k]||[]).filter(isActive);
+const live=(d,k)=>(d[k]||[]).filter(r=>isActive(r)&&r.active!==false);
 const norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const contains=(text,name)=>!!norm(name)&&(' '+norm(text)+' ').includes(' '+norm(name)+' ');
 const unique=xs=>[...new Set(xs)];
@@ -102,17 +103,13 @@ function unitEvidence(r,d,text){
  if(previous.length===1&&previous[0].unit===r.unit)return inferred(r.unit,'Aynı gün aracın tek işindeki çalışma birimi','vehicle_day_unit');
  return unknown('Birim için mesaj/kayıt dayanağı yok');
 }
-const required={work:['date','customer_id','vehicle_id','work_type','quantity','unit'],expense:['date','amount','category'],fuel:['date','vehicle_id','liters','source'],tank:['date','liters'],collection:['date','customer_id','amount','method'],personnel:['date','personnel_id','event_type'],maintenance:['date','vehicle_id','description']};
 export function confidenceReady(row,kind='work'){
  if(!row.fieldConfidence)return true;
- const fields=[...(required[kind]||[])];
- if(kind==='fuel'&&row.source==='Müşteri Verdi')fields.push('customer_id');
- if(kind==='collection'&&row.method==='Havale')fields.push('bank_account_id');
- if(kind==='expense'&&row.payment_method==='Personel Ödedi')fields.push('paid_by');
- if(['expense','maintenance','tank'].includes(kind)&&row.credit)fields.push('supplier_id');
- if(kind==='maintenance'&&row.credit)fields.push('cost');
  if(Object.entries(row.fieldConfidence).some(([key,info])=>info.level===CONFIDENCE.UNKNOWN&&row[key]!=null&&row[key]!==''))return false;
- return fields.every(k=>row.fieldConfidence[k]?.level!==CONFIDENCE.UNKNOWN&&row.fieldConfidence[k]?.value!=null&&row.fieldConfidence[k]?.value!=='');
+ return validationFields(row,kind).every(k=>{
+  const state=validateField(row,k,{required:true});
+  return [FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(state.state);
+ });
 }
 // Message rows and receipt text are independent evidence sources. Never search their concatenation.
 function dateCandidates(text,today){
@@ -194,6 +191,17 @@ export function annotateConfidence(r,kind,{d,text,fullMessage=text,today,origina
  if('unit'in r)f.unit=unitEvidence(r,d,text);
  if(kind==='work')f.work_type=r.fromDriver?certain(r.work_type,'Şoför ekranında seçilen alan','driver'):typeEvidence(r,d,text);
  for(const k of ['category','event_type','method','source','description'])if(k in r)certainValue(k,'Mevcut doğrulama kuralından');
+ // A matching phone proof must survive generic unit/type heuristics. Never clear a conflict,
+ // rejected identity, inactive card or an earlier user hold with this evidence.
+ const phone=sourceProof(r);
+ if(phone)for(const [key,info]of Object.entries(phone.fields)){
+  if(r[key]!==info.value||info.value==null||info.value==='')continue;
+  if(key==='date'&&(f.date?.conflict||r.dateUnsure||r.calendarConflict))continue;
+  if(key==='vehicle_id'&&(r.vehicleGuess||phone.unknownVehicle))continue;
+  if(key==='customer_id'&&(r.customerGuess||r.ambiguous||r.parentMismatch||phone.unknownCustomer||r._fieldEvidence?.customer_id?.rejected))continue;
+  if(f[key]?.rejected)continue;
+  f[key]=info;
+ }
  if(r.priceUncertain)f.unit_price=unknown('Mesajdaki fiyatın bu işe ait olduğu doğrulanmadı');
  const price=r.priceInfo?.summary&&!r.priceInfo.ambiguous&&r.priceInfo.candidates?.length===1?r.priceInfo.candidates[0]:null;
  const job=kind==='work'?jobFor(d,r):null;
@@ -212,8 +220,8 @@ export function invalidateConfidenceDate(row){if(row.fieldConfidence&&row.dateUn
 
 // A receipt reread supplies evidence, never permission to clear an earlier hold.
 export function workSelectionReady(r){
- return !!((r.customer_id||r.new_customer)&&r.vehicle_id&&r.work_type&&r.unit&&Number(r.quantity)>0&&
- !['guessed','hinted','badQuote','ambiguous','badNew','vehicleGuess','dateUnsure','dateConflict','calendarConflict','customerGuess','typeDoubt','pasteDup','splitDup','driverDup','priceUncertain','parentMismatch','sourceNeedsMaterial','sourceUncertain','needsApproval'].some(k=>r[k])&&
+ return !!((r.customer_id||r.new_customer)&&r.vehicle_id&&r.work_type&&r.unit&&Number.isFinite(Number(r.quantity))&&Number(r.quantity)>0&&
+ !['guessed','hinted','badQuote','ambiguous','badNew','vehicleGuess','dateUnsure','dateConflict','calendarConflict','customerGuess','typeDoubt','pasteDup','splitDup','driverDup','priceUncertain','parentMismatch','sourceNeedsMaterial','sourceUncertain','needsApproval','sourceNeedsReview'].some(k=>r[k])&&
  (r.price_pending||!r.priceInfo?.ambiguous)&&confidenceReady(r,'work'));
 }
 export function unconfirmedWorkDateConflict(r){return !!(r.calendarConflict||r.dateConflict||r.fieldConfidence?.date?.conflict);}

@@ -1,3 +1,4 @@
+from support.synthetic_catalog import install_catalog
 # Paket 1 — görünüm: ilk ekranda asistan, alt menüde asistan (yüzen düğme yok), tarih gruplu iş listesi. Telefon genişliği, TEST VERİSİ.
 import sys, json
 from playwright.sync_api import sync_playwright
@@ -15,6 +16,7 @@ with sync_playwright() as p:
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": "{}"}]}, "finishReason": "STOP"}]}))
     ctx.route("https://generativelanguage.googleapis.com/**", gem)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     ev = lambda js: pg.evaluate(js)
     ev("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');
@@ -24,7 +26,9 @@ with sync_playwright() as p:
       for (let i=0;i<25;i++) await add('2026-10-16',1+i%3);
       for (let i=0;i<10;i++) await add('2026-10-15',2);
       await add('2026-10-14',4);
-      const w=await add('2026-10-13',5); await db.put('work_records',{...(await db.get('work_records',w.id)),date:''});
+      const awaitedDbName=(await db.openDB()).name;const legacyDb=await new Promise((ok,no)=>{const r=indexedDB.open((awaitedDbName));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+      const legacy={date:'',customer_id:k.id,vehicle_id:v.id,work_type:'Moloz Nakliye',quantity:5,unit:'Sefer'};
+      await new Promise((ok,no)=>{const t=legacyDb.transaction('work_records','readwrite');t.objectStore('work_records').put({id:'TEST-old-undated',...legacy});t.oncomplete=ok;t.onabort=()=>no(t.error);});legacyDb.close();
     }""")
     def unlock():
         if pg.query_selector("#lock-root [data-pw]"): pg.fill("#lock-root [data-pw]", PIN); pg.click("#lock-root [data-go-un]"); pg.wait_for_timeout(1200)
@@ -71,3 +75,4 @@ with sync_playwright() as p:
         pg.goto(U + "index.html#/isler"); pg.wait_for_timeout(2500); pg.screenshot(path=sys.argv[2].replace(".png", "_isler.png"))
     b.close()
 print("\nSONUÇ:", "BAŞARILI" if not FAIL else f"{len(FAIL)} SORUN")
+raise SystemExit(1 if FAIL else 0)
