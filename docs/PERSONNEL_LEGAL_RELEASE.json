@@ -1,7 +1,7 @@
 {
-  "version": "3.10.79",
+  "version": "3.10.80",
   "schema": 8,
-  "purpose": "Gün Sonu Kontrol Merkezi. Mevcut kaynaklar ve şema 8 korunur.",
+  "purpose": "Tahsilat ve Alacaklar. Mevcut kaynaklar ve şema 8 korunur.",
   "files": {
     "index.html": "2091fac853ba1c89796a29819986319041ee46723cf76b72fd492540fc9a579d",
     "js/ai-gemini.js": "a3a0a61570b733780dafcdcd605d83fcc261b06766be2e2e06fc5656265535ff",
@@ -39,12 +39,15 @@
     "js/bulk-pricing-ui.js": "0718762c482edc039f961ce06ea4b87ac5701d7a9ee0b71c66e58384f304bce2",
     "js/business-overview.js": "1efd096ae6d7c6ecd3c9706d2adec9d0e3207de4dbc2d95dbcfdee73cf4abac0",
     "js/business-priorities.js": "a890a6479587e87983fe2941634228ac354fa341000a15a26ea8eeeb25168acf",
+    "js/collect-core.js": "fccf07f66d1d1ffcff530263d6246c6f9bb93853cf3eec479dbaa0e6957d19b1",
+    "js/collect.js": "be8004e98a874fafa4a33b146686c30a3f638b1241bdeae3973a82c3673b1236",
+    "js/collection-agenda.js": "9585dfd6b04ef4e2e92d341ad7cb66c56591d983881ad5d3892e6ca8978f6d23",
     "js/collection-receipt-core.js": "1e202d4297262946d336ed5f4c436859e6910024c4af2f27a1d18b290260c248",
     "js/collection-receipt-ui.js": "d3dfd95723d880f5774917b5a7281f5e33c772cb6300d50ba71021e2ddd8a14d",
     "js/command-router.js": "9e73ccfd07dc869aec9a2d70c8e7abd0f3a0d67f4c1366cc9fe9c807a63352f5",
     "js/commercial-desk-core.js": "3271a410619892a9081b3e89efd4f81f38323f9a8992af80fedc180c9ac31f69",
     "js/commercial-desk-ui.js": "213e3a4c5b36ddfd2f971c742f5518bba18ba45d5aedd4584d835a634f1137e6",
-    "js/core.js": "d9ea78c1c1dbd0fd032c63eda8ebf327fec8694eb2f116fecae26a5479289a32",
+    "js/core.js": "8ab3901c9b91e97d2e1aac2f0226491807818f03801247a06172f2b7fb82efe0",
     "js/cost-completeness.js": "9bc710acc22fe660d89ed051103387173e9cfa98063a64e866a667283439cb41",
     "js/cost-review-core.js": "177376558c4d0a39105f8207c569f476034353a26ce75ed5abc93b5183e7fc42",
     "js/cost-review-db.js": "26b55282692a48a5af2237feb4708e39281b9cd49128f41465df34956020cb27",
@@ -126,7 +129,7 @@
     "js/live-access-ui.js": "e00b6fb32e600dfd0825ae5cf3fff79d8af04a74e6be1711757fe70147809525",
     "js/m-crm.js": "cf8d35d9002144efaabc2d7f2438edc10d887945208d68a63efe95f6d201a078",
     "js/m-dash.js": "bfc77ec49c9c5282929d72aa1783ac5b1e94b626a844e772a74006dd10585aa3",
-    "js/m-finance.js": "6d332956e33527805dd44db187cdd8af9beab1d45c078b8582c4f7f304662e20",
+    "js/m-finance.js": "e44314106077ecb8e6533f8f62eff0665cd414a3d7dfa5da0f8dd298b24478da",
     "js/m-ops.js": "e61d99457fd92e3b2b22236c7eee5dafa63ec87da8b6865ec93f6c9049f272a0",
     "js/m-work.js": "1161c4dc0db59c3fe38b2d13ae9dad56fec990db9924b72fe87b25e72ea7aedc",
     "js/maint-core.js": "976597a125d20233ec3c21ab4e9b5012d5ad68618f14e83f94b5363ee82b2325",
@@ -192,7 +195,7 @@
     "js/unpriced-reconciliation.js": "3267aeb229476d4438470e14296c5eea1f7ae76540814361a3a2dfedf1400ed8",
     "js/wa-bulk-core.js": "606c0e33a3e14cdbf9e9d723022e5dff8ba4636b592a81ce83e8e93353704f9c",
     "js/wa-bulk.js": "88fe341016f4419375da4c341a588cb594ed793de3dd4caf312db005113abb47",
-    "js/weekly-finance-core.js": "0d1a40e45831a747d901f44a45fc14e451c3cc3046cf5234575bdc66da853ef2",
+    "js/weekly-finance-core.js": "35ccb4fc1598bdfd8c9abc2ebd06713e0e9ce8266fab234fd80a9dffc8fc7d00",
     "js/weekly-finance-ui.js": "d6f86176907c568d1cfcc0a8fde63f1ef78c82e44d360e938027ba77d4bd602a",
     "js/whatsapp-source-blocks.js": "1adc63870a3a828b27d130641eb409adcd5e02ee16c185ee882bd0182ef6c3f5",
     "js/work-billing-core.js": "f107c1a07eef22227c57ba79c8818a0bfe399b919063c6d0ce02567d3920ea46",
@@ -208,7 +211,7 @@
     "js/yard-core.js": "cd36441b8f0ade03e5f3d598acdb9dfaaed49bb9aae82749269d6cccf3307322",
     "kilavuz/izin-puantaj.html": "5699e62652a1c42baef2994cc540c366e9b0ee272b9d7e61f8dcb2ef1040c885",
     "kilavuz/izin-puantaj.pdf": "f6071f60c1996362089faceb3ad7897ea1042626b8bb0627312313a1c8692890",
-    "styles.css": "215540becce7a23dcfd113ec2c62f6110da5b44f6a329e71e22a8f60650ec532",
-    "sw.js": "8ed5e7edfc6f4396b68e10bd4b9a69796f3681a36e96cc6af235c32e787ba546"
+    "styles.css": "8e8f47c37e0c472a88e33350767e3e6b2bf9aaa133750d6c4d15fa9febfcd92d",
+    "sw.js": "53b92a3253414791eb86d771d13423e042d2b8cf0b1067e1db223f15a453f494"
   }
 }
