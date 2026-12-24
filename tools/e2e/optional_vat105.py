@@ -36,10 +36,28 @@ with sync_playwright() as w:
   with p.expect_download() as dl:p.click('[data-pdf]')
   path=out/('priced-'+str(included)+'-'+str(with_vat)+'.pdf');dl.value.save_as(path);doc=PdfReader(path);text=' '.join(page.extract_text() for page in doc.pages)
   assert len(doc.pages)==1 and path.stat().st_size<1000000,'Simple claim must be a readable lightweight single page'
+  assert all(label in text for label in ('İşveren Kontrolü','Yüklenici','Ad Soyad / İmza','Fiş, Güzergâh','Sayfa 1 / 1')),text
   assert 'KDV hariç' in text and 'Genel toplam' in text and 'Çığ Şantiye' in text and 'Müşteri güncel cari bakiyesi' in text
+  normalized=' '.join(text.split())
+  fmt=lambda n: f"{n:,.2f}".translate(str.maketrans(".,", ",."))
+  assert "Kesinleşme anındaki cari durum · " + ".".join(reversed(ids["date"].split("-"))) in normalized,normalized
+  assert "Müşteri toplam tahsilatı (tüm zamanlar): "+fmt(paid)+" TL" in normalized,normalized
+  assert "Müşteri güncel cari bakiyesi: "+fmt(principal+tax-paid)+" TL" in normalized,normalized
   spec=p.evaluate("async id=>{const d=await(await import('./js/db.js')).dumpAll(),R=await import('./js/customer-report.js');const r=R.customerReportData(d,id);return {account:r.account,statement:r.statement,spec:R.customerReportSpec(r)};}",ids['c'])
   assert spec['account']['vat']==tax and spec['statement']['closing']==principal+tax-paid
   assert snap()==saved and not errors and not external,(errors,external)
+  if with_vat and not included:
+   p.evaluate("""async id=>{
+    const db=await import('./js/db.js'),C=await import('./js/core.js');
+    await db.saveNew('cari_movements',{date:C.todayStr(),customer_id:id,type:'Tahsilat',amount:-500},'TEST');
+   }""",ids['c'])
+   assert bal()==principal+tax-paid-500
+   p.reload();p.wait_for_selector('[data-pdf]')
+   after_payment=snap()
+   with p.expect_download() as repeat:p.click('[data-pdf]')
+   assert repeat.value.path().read_bytes()==path.read_bytes(),'Later receipts must not change archived bytes'
+   assert snap()==after_payment and not errors and not external
+   print('PASS later receipt changes live balance only, archived PDF unchanged',flush=True)
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');print('PASS VAT',included,with_vat,'PDF bytes',path.stat().st_size,flush=True);c.close()
  # Unknown VAT never defaults to 20; explicit rate and cent/basis review.
  c=b.new_context(viewport={'width':360,'height':850});c.add_init_script("localStorage.setItem('sp_role','boss')");p=c.new_page();app=base+'index.html?db=TEST_rate105_'+uuid.uuid4().hex;p.goto(app+'#/daha');p.wait_for_selector('#screen[data-view-ready="1"]')

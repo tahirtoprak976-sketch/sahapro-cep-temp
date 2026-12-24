@@ -309,6 +309,13 @@ with sync_playwright() as playwright:
             assert page.locator('[data-thumbs] audio').count() == 0
             assert safe_image_sources(page) == 1
             selection_race(page, database, "#/isler/new", '[data-wfiles]', '[data-wthumbs] img', ['[data-save]', '[data-wai]'], colors)
+            # Persist a valid unrelated draft even on fast systems where the
+            # earlier photo debounce might not have finished before navigation.
+            page.evaluate("""async png=>{
+              const db=await import('./js/db.js'),files=await import('./js/assistant-task-files.js');
+              await files.savePendingFiles(db,[new File([new Uint8Array(png)],'TEST-prior.png',{type:'image/png'})]);
+              await db.metaSet('assistant_draft','TEST prior text');
+            }""",colors[0])
             # Incoming share-target cache remains recoverable on validation
             # failure, rather than deleted or rendered before verification.
             page.evaluate("""async svg=>{const c=await caches.open('sahapro-share');await c.put('./__share/file-0',new Response(new Uint8Array(svg),{headers:{'content-type':'image/svg+xml','x-name':'TEST-shared.svg'}}));}""", list(SVG))
@@ -316,6 +323,14 @@ with sync_playwright() as playwright:
             assert safe_image_sources(page) == 0
             assert page.locator('[data-thumbs] audio').count() == 0
             shared = page.evaluate("""async()=>{const c=await caches.open('sahapro-share'),r=await c.match('./__share/file-0');return r?Array.from(new Uint8Array(await r.arrayBuffer())):null;}""")
+            assert page.locator('[data-msg]').input_value() == ''
+            assert page.locator('[data-attachment-error]').is_visible()
+            previous = page.evaluate("""async()=>{
+              const db=await import('./js/db.js'),files=await import('./js/assistant-task-files.js');
+              const [prior]=await files.loadPendingFiles(db);
+              return [await db.metaGet('assistant_draft'),Array.from(new Uint8Array(await prior.arrayBuffer()))];
+            }""")
+            assert previous == ['TEST prior text', colors[0]]
             assert bytes(shared) == SVG, "Rejected share-target original was deleted or rewritten"
             page.evaluate("()=>caches.delete('sahapro-share')")
             results["spoofed_audio_and_shared_cache"] = {"audio_rejected": True, "original_share_preserved": True, "no_unvalidated_preview": True}

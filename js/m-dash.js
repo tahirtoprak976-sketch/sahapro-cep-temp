@@ -148,10 +148,11 @@ async function dashboard(ctx) {
   const periodResult=financePeriodSummary(data,{from:scope.from,to:scope.to,today});
   const item=t=>`<a class="home-priority" ${t.key?`data-attn="${esc(t.key)}"`:''} href="${esc(t.href||'#/saha-akisi')}"><b>${esc(t.title)}</b>${t.why?`<small>${t.next?'Neden: ':''}${esc(t.why)}</small>`:''}${t.next?`<small>Sonraki adım: ${esc(t.next)}</small>`:''}<span>İncele ›</span></a>`;
   root.innerHTML=appbar('Günlük özet',trDate(today),{right:'<a class="btn" href="#/ara" aria-label="Kayıtlarda ara">Ara</a>'})+`
+    <section class="card home-day" data-home-day>
     <a class="field-link" href="#/saha-gelen"><b>Saha Gelen Kutusu</b><span data-field-count>İncele ›</span></a>
-    <section class="card home-day" data-home-day><div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div data-assist-hero>
+    <div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div data-assist-hero>
       <label class="field">Ne yapmak istiyorsunuz?<textarea data-hero-msg rows="2" style="width:100%;font-size:16px"></textarea></label>
-      <button type="button" class="btn primary block" data-hero-go>Asistana gönder</button>
+      <a class="btn primary block" href="#/akilli-asistan" data-hero-go>Asistanı aç</a>
       <div class="home-actions"><a class="btn primary" href="#/isler/new">İş ekle</a><a class="btn" href="#/akilli-asistan?yapistir=1">Mesaj yapıştır</a><a class="btn" href="#/akilli-asistan?foto=1">Fiş / fotoğraf</a><a class="btn" href="#/akilli-asistan?mic=1">Sesle anlat</a><a class="btn" href="#/finans/kasa/new">Tahsilat gir</a><a class="btn" href="#/akilli-asistan/soru">Rapor sor</a></div>
     </div></section>
     ${periodResult.resultIncomplete?`<section class="card" role="status" data-home-profit>${esc(financeResultText(periodResult))}<p class="small">Seçili dönemin eksik kaynaklarını doğrulamadan sayısal sonuç gösterilmez.</p>${dumpReviewNotice([periodResult])}<a href="#/veri-sagligi">Kaynakları incele</a></section>`:''}
@@ -164,9 +165,12 @@ async function dashboard(ctx) {
   if(localStorage.getItem('solo-saha-172-session'))void import('./field-ui.js').then(m=>m.homeHint(qs('[data-field-count]',root))).catch(()=>{});
   const trends=qs('[data-home-trends]',root),trendContent=qs('[data-home-trends-content]',trends);
   trends.ontoggle=()=>{if(trends.open&&!trendContent.firstElementChild)trendContent.innerHTML=dashboardTrends(data,today);};
-  qs('[data-hero-go]',root).onclick=()=>{
-    const input=qs('[data-hero-msg]',root),text=input.value.trim();
-    if(!text){input.focus();return;}
+  const heroLink=qs('[data-hero-go]',root), heroInput=qs('[data-hero-msg]',root);
+  heroInput.oninput=()=>{heroLink.textContent=heroInput.value.trim()?'Asistana gönder':'Asistanı aç';};
+  heroLink.onclick=(event)=>{
+    const text=heroInput.value.trim();
+    if(!text)return;
+    event.preventDefault();
     try{sessionStorage.setItem('sp_hero_msg',text);}
     catch(error){toast('Mesaj asistana taşınamadı. '+error.message,'err');return;}
     location.hash='#/akilli-asistan?hazir=1';

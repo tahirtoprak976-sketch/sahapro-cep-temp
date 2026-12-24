@@ -40,11 +40,20 @@ with sync_playwright() as p:
  assert e.locator('.sheet').count()==0
  print('PASS manual customer/rule -> live match and mismatch; rule change updates preview without losing form/photo; stale rule blocks save; ambiguous TL prices never prompt for fuel-only; one 200 L job, zero TL/fuel/cash; open account updates without reload',flush=True)
  v.goto(U+'index.html#/musteriler/'+ids['customer']);v.wait_for_selector('[data-customer-fuel-account]');v.click('[data-dper=all]')
+ # From the first visible frame, a refreshed balance must use the selected period.
+ v.evaluate("""() => {
+   window.unexpectedPeriods = [];
+   new MutationObserver(() => {
+     const selected = document.querySelector('[data-dper].on');
+     if (selected && selected.dataset.dper !== 'all') window.unexpectedPeriods.push(selected.dataset.dper);
+   }).observe(document.body, {subtree:true, childList:true});
+ }""")
  rate(150)
  e.goto(U+'index.html#/isler/'+wid+'/edit');e.wait_for_selector('[data-fuel-status=preserved]');assert '100 L' in e.locator('[data-work-fuel-preview]').inner_text();e.fill('[name=quantity]','3');assert '300 L' in e.locator('[data-work-fuel-preview]').inner_text();e.click('[data-save]');e.wait_for_function("()=>!location.hash.endsWith('/edit')")
  v.bring_to_front();v.wait_for_function("()=>document.querySelector('[data-customer-fuel-account]')?.textContent.includes('300 L')")
  assert e.evaluate("async id=>(await(await import('./js/db.js')).get('work_records',id)).customer_fuel_allowance_l",wid)==300
  assert 'on' in v.locator('[data-dper=all]').get_attribute('class')
+ assert v.evaluate('window.unexpectedPeriods') == [], v.evaluate('window.unexpectedPeriods')
  e.goto(U+'index.html#/isler/'+wid+'/edit');e.wait_for_selector('[data-fuel-status=preserved]');e.select_option('[name=customer_id]',ids['other']);assert e.locator('[data-work-fuel-preview]').is_hidden();e.click('[data-save]');e.wait_for_function("()=>!location.hash.endsWith('/edit')")
  cleared=e.evaluate("async id=>{const w=await(await import('./js/db.js')).get('work_records',id);return [w.customer_fuel_allowance_l,w.fuel_rule_id,w.price_snapshot]}",wid)
  assert cleared==[None,None,None],cleared

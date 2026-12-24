@@ -195,8 +195,9 @@ export async function screen(ctx) {
     }).join('');
     const welcome=qs('[data-assistant-welcome]',root);if(welcome&&files.length)welcome.classList.add('compact');
     for (const b of qsa("[data-rm]", box)) b.addEventListener("click", () => { filesGeneration++; filesPending=false; files.splice(Number(b.dataset.rm), 1); showThumbs(); });
-    if (save) persistFiles();
+    if (save && (!rejectedShare || files.length)) persistFiles();
   };
+  let rejectedShare = false;
   let fileDraftT = null, fileDraftWrite = Promise.resolve(), switchingTask = false;
   const persistFiles = () => {
     clearTimeout(fileDraftT);
@@ -226,6 +227,7 @@ export async function screen(ctx) {
     return () => { switchingTask = false; };
   };
   qs("[data-clearfiles]",root).onclick=async()=>{filesGeneration++;filesPending=false;files=[];attachmentError="";photosIn.value="";
+    if (rejectedShare) return showThumbs(false);
     try { const { clearPendingFiles } = await import("./assistant-task-files.js"); await clearPendingFiles(db); }
     catch (e) { attachmentError = e.message || String(e); toast("Dosya taslağı temizlenemedi: " + attachmentError, "err"); }
     showThumbs();
@@ -237,7 +239,7 @@ export async function screen(ctx) {
     const next = [...(append?files:files.filter(f=>f._rec)), ...picker.files];
     if (next.length > attachmentLimit) { picker.value = ""; attachmentError = "En fazla 20 dosya seçin. Önceki ekler korunuyor; yeni seçim alınmadı. Yeniden seçin veya ekleri temizleyin."; showThumbs(); return toast(attachmentError, "err"); }
     filesPending=true;fileControls(true);
-    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; if(prepared.filter(isTransfer).length>1)throw Error('Aynı anda yalnız bir şoför aktarım paketi seçin; kopya paketler dahil ayrı ayrı inceleyin. Önceki ekler korunuyor.'); const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;picker.value="";attachmentError=""; }
+    try { const prepared = await Promise.all(next.map(prepareInput)); if(generation!==filesGeneration)return; if(prepared.filter(isTransfer).length>1)throw Error('Aynı anda yalnız bir şoför aktarım paketi seçin; kopya paketler dahil ayrı ayrı inceleyin. Önceki ekler korunuyor.'); const seen=new Set(),unique=[];for(const f of prepared){const bytes=await f.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),id=f.name+':'+digest;if(!seen.has(id)){seen.add(id);unique.push(f);}}if(generation!==filesGeneration)return;files=unique;rejectedShare=false;picker.value="";attachmentError=""; }
     catch (e) { if(generation===filesGeneration){attachmentError=e.message;picker.value="";showThumbs();toast(attachmentError,"err");}return; }
     finally { if(generation===filesGeneration){filesPending=false;fileControls(false);} }
     showThumbs();
@@ -315,14 +317,20 @@ export async function screen(ctx) {
       await caches.delete("sahapro-share");
       showThumbs();
       if (msgEl.value || files.length) toast("Paylaşılan içerik alındı", "ok");
-    } catch (e) { attachmentError = "Paylaşılan dosya alınamadı; özgün paylaşım önbellekte korunuyor. " + e.message; toast(attachmentError,"err"); }
+    } catch (e) {
+      // A rejected Android share must never display or erase another draft.
+      rejectedShare = true;
+      attachmentError = "Paylaşılan dosya alınamadı. Özgün paylaşım ve önceki taslak ayrı saklandı. " + e.message;
+      showThumbs(false);
+      toast(attachmentError,"err");
+    }
   }
-  if (!files.length) {
+  if (!rejectedShare && !files.length) {
     try { const { loadPendingFiles } = await import("./assistant-task-files.js"); files = await loadPendingFiles(db); showThumbs(false); }
     catch (e) { attachmentError = "Dosya taslağı okunamadı: " + (e.message || e); showThumbs(false); }
   }
   // Yarım kalan mesaj saklanır (internet yoksa veya ekran kapanırsa kaybolmaz)
-  if (!msgEl.value) {
+  if (!rejectedShare && !msgEl.value) {
     // Taslak okunurken kutu salt-okunur: yazmaya başlanan metin, odak ile harf girişi arasında gelen eski taslağın sonuna eklenmez.
     msgEl.readOnly = true;
     try {
@@ -336,7 +344,7 @@ export async function screen(ctx) {
     clearTimeout(draftT);
     draftT = setTimeout(() => db.metaSet("assistant_draft", msgEl.value), 500);
   });
-  ctx.assistantPrepareNavigation=async()=>{if(asking||filesPending)throw Error('İşlem veya dosya kontrolü sürüyor.');clearTimeout(fileDraftT);await fileDraftWrite;await(await import('./assistant-task-files.js')).savePendingFiles(db,[...files]);clearTimeout(draftT);await db.metaSet('assistant_draft',msgEl.value);};
+  ctx.assistantPrepareNavigation=async()=>{if(asking||filesPending)throw Error('İşlem veya dosya kontrolü sürüyor.');clearTimeout(fileDraftT);await fileDraftWrite;if(rejectedShare)return;await(await import('./assistant-task-files.js')).savePendingFiles(db,[...files]);clearTimeout(draftT);await db.metaSet('assistant_draft',msgEl.value);};
   // Explicit local read reuses the same review/Save path and existing durable task format.
   const readLocally=async({reason='',resume=null}={})=>{
     if(asking||openingCard||filesPending||!root.isConnected)return;

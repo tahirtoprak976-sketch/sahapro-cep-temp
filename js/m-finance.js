@@ -1206,7 +1206,10 @@ async function hakedisDetail(ctx, id) {
     if (fin.disabled) return;
     fin.disabled = true;
     try {await openClaimFinalReview(ctx, id, fin);}
-    catch (e) {showError(e);}
+    catch (e) {
+      // Incomplete legacy drafts fail before the confirmation sheet can open.
+      showError(e.code === 'HAKEDIS_INCOMPLETE' ? new Error('Hiçbir kayıt kesinleştirilmedi. ' + e.message) : e);
+    }
     finally {fin.disabled = false;}
   };
   const ipt = qs("[data-iptal]", root);

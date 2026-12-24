@@ -249,7 +249,7 @@ async function firstRunChoice() {
   return true;
 }
 
-export async function renderCurrent() {
+export async function renderCurrent(refresh) {
   const listRestore=prepareListNavigation();
   const { parts, query, invalid } = parseHash();
   document.body.classList.toggle("record-list-page",!invalid&&!!listRoute(location.hash));
@@ -283,6 +283,8 @@ export async function renderCurrent() {
     db,
     core,
     reload: renderCurrent,
+    customerFilters: refresh?.previousRoot === previousRoot && refresh.hash === location.hash
+      ? refresh.selected : undefined,
   };
   root.innerHTML =
     '<div style="padding:40px 0"><div class="skel" style="height:120px;margin-bottom:10px"></div><div class="skel" style="height:64px;margin-bottom:8px"></div><div class="skel" style="height:64px"></div></div>';

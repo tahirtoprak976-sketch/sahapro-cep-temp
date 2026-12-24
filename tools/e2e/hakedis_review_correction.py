@@ -64,6 +64,18 @@ with sync_playwright() as playwright:
         items:t.lines,subtotal:t.subtotal,kdv_total:t.kdv,grand_total:t.grand});
     }""")
     assert [claim[k] for k in ('subtotal', 'kdv_total', 'grand_total')] == [87750,17550,105300]
+    # A concurrent receipt and an offsetting debit can leave the balance unchanged.
+    # The displayed total receipts must still be reviewed before archiving.
+    assert page.evaluate("""async id => {
+      const db=await import('./js/db.js'),{claimFinalReview}=await import('./js/hakedis-review.js');
+      const d=await db.dumpAll(), h=d.hakedis.find(x=>x.id===id), first=claimFinalReview(h,d);
+      const movement={customer_id:h.customer_id,date:h.created_date};
+      d.cari_movements.push({...movement,id:'TEST_IN',amount:-125.03,type:'Tahsilat'},
+                            {...movement,id:'TEST_OUT',amount:125.03,type:'Duzeltme'});
+      const second=claimFinalReview(h,d);
+      return first.after===second.after && first.stamp!==second.stamp &&
+        second.account.collected===first.account.collected+125.03;
+    }""",claim['id'])
     page.goto(app + '#/hakedis/' + claim['id'])
     page.click('[data-final]')
     review = page.locator('.sheet')
@@ -111,6 +123,21 @@ with sync_playwright() as playwright:
         works:(await db.getAll('work_records')).filter(w=>w.id.startsWith('TEST_W'))};
     }"""
     untouched = page.evaluate(fingerprint, claim['id'])
+
+    # The URL may stay identical while a refresh replaces the entire screen.
+    ledger = "async () => JSON.stringify(await (await import('./js/db.js')).getAll('cari_movements'))"
+    before_refresh = page.evaluate(ledger)
+    page.click('[data-claim-adjust]')
+    stale = review.locator('[data-claim-correction]')
+    stale.locator('[name=unit_price]').fill('2700')
+    stale.locator('[name=reason]').fill('TEST eski pencere')
+    stale.locator('button[type=submit]').click()
+    stale.locator('[data-commit]:enabled').wait_for()
+    page.evaluate("async () => (await import('./js/app.js')).renderCurrent()")
+    stale.locator('[data-commit]').click()
+    stale.wait_for(state='detached')
+    assert page.evaluate(ledger) == before_refresh
+    assert page.evaluate(fingerprint, claim['id']) == untouched
 
     page.click('[data-claim-adjust]')
     form = review.locator('[data-claim-correction]')

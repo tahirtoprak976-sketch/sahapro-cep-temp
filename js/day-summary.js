@@ -12,7 +12,7 @@ import { yardSite, yardStock } from "./yard-core.js";
 import { receivables, customerLedgerMovements } from "./collect-core.js";
 import { costRows, costTotals } from "./costs-core.js";
 import { vehicleKpis, customerKpis, priceCheck, businessReview, EXPERT_KNOWLEDGE } from "./expert-core.js";
-import { quoteFor, quoteSummary } from "./quote-core.js";
+import { quoteFor, quoteSummary, quoteUnit, QUOTE_UNITS } from "./quote-core.js";
 import { payrollFor, payrollSummary } from "./payroll-core.js";
 import { maintenanceBoard, maintSummary } from "./maint-core.js";
 import { WORK_TYPES } from "./core.js";
@@ -151,7 +151,7 @@ export const ASK_TOOLS = [
   { name: "business_review", description: "İşletmenin dönem özeti ve uyarı bulguları (boş makine, düşük doluluk, zarar eden araç, düşük fiyat, geciken alacak). 'İşler nasıl gidiyor', 'ne yapmalıyım', 'durum değerlendirmesi' için.",
     parameters: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } } },
   { name: "quote_price", description: "Teklif / fiyat hesabı: bir iş için birim maliyet (döküm ücreti, mazot, şoför/yıpranma), zarar sınırı, önerilen fiyat (KDV dahil ve hariç), bu müşteriye son fiyat ve herkese orta fiyat. 'X'e 20 sefer döküm sahasına hafriyat kaça veririm', 'saatlik JCB kaça vermeliyim', 'bu fiyat zarar mı' için.",
-    parameters: { type: "object", properties: { customer: { type: "string" }, work_type: { type: "string", description: "İş türü: " + WORK_TYPES.join(", ") }, unit: { type: "string", description: "Sefer | Ton | Saat | Yevmiye" }, quantity: { type: "number" }, vehicle: { type: "string", description: "araç adı/plakası" }, dump_site: { type: "string", description: "döküm yeri adı" }, dump_included: { type: "boolean", description: "döküm ücreti fiyata dahil mi (varsayılan evet)" } } } },
+    parameters: { type: "object", properties: { customer: { type: "string" }, work_type: { type: "string", description: "İş türü: " + WORK_TYPES.join(", ") }, unit: { type: "string", description: QUOTE_UNITS.join(" | ") }, quantity: { type: "number" }, vehicle: { type: "string", description: "araç adı/plakası" }, dump_site: { type: "string", description: "döküm yeri adı" }, dump_included: { type: "boolean", description: "döküm ücreti fiyata dahil mi (varsayılan evet)" } } } },
   { name: "payroll_status", description: "Personel puantajı ve maaşı: çalışılan gün, izin/rapor/devamsızlık, mesai, hak edilen, avans, ödenen, kalan. 'Ali'nin bu ay maaşı ne kadar kaldı', 'kime ne ödeyeceğim', 'kaç gün çalıştı' için. Personel adı yoksa herkes.",
     parameters: { type: "object", properties: { personnel: { type: "string" }, period: { type: "string", description: "YYYY-AA; yoksa bu ay" } } } },
   { name: "maintenance_due", description: "Bakım takvimi: araç/makine bakımlarının durumu (gecikti / yaklaşıyor / planlı), kalan km/saat/gün, tahmini gün, son bakım, güncel km/saat. 'Hangi aracın bakımı geldi', 'JCB yağ bakımına kaç saat kaldı' için.",
@@ -269,9 +269,21 @@ export function runAskTool(d, name, args = {}, today = todayStr(), yardSettings 
     const s = resolve(d, a, "dump_site", "dump_sites", "dump_site");
     for (const x of [c, v, s]) if (x.error) return x;
     const wt = WORK_TYPES.find((t) => norm(t) === norm(a.work_type || "")) || WORK_TYPES.find((t) => a.work_type && norm(t).startsWith(norm(a.work_type).split(" ")[0])) || "";
-    const unit = ["Sefer", "Ton", "Saat", "Yevmiye"].find((u) => norm(u) === norm(a.unit || "")) || "Sefer";
+    const unit = quoteUnit(a.unit);
+    if (!unit) return {error:"Birim seçin. " + QUOTE_UNITS.join(", ")};
     const q = quoteFor(d, { customer_id: c.id, vehicle_id: v.id, dump_site_id: s.id, work_type: wt, unit, quantity: Number(a.quantity) || 0, dump_included: a.dump_included !== false }, { today, settings: extra.quoteSettings || {}, fuelRefPrice: extra.fuelRefPrice });
-    return quoteSummary(d, q);
+    const summary = quoteSummary(d, q);
+    // A vehicle-free budget query may show the supplied non-fuel component
+    // separately. There is no verified fuel basis or whole-job profit.
+    if (!extra.requireCompleteQuote && !v.id && !q.input.fuel_l && !q.pendingFuel.count && q.input.extra > 0 && !s.id) {
+      const scenario = quoteFor(d, {...q.input, fuel_by:"customer"}, {today, settings:extra.quoteSettings || {}});
+      if (scenario.calc.suggest) {
+        summary.onerilen_birim_KDV_dahil_TL = scenario.calc.suggest;
+        summary.oneri_dayanagi = "Yalnız mazot hariç senaryo. Araç ve yakıt koşulu belirsiz. Müşteriye teklif vermeyin.";
+        summary.uyarilar.unshift(summary.oneri_dayanagi);
+      }
+    }
+    return summary;
   }
   if (name === "maintenance_due") {
     const v = resolve(d, a, "vehicle", "vehicles", "vehicle");
@@ -300,7 +312,7 @@ export const ASK_SYSTEM = [
   "Rakamları ASLA tahmin etme; yalnız araç sonuçlarındaki rakamları kullan. Toplama/bölme yapma; araç ne döndürdüyse onu söyle.",
   "Tarih belirtilmezse bu ay; 'geçen ay', 'bu hafta' gibi ifadeleri bugüne göre YYYY-MM-DD aralığına çevir.",
   "Araç hata döndürürse (bulunamadı / birden fazla) kullanıcıya adayları söyleyip netleştirmesini iste.",
-  "Fiyat/teklif sorusunda ('kaça vereyim', 'bu fiyat zarar mı') quote_price çağır; önerilen fiyatı, zarar sınırını ve bu müşteriye son fiyatı söyle; eksik maliyet uyarısını atlama. Sonunda 'Teklif Asistanı ekranından PDF teklif hazırlayabilirsiniz' de.",
+  "Fiyat/teklif sorusunda ('kaça vereyim', 'bu fiyat zarar mı') quote_price çağır; önerilen fiyatı, zarar sınırını ve bu müşteriye son fiyatı söyle; eksik maliyette fiyat verme, eksikleri sor. Mazot hariç senaryoyu yalnız bu koşul açıkça sorulmuşsa belirt. Sonunda 'Teklif Asistanı ekranından PDF teklif hazırlayabilirsiniz' de.",
   "Kısa, net Türkçe cevap ver (en çok 5 cümle). Yönetim sorusunda (kârlılık, verim, ne yapmalı) bir yönetim danışmanı gibi somut öneri ekle.",
   EXPERT_KNOWLEDGE,
 ].join("\n");

@@ -1,3 +1,7 @@
+// A loaded work screen must remain readable offline before the first worker activates.
+import { workFileModel } from './work-file-core.js';
+import { workFileHtml } from './work-file-ui.js';
+import { mountWorkBilling } from './work-billing-ui.js';
 import {isBillingOnly,isPhysicalWork} from './work-role.js';
 import {isFreeWork} from './free-work-core.js';
 import {isIncludedLoading,includedLoadingQuantity} from './included-loading-core.js';
@@ -986,7 +990,6 @@ async function workDetail(ctx, id) {
   }
   if(isBillingOnly(w)){
     const snapshot=await db.readSnapshot({attachments:true,meta:false});
-    const [{workFileModel},{workFileHtml}]=await Promise.all([import('./work-file-core.js'),import('./work-file-ui.js')]);
     root.innerHTML=appbar('Ek müşteri bedeli','Yeni fiziksel sefer değildir',{back:'#/isler/'+w.physical_work_id})+notice('info','Bu kayıt yalnız müşteri bedelidir; sefer, yakıt ve döküm maliyeti fiziksel kayıtta tutulur.')+`<a class="btn block" href="#/isler/${esc(w.physical_work_id)}">Fiziksel taşımayı aç</a><div class="card">${kv("Bedel esası",fmtNum(w.quantity)+" sefer karşılığı; fiziksel sayıya eklenmez")}${kv("Birim bedel",fmtTL(w.price_snapshot?.unit_price)+" TL")}${kv("KDV",fmtNum(w.price_snapshot?.kdv_rate)+"% "+(w.price_snapshot?.kdv_included?"dahil":"hariç"))}</div><a class="btn block" href="#/isler/${esc(w.id)}/edit">Bedeli düzenle</a>`+workFileHtml(workFileModel({...snapshot.data,attachments:snapshot.attachments},id));
     return;
   }
@@ -1053,14 +1056,13 @@ async function workDetail(ctx, id) {
     const holder = qs("[data-work-file-mount]", root);
     if (holder) {
       try {
-        const [{ workFileModel }, { workFileHtml }] = await Promise.all([import("./work-file-core.js"), import("./work-file-ui.js")]);
         const snapshot = await db.readSnapshot({attachments:true,meta:false});
         const fileData = {...snapshot.data,attachments:snapshot.attachments};
         holder.innerHTML = workFileHtml(workFileModel(fileData, id));
       } catch (e) { holder.innerHTML = notice("warn", "İş dosyasının bağlantıları okunamadı: " + (e.message || e)); }
     }
   }
-  await (await import('./work-billing-ui.js')).mountWorkBilling(ctx,qs('[data-work-billing-mount]',root),id);
+  await mountWorkBilling(ctx,qs('[data-work-billing-mount]',root),id);
   qs("[data-dslip]", root)?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
     try {

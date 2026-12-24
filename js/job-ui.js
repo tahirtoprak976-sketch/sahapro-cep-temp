@@ -108,7 +108,6 @@ async function detail(ctx, id) {
       ${C ? `${kv("Cariye yazıldı", trDate(C.date))}${kv("Net", fmtTL(C.net) + " ₺")}${kv("KDV %" + C.kdv_rate, fmtTL(C.kdv) + " ₺")}${kvh("Brüt (müşteri borcu)", "<b>" + fmtTL(C.gross) + " ₺</b>")}`
         : `${notice("warn", "Sözleşme bedeli henüz cariye yazılmadı. Yazınca müşteri hesabında borç olarak görünür; ara ödemeler bundan düşer.")}<button class="btn primary block" data-charge-go>Sözleşme bedelini cariye yaz</button>`}
       ${kvh("Müşterinin " + trDate(D.start_date) + "'den beri ödemeleri", fmtTL(rep.paid) + " ₺ <span class='muted small'>(müşterinin tüm işleri)</span>")}
-      ${C ? kvh("Bu işten kalan (yaklaşık)", "<b>" + fmtTL(Math.max(0, C.gross + rep.extras.amount - rep.paid)) + " ₺</b> <span class='muted small'>(bedel + ekstralar − bu tarihten beri ödemeler)</span>") : ""}
     </div>` : ""}
     <div class="card" data-jobsum>
       <div class="section-title" style="margin:0 0 6px">Bu işteki kayıtlar</div>

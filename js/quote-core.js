@@ -3,7 +3,7 @@ import {pendingFuelSummary} from './historical-fuel.js';
 // Teklif asistanı — SAF hesap katmanı. Telefonda fiyat verirken: bu iş bana kaça mal olur, bu müşteriye daha önce kaça yaptım,
 // başkalarına kaça yapıyorum, en az kaça vermeliyim? Rakamlar kayıtlardan hesaplanır; yapay zekâ yalnız formu doldurur ve yorum yazar.
 // Tüm tutarlar KDV DAHİL düşünülür (döküm ücretleri ve mazot KDV dahil ödenir); teklif kaydına KDV hariç birim fiyat yazılır.
-import { isActive, todayStr, addDays, WORK_TYPES } from "./core.js";
+import { calcQuoteTotals, isActive, todayStr, addDays, WORK_TYPES, WORK_UNITS } from "./core.js";
 import { workAmount } from "./collect-core.js";
 import { dumpFee, loadTon } from "./dump-fees.js";
 import { fuelPrice } from "./finance-chart.js";
@@ -14,7 +14,15 @@ const r1 = (n) => Math.round(n * 10) / 10;
 const r2 = (n) => Math.round(n * 100) / 100;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
 
-export const QUOTE_UNITS = ["Sefer", "Ton", "Saat", "Yevmiye"];
+export const QUOTE_UNITS = WORK_UNITS;
+export function quoteUnit(value) {
+  const text = String(value ?? "").normalize("NFKC").toLocaleLowerCase("tr-TR").trim();
+  if (text === "metreküp") return "m³";
+  return QUOTE_UNITS.find(u => u.normalize("NFKC").toLocaleLowerCase("tr-TR") === text) || "";
+}
+export function fuelTerms(by) {
+  return by === "customer" ? "Mazot müşteriye ait" : by === "company" ? "Mazot dahil" : "";
+}
 export const QUOTE_DEFAULTS = { margin: 20, kdv: 20, extra: { Sefer: 0, Ton: 0, Saat: 0, Yevmiye: 0 } };
 
 // Kayıttaki birim fiyat KDV dahil olarak (snapshot "KDV hariç" diyorsa oranı eklenir)
@@ -52,7 +60,7 @@ export function priceHistory(d, { customer_id = null, work_type = "", unit = "",
 
 // Aracın sefer/saat başı mazotu: son 90 gündeki yakıt ÷ sefer (saat). Aracın kendi verisi yoksa aynı türdeki araçların ortalaması.
 export function fuelPerUnit(d, { vehicle_id = null, unit = "Sefer", today = todayStr(), days = 90 } = {}) {
-  if (unit === "Ton") unit = "Sefer";
+  if (!["Sefer", "Saat"].includes(unit)) return null;
   const from = addDays(today, -days);
   const one = (v) => {
     if(pendingFuelSummary(d,{from,to:today,vehicle_id:v.id}).count)return null;
@@ -94,43 +102,59 @@ export function dumpPerUnit(d, { dump_site_id, vehicle_id, unit }) {
 
 // Ana hesap. inp: { unit, quantity, dump (birim başı ₺ | null), dump_included, fuel_l (birim başı), fuel_price, extra (birim başı ₺), margin %, kdv %, history }
 export function quoteCalc(inp) {
-  const unit = inp.unit || "Sefer";
+  const unit = quoteUnit(inp.unit);
   const qty = Number(inp.quantity) || 0;
   const dump = inp.dump_included === false ? 0 : Number(inp.dump) || 0;
-  const fuel = (Number(inp.fuel_l) || 0) * (Number(inp.fuel_price) || 0);
+  const customerFuel = inp.fuel_by === "customer";
+  const fuel = customerFuel ? 0 : (Number(inp.fuel_l) || 0) * (Number(inp.fuel_price) || 0);
   const extra = Number(inp.extra) || 0;
   const cost = dump + fuel + extra;
-  const margin = Number.isFinite(Number(inp.margin)) ? Number(inp.margin) : QUOTE_DEFAULTS.margin;
-  const kdv = Number.isFinite(Number(inp.kdv)) ? Number(inp.kdv) : QUOTE_DEFAULTS.kdv;
+  const margin = inp.margin == null ? QUOTE_DEFAULTS.margin : Number(inp.margin);
+  const kdv = inp.kdv == null ? QUOTE_DEFAULTS.kdv : Number(inp.kdv);
   const roundUp = (x) => { const step = x >= 2000 ? 50 : x >= 200 ? 10 : 1; return Math.ceil(x / step) * step; };
-  const byCost = cost > 0 ? roundUp(cost * (1 + margin / 100)) : null;
+  const target = inp.margin_mode === "target";
+  const byCost = cost > 0 && (!target || margin < 100) ? roundUp(target ? cost / (1 - margin / 100) : cost * (1 + margin / 100)) : null;
   const h = inp.history || {};
   // Öneri: maliyet + kâr; müşteri daha önce daha yükseğe aldıysa onun son fiyatı (fiyat düşürmeyin)
-  let suggest = byCost, why = byCost ? `maliyet + %${margin} kâr` : "";
-  if (h.customer?.last && (!suggest || h.customer.last > suggest)) { suggest = h.customer.last; why = "bu müşterinin son fiyatı (maliyet + kârın üstünde)"; }
+  let suggest = byCost, why = byCost ? (target ? `Hedef satış marjı %${margin}` : `Maliyet üzerine %${margin} ekleme`) : "";
+  if (!customerFuel && h.customer?.last && (!suggest || h.customer.last > suggest)) { suggest = h.customer.last; why = "bu müşterinin son fiyatı (maliyet + kârın üstünde)"; }
   if (!suggest && h.all?.median) { suggest = h.all.median; why = "diğer müşterilerin orta fiyatı (maliyet bilinmiyor)"; }
   const warns = [];
   const missing = [];
-  if (inp.dump_included !== false && inp.dump == null && ["Sefer", "Ton"].includes(unit) && inp.dump_expected) missing.push("döküm ücreti");
-  if (!(Number(inp.fuel_l) > 0)) missing.push("mazot");
-  else if (!(Number(inp.fuel_price) > 0)) missing.push("mazot litre fiyatı");
+  if (inp.dump_included !== false && !(dump > 0) && inp.dump_expected) missing.push("döküm ücreti");
+  if (!customerFuel && !(Number(inp.fuel_l) > 0)) missing.push("mazot");
+  else if (!customerFuel && !(Number(inp.fuel_price) > 0)) missing.push("mazot litre fiyatı");
   if (!(extra > 0)) missing.push("şoför/operatör, lastik, yıpranma payı");
   if (missing.length) warns.push({ kind: "info", text: `Maliyete katılmayan: ${missing.join(", ")}. Gerçek maliyet daha yüksek olabilir.` });
+  if (!unit) warns.push({kind:"alert",text:"Geçerli birim seçin."});
+  if (inp.fuel_by !== undefined && !fuelTerms(inp.fuel_by)) warns.push({kind:"warn",text:"Mazotu kimin karşılayacağını seçin."});
+  if (!Number.isFinite(qty) || qty < 0 || (inp.quantity !== "" && inp.quantity != null && !Number.isFinite(Number(inp.quantity))) || (["Adet","Sefer"].includes(unit) && !Number.isInteger(qty))) warns.push({kind:"alert",text:"Miktarı kontrol edin. Sefer ve adet tam sayı olmalı."});
+  if (![cost, margin, kdv, dump].every(x => Number.isFinite(x) && x >= 0) || kdv > 100 || (target && margin >= 100)) warns.push({kind:"alert",text:"Geçerli maliyet ve oran girin. Satış marjı %100 altında olmalı."});
+  if (warns.length) return {
+    unit, qty, kdv, margin, warns, costIncomplete:true,
+    cost:{dump:inp.dump_expected && inp.dump_included !== false && !(dump>0) ? null : r2(dump),
+      fuel:customerFuel ? 0 : fuel>0 ? r2(fuel) : null, extra:extra>0 ? r2(extra) : null, total:null},
+    floor:null, byCost:null, suggest:null, suggestNet:null, total:null, profitPerUnit:null, profitTotal:null, why:"Eksik bilgiler tamamlanmalı"
+  };
   if (suggest && cost > 0 && suggest < cost) warns.push({ kind: "alert", text: `Önerilen fiyat maliyetin altında: zarar.` });
   if (suggest && h.customer?.last && suggest < h.customer.last) warns.push({ kind: "warn", text: `Bu müşteriye son fiyat ${h.customer.last.toLocaleString("tr-TR")} ₺ idi; daha düşük veriyorsunuz.` });
   if (suggest && h.all?.median && h.all.n >= 3) {
     if (suggest < h.all.median * 0.85) warns.push({ kind: "warn", text: `Diğer müşterilerin orta fiyatı ${h.all.median.toLocaleString("tr-TR")} ₺; bu teklif %${r0((1 - suggest / h.all.median) * 100)} altında.` });
     else if (suggest > h.all.median * 1.3) warns.push({ kind: "info", text: `Orta fiyatın (${h.all.median.toLocaleString("tr-TR")} ₺) %${r0((suggest / h.all.median - 1) * 100)} üstünde; mesafe/zorluk yoksa pahalı bulunabilir.` });
   }
+  // Use the same cent-rounded net line and VAT as the saved quote and PDF.
+  const suggestNet = suggest ? r2(suggest / (1 + kdv / 100)) : null;
+  const total = suggest && qty ? calcQuoteTotals({
+    type: "QUANTITY_BASED", kdv_rate: kdv, items: [{quantity:qty, unit_price:suggestNet}]
+  }).grand : null;
   return {
     unit, qty, kdv, margin,
     cost: { dump: r2(dump), fuel: r2(fuel), extra: r2(extra), total: r2(cost) },
     floor: cost > 0 ? r0(cost) : null,
     byCost, suggest, why,
-    suggestNet: suggest ? r2(suggest / (1 + kdv / 100)) : null,
-    total: suggest && qty ? r0(suggest * qty) : null,
+    suggestNet, total,
     profitPerUnit: suggest && cost > 0 ? r0(suggest - cost) : null,
-    profitTotal: suggest && cost > 0 && qty ? r0((suggest - cost) * qty) : null,
+    profitTotal: total != null && cost > 0 ? r2(total - cost * qty) : null,
     warns,
   };
 }
@@ -138,16 +162,17 @@ export function quoteCalc(inp) {
 // Tek çağrıda: formdaki seçimlerden tüm hesap (ekran ve sohbet aracı aynı yolu kullanır)
 export function quoteFor(d, f, { today = todayStr(), settings = {}, fuelRefPrice = null } = {}) {
   const S = { ...QUOTE_DEFAULTS, ...settings, extra: { ...QUOTE_DEFAULTS.extra, ...(settings.extra || {}) } };
-  const unit = f.unit || "Sefer";
+  const unit = quoteUnit(f.unit);
+  const customerFuel = f.fuel_by === "customer";
   const history = priceHistory(d, { customer_id: f.customer_id, work_type: f.work_type, unit, today });
   const dumpInfo = f.dump_site_id ? dumpPerUnit(d, { dump_site_id: f.dump_site_id, vehicle_id: f.vehicle_id, unit }) : null;
-  const fuelInfo = fuelPerUnit(d, { vehicle_id: f.vehicle_id, unit, today });
+  const fuelInfo = customerFuel ? null : fuelPerUnit(d, { vehicle_id: f.vehicle_id, unit, today });
   const fp = fuelPrice(d, today, fuelRefPrice);
-  const fuel_l = f.fuel_l != null && f.fuel_l !== "" ? Number(f.fuel_l) : fuelInfo?.per ?? null;
-  const fuel_price = f.fuel_price != null && f.fuel_price !== "" ? Number(f.fuel_price) : fp;
+  const fuel_l = customerFuel ? null : f.fuel_l != null && f.fuel_l !== "" ? Number(f.fuel_l) : fuelInfo?.per ?? null;
+  const fuel_price = customerFuel ? null : f.fuel_price != null && f.fuel_price !== "" ? Number(f.fuel_price) : fp;
   const extra = f.extra != null && f.extra !== "" ? Number(f.extra) : Number(S.extra[unit]) || 0;
   const dump = f.dump != null && f.dump !== "" ? Number(f.dump) : dumpInfo?.amount ?? null;
-  const calc = quoteCalc({ unit, quantity: f.quantity, dump, dump_included: f.dump_included !== false, dump_expected: !!f.dump_site_id, fuel_l, fuel_price, extra, margin: f.margin ?? S.margin, kdv: f.kdv ?? S.kdv, history });
+  const calc = quoteCalc({ unit, fuel_by:f.fuel_by, margin_mode:f.margin_mode, quantity: f.quantity, dump, dump_included: f.dump_included !== false, dump_expected: !!f.dump_site_id && !live(d,"dump_sites").some(s=>s.id===f.dump_site_id && s.own_yard), fuel_l, fuel_price, extra, margin: f.margin ?? S.margin, kdv: f.kdv ?? S.kdv, history });
   const pendingFuel=pendingFuelSummary(d,{from:addDays(today,-90),to:today,vehicle_id:f.vehicle_id});
   if(pendingFuel.count){calc.costIncomplete=true;calc.warns.push({kind:"warn",text:pendingFuel.warning});calc.profitPerUnit=calc.profitTotal=calc.floor=calc.byCost=calc.suggest=calc.suggestNet=calc.total=null;calc.why="Yakıt mutabakatı tamamlanmadan maliyet tabanlı fiyat önerisi hesaplanmadı.";}
   return { input: { ...f, unit, fuel_l, fuel_price, extra, dump }, history, dumpInfo, fuelInfo, fuelPriceKnown: fp, pendingFuel, calc };
@@ -156,6 +181,7 @@ export function quoteFor(d, f, { today = todayStr(), settings = {}, fuelRefPrice
 // Teklif kaydı (mevcut Teklifler ekranı / PDF ile aynı yapı)
 export function quoteRecord(d, q, { today = todayStr(), note = "" } = {}) {
   const f = q.input, c = q.calc;
+  if (!c.suggestNet || c.costIncomplete || !QUOTE_UNITS.includes(f.unit)) throw Error("Teklif için eksik bilgileri tamamlayın.");
   const site = live(d, "dump_sites").find((s) => s.id === f.dump_site_id);
   const label = [f.work_type || "Nakliye", site && !site.own_yard ? `(döküm: ${site.name})` : "", f.place ? `— ${f.place}` : ""].filter(Boolean).join(" ");
   return {
@@ -164,7 +190,7 @@ export function quoteRecord(d, q, { today = todayStr(), note = "" } = {}) {
     items: [{ label, unit: f.unit, quantity: Number(f.quantity) || 0, unit_price: c.suggestNet, work_type: f.work_type || null }],
     kdv_rate: c.kdv, lump_total: 0, valid_until: addDays(today, 15),
     dump_terms: f.dump_site_id ? (f.dump_included === false ? "Döküm ücreti hariç" : "Döküm ücreti dahil") : "",
-    fuel_terms: "Mazot dahil", title: `${f.work_type || "Nakliye"} fiyat teklifi`,
+    fuel_terms: fuelTerms(f.fuel_by), title: `${f.work_type || "Nakliye"} fiyat teklifi`,
     notes: note || "", source: "teklif-asistani",
     calc_snapshot: { cost: c.cost, floor: c.floor, suggest: c.suggest, why: c.why, margin: c.margin },
   };
@@ -198,7 +224,10 @@ export function validateQuoteFill(raw, { d, message = "", numbers = new Set(), n
   if (v) { if (named.vehicle?.(v, message)) out.vehicle_id = v.id; else issues.push(`Araç "${v.name}" mesajda geçmiyor`); }
   const s = byId("dump_sites", raw?.dump_site_id);
   if (s) { if (named.place?.(s, message)) out.dump_site_id = s.id; else issues.push(`Döküm yeri "${s.name}" mesajda geçmiyor`); }
-  if (raw?.unit && QUOTE_UNITS.includes(raw.unit)) out.unit = raw.unit;
+  const unit = quoteUnit(raw?.unit);
+  const mentioned = new Set(Array.from(message.matchAll(/(?:^|[^\p{L}])(sefer|saat|yevmiye|ton|adet|m³|m3|metreküp)(?!\p{L})/giu),m=>quoteUnit(m[1])));
+  if (unit && mentioned.size === 1 && mentioned.has(unit)) out.unit = unit;
+  else if (raw?.unit || (Number(raw?.quantity)>0 && numbers.has(Number(raw.quantity)))) issues.push("Teklif birimini kontrol edip seçin.");
   if (raw?.work_type) out.work_type = String(raw.work_type);
   const q = Number(raw?.quantity);
   if (q > 0) { if (numbers.has(q)) out.quantity = q; else issues.push(`Miktar ${q} mesajda yazmıyor`); }
@@ -207,7 +236,7 @@ export function validateQuoteFill(raw, { d, message = "", numbers = new Set(), n
 }
 
 // Kabul edilen teklif → fiyat listesi kuralları (müşteri + şantiye + iş türü + birim; KDV hariç birim fiyat)
-const RULE_UNITS = ["Sefer", "Ton", "Saat", "Yevmiye", "m³", "Adet"];
+const RULE_UNITS = QUOTE_UNITS;
 export function quoteRules(q) {
   const out = [];
   for (const it of q?.items || []) {

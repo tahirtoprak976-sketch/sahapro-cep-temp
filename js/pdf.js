@@ -140,6 +140,8 @@ export async function quotePdf(t, names, tot) {
 export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}) {
   if(unpriced)return unpricedReconciliationSpec(h,names,{data});
   const details=hakedisPdfDetails(h,names,data);
+  // One item can share a portrait page with the evidence, totals and signatures.
+  const single = h.items?.length === 1;
   const storedMoney=v=>["number","string"].includes(typeof v)&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0?tl(v):"Belirtilmemiş";
   const row = (i) => [
     trDate(i.date),
@@ -158,7 +160,7 @@ export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}
     number: h.hakedis_no,
     audience: "customer",
     filename: `SAHAPRO_Hakedis_${h.hakedis_no}.pdf`,
-    orientation: "landscape",
+    orientation: single ? "portrait" : "landscape",
     sections: [
       {
         pairs: [
@@ -187,14 +189,15 @@ export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}
             "Fiyat",
             "Tutar (KDV hariç)",
           ],
-          widths: [13, 33, 18, 9, 9, 21, 22],
+          widths: single ? [16, 22, 16, 12, 10, 23, 26] : [13, 33, 18, 9, 9, 21, 22],
           rows: customerWorkLines(claimNetItems(h.items))
             .filter((i) =>
               group === "Sefer" ? i.unit === "Sefer" : i.unit !== "Sefer",
             )
             .map(row),
         })),
-      ...details.sections,
+      ...details.sections.map(section => single && section.headers?.length === 8
+        ? { ...section, widths: [19, 15, 15, 21, 23, 13, 25, 22] } : section),
       {
         title: details.missingPrices||details.missingTotals?"Kayıtlı Bedel Özeti — fiyat incelemesi gerekli":"Hakediş Bedel Özeti",
         layout: "totals",
@@ -205,7 +208,9 @@ export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}
 
         ],
       },
-      ...(account?[{layout:"notice",text:`Müşteri toplam tahsilatı (tüm zamanlar): ${tl(account.collected)}. Müşteri güncel cari bakiyesi: ${tl(account.balance)}. Bu ödemeler belirli hakedişe dağıtılmış sayılmaz.`}]:[]),
+      ...(account?[{
+        title: account.asOf ? 'Kesinleşme anındaki cari durum · ' + trDate(account.asOf) : undefined,
+        layout:"notice", text:`Müşteri toplam tahsilatı (tüm zamanlar): ${tl(account.collected)}. Müşteri güncel cari bakiyesi: ${tl(account.balance)}. Bu ödemeler belirli hakedişe dağıtılmış sayılmaz.`}]:[]),
     ],
     signatures: ["İşveren Kontrolü", "Yüklenici"],
     signatureLayout: "besideTotals",

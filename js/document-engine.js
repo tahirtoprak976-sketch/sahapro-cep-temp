@@ -192,12 +192,17 @@ export async function buildDocument(input) {
     ensure(height+minFollowing);rect(M,y+1,3,height-4,accent);
     rows.forEach((s,i)=>text(s,M+11,y+11+i*14,10,true,navy));y+=height;
   }
+  // Measure and draw the totals with the same width. Reserve two signature
+  // columns on portrait claims without narrowing totals in other templates.
+  const besideTotals = spec.signatureLayout==='besideTotals' && spec.signatures?.length &&
+    (land || (!roll && spec.template==='progress' && spec.signatures.length===2));
+  const totalsWidth = Math.min(besideTotals && !land ? 280 : 325, contentWidth);
   function pairsBlock(pairs,layout='identity'){
     pairs=pairs.filter(([,v])=>v!==null&&v!==undefined&&v!=='');
     if(layout==='totals'){
-      const boxWidth=Math.min(325,contentWidth),x=W-M-boxWidth;
+      const boxWidth=totalsWidth,x=W-M-boxWidth;
       const blockTop=y;
-      if(land && spec.signatureLayout==='besideTotals' && spec.signatures?.length){
+      if(besideTotals){
         const area=contentWidth-boxWidth-24,gap=20,slot=(area-gap*(spec.signatures.length-1))/spec.signatures.length;
         spec.signatures.forEach((s,i)=>{const xx=M+i*(slot+gap),label=typeof s==='string'?s:s.label;
           wrap(label,slot,9,fb).forEach((v,k)=>text(v,xx,blockTop+18+k*12,9,true));
@@ -308,7 +313,7 @@ export async function buildDocument(input) {
       y+=14;continue;
     }
     if(section.layout==='totals' && section.pairs){
-      const bw=Math.min(325,contentWidth);
+      const bw=totalsWidth;
       const height=section.pairs.filter(([,v])=>v!==null&&v!==undefined&&v!=='').reduce((h,[l,v],i,ps)=>h+Math.max(wrap(l,bw*.43-16,9,i===ps.length-1?fb:f).length,wrap(v,bw*.57-16,i===ps.length-1?11:9,i===ps.length-1?fb:f).length)*14+16,0);
       ensure(height+(section.title?30:0));
     }

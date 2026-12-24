@@ -118,11 +118,14 @@ export async function installRecordRefresh({ db, context, reload }) {
       subs: !!root.querySelector("[data-custworks] [data-subs].on"),
     };
     try {
-      await reload();
+      // Customer balances and filters must agree on the first paint, even
+      // while the rest of the profile is awaiting IndexedDB reads.
+      const customerView = parts[0] === "musteriler" && !!parts[1];
+      await reload(customerView ? { previousRoot: root, hash, selected } : undefined);
       if (location.hash === hash) {
         const current = context().root;
         for (const [key, value] of Object.entries(selected)) {
-          if (!value) continue;
+          if (!value || (customerView && key !== "badv")) continue;
           const selector =
             typeof value === "boolean"
               ? "[data-" + key + "]"
