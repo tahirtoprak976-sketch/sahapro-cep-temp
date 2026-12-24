@@ -17,6 +17,7 @@ with sync_playwright() as w:
  before=snap();pending_row=p.get_by_text(re.compile(r'^(Kasada/Personelde Bekleyen|Personelde / teslim onayı bekleyen)$')).locator('..');assert '20.000,00' not in pending_row.inner_text(),'Bank receipts must not appear in pending staff cash'
  assert '0,00' in p.locator('.executive-metric').nth(3).inner_text()
  assert 'Doğrulanmadı' in p.locator('.executive-metric').nth(0).inner_text();assert p.locator('[data-home-day]').evaluate('el=>el.previousElementSibling?.classList.contains("appbar")'),'Daily actions must be the first section after the page heading';assert p.locator('[data-executive-home]').count()==1;assert p.locator('[data-operation-desk]').count()==0,'Operation desk has its own explicit view'
+ assert p.locator('[data-home-day] a[href="#/saha-gelen"] [data-field-count]').is_visible()
  assert p.locator('[data-home-day] a[href="#/akilli-asistan"]').bounding_box()['y']<740,'Existing assistant remains reachable in first screen'
  assert snap()==before
  p.goto(url+'#/?op_tab=close');p.wait_for_selector('[data-op-pane=close]');assert p.locator('[data-company-close]').count()==1;assert snap()==before,'Opening the explicit closing view must not write records'

@@ -36,6 +36,7 @@ with sync_playwright() as w:
   with p.expect_download() as dl:p.click('[data-pdf]')
   path=out/('priced-'+str(included)+'-'+str(with_vat)+'.pdf');dl.value.save_as(path);doc=PdfReader(path);text=' '.join(page.extract_text() for page in doc.pages)
   assert len(doc.pages)==1 and path.stat().st_size<1000000,'Simple claim must be a readable lightweight single page'
+  assert all(label in text for label in ('İşveren Kontrolü','Yüklenici','Ad Soyad / İmza','Fiş, Güzergâh','Sayfa 1 / 1')),text
   assert 'KDV hariç' in text and 'Genel toplam' in text and 'Çığ Şantiye' in text and 'Müşteri güncel cari bakiyesi' in text
   spec=p.evaluate("async id=>{const d=await(await import('./js/db.js')).dumpAll(),R=await import('./js/customer-report.js');const r=R.customerReportData(d,id);return {account:r.account,statement:r.statement,spec:R.customerReportSpec(r)};}",ids['c'])
   assert spec['account']['vat']==tax and spec['statement']['closing']==principal+tax-paid
