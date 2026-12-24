@@ -2,11 +2,11 @@
 import argparse,hashlib,json,uuid,base64
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
-ap=argparse.ArgumentParser();ap.add_argument('url');a=ap.parse_args();base=a.url.rstrip('/')+'/';assert urlsplit(base).hostname in ('localhost','127.0.0.1');head={'enabled':True,'revision':0,'source_sha256':'TEST-bootstrap','record_count':0,'file_count':0};calls=[];rows={};files={};plan=None
+ap=argparse.ArgumentParser();ap.add_argument('url');a=ap.parse_args();base=a.url.rstrip('/')+'/';assert urlsplit(base).hostname in ('localhost','127.0.0.1');head={'enabled':True,'revision':0,'source_sha256':'a'*64,'record_count':0,'file_count':0};calls=[];rows={};files={};plan=None;run_id=None;last_receipt=None;finish_fault=None
 with sync_playwright()as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);c=b.new_context(viewport={'width':360,'height':820});c.add_init_script("localStorage.setItem('sp_role','boss')");p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  def route(r):
-  global plan,head
+  global plan,head,run_id,last_receipt,finish_fault
   u=urlsplit(r.request.url)
   if '/data/remote-inbox/'in u.path:r.fulfill(status=404);return
   if u.hostname=='oumoklilsujvjikjvtwu.supabase.co':
@@ -19,15 +19,25 @@ with sync_playwright()as pw:
    elif action=='confirm':
     assert data['revision']==head['revision']and data['sha256']==head['source_sha256'];head['captured_at']=data['captured_at'];result=head
    elif action=='begin':
-    plan=json.loads(data['manifest']);assert hashlib.sha256(data['manifest'].encode()).hexdigest()==data['sha256'];assert len(plan['stores'])==51;assert 'TEST-SECRET-NOT-SHARED'not in data['manifest'];result={'records':[[v['store'],v['id']]for v in plan['records']if rows.get((v['store'],v['id']))!=v['sha256']],'files':[v['id']for v in plan['files']]};head['pending_hash']=data['sha256']
+    run_id=data['id'];plan=json.loads(data['manifest']);assert hashlib.sha256(data['manifest'].encode()).hexdigest()==data['sha256'];assert len(plan['stores'])==51;assert 'TEST-SECRET-NOT-SHARED'not in data['manifest'];result={'records':[[v['store'],v['id']]for v in plan['records']if rows.get((v['store'],v['id']))!=v['sha256']],'files':[v['id']for v in plan['files']]};head['pending_hash']=data['sha256']
    elif action=='records':
     for v in data['rows']:assert hashlib.sha256(v['canonical_json'].encode()).hexdigest()==v['sha256'];assert 'TEST-SECRET-NOT-SHARED'not in v['canonical_json'];rows[(v['store'],v['id'])]=v['sha256']
    elif action=='file':
     raw=base64.b64decode(data['base64']);assert hashlib.sha256(raw).hexdigest()==data['sha256'];files[(data['file_id'],data['part'])]=raw
    elif action=='finish':
+    assert data['id']==run_id
+    if finish_fault=='before':
+     finish_fault=None;r.fulfill(status=503,headers=headers,json={'error':'TEST before finish'});return
+    if last_receipt and last_receipt['run_id']==run_id:
+     r.fulfill(headers=headers,json={'ok':True,'result':last_receipt['head']});return
     for f in plan['files']:
      raw=b''.join(v for(k,i),v in sorted(files.items())if k==f['id']);assert len(raw)==f['bytes']and hashlib.sha256(raw).hexdigest()==f['sha256']
     head.update(revision=head['revision']+1,source_sha256=head.pop('pending_hash'),record_count=len(plan['records']),file_count=len(plan['files']),captured_at='2026-01-02T00:00:00.000Z');result=head
+    last_receipt={**head,'head':dict(head),'run_id':run_id,'recovery':None}
+    if finish_fault=='after':
+     finish_fault=None;r.fulfill(status=503,headers=headers,json={'error':'TEST lost finish'});return
+   elif action=='receipt':
+    assert last_receipt and data['run_id']==last_receipt['run_id'];result=last_receipt
    r.fulfill(headers=headers,json={'ok':True,'result':result});return
   if u.netloc==urlsplit(base).netloc:r.continue_()
   else:r.abort()
@@ -38,6 +48,24 @@ with sync_playwright()as pw:
  def tick():return p.evaluate("async()=>await(await import('./js/central-mirror-runner.js')).checkCentralMirror()")
  tick();assert head['revision']==1, p.evaluate("async()=>({ready:document.querySelector('#screen')?.dataset.viewReady,visible:document.visibilityState,online:navigator.onLine,lock:!!document.querySelector('#lock-root'),unlocked:(await import('./js/security.js')).isSessionUnlocked(),risk:(await import('./js/update-safety.js')).updateRisk(document.querySelector('#screen')),authority:!!await(await import('./js/remote-approved-db.js')).remoteAuthority(),status:await(await import('./js/db.js')).metaGet('central_mirror_status_v1')})");assert any(d['action']=='file'for d in calls);assert p.evaluate("async()=>(await(await import('./js/db.js')).metaGet('central_mirror_status_v1')).state")=='verified';assert p.evaluate("async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())")==before
  sent=len(calls);tick();assert len(calls)==sent+2 and [x['action']for x in calls[sent:]]==['status','confirm'];assert head['revision']==1
+ # Normal finish committed but response lost. New business data must not be resent as old run.
+ p.evaluate("async()=>await(await import('./js/db.js')).saveNew('customers',{name:'TEST normal lost receipt'},'TEST')")
+ finish_fault='after'
+ try:tick()
+ except Exception:pass
+ assert head['revision']==2
+ assert p.evaluate("async()=>!!(await(await import('./js/db.js')).metaGet('central_mirror_pending_v2'))")
+ p.evaluate("async()=>await(await import('./js/db.js')).saveNew('customers',{name:'TEST new after finish'},'TEST')")
+ sent=len(calls);tick();assert [v['action'] for v in calls[sent:]]==['status','receipt'];assert head['revision']==2
+ assert p.evaluate("async()=>{const d=await import('./js/db.js');return (await d.metaGet('central_mirror_cursor_v1')).revision===2&&(await d.metaGet('central_mirror_pending_v2'))===null;}")
+ # Same run can finish after a connection error before commit without reupload.
+ finish_fault='before'
+ try:tick()
+ except Exception:pass
+ assert head['revision']==2
+ assert p.evaluate("async()=>!!(await(await import('./js/db.js')).metaGet('central_mirror_pending_v2'))")
+ sent=len(calls);tick();assert [v['action'] for v in calls[sent:]]==['status','finish','receipt'];assert head['revision']==3
+ assert p.evaluate("async()=>{const d=await import('./js/db.js');return (await d.metaGet('central_mirror_cursor_v1')).revision===3&&(await d.metaGet('central_mirror_pending_v2'))===null&&(await d.getAll('customers')).some(x=>x.name==='TEST new after finish');}")
  c.set_offline(True);sent=len(calls);tick();assert len(calls)==sent;c.set_offline(False)
  p.evaluate("localStorage.setItem('sp_driver','1')");sent=len(calls);tick();assert len(calls)==sent;p.evaluate("localStorage.removeItem('sp_driver')")
  head['revision']=99;head['source_sha256']='TEST-newer-server';p.evaluate("async()=>await(await import('./js/db.js')).saveNew('customers',{name:'TEST unsent change'},'TEST')");sent=len(calls)
