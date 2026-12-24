@@ -1,9 +1,11 @@
 """Adversarial local data tests. Synthetic records only; no external requests."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
+from urllib.parse import urlparse
 U='http://localhost:8841/'
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
- c=b.new_context(service_workers='block',viewport={'width':412,'height':900})
+ c=b.new_context(viewport={'width':412,'height':900})
+ c.route('**/*',lambda r:r.continue_() if urlparse(r.request.url).hostname in ('localhost','127.0.0.1') else r.abort())
  c.add_init_script("localStorage.setItem('sp_role','boss')")
  pg=c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
  pg.goto(U);pg.wait_for_selector('#screen[data-view-ready="1"]')
@@ -76,11 +78,16 @@ with sync_playwright() as p:
  assert hostile=={'manifest':True,'compressed':True,'unchanged':True},hostile
  print('PASS actual browser rejects concealed missing backup attachment and compressed driver bomb; no record writes')
  # Offline local data and escaping of a hostile source/customer label.
+ # Verify the actual installed worker controls this page before disconnecting.
+ pg.evaluate('async()=>await navigator.serviceWorker.ready.then(()=>true)')
+ pg.reload();pg.wait_for_selector('#screen[data-view-ready="1"]')
+ pg.wait_for_function('()=>!!navigator.serviceWorker.controller')
  c.set_offline(True)
  offline=pg.evaluate("""async()=>{const db=await import('./js/db.js');const v=(await db.listActive('vehicles'))[0];const name='<img src=x onerror="window.__xss=1">';const c=await db.saveNew('customers',{name},'TEST');const w=await db.saveNew('work_records',{date:'2026-05-11',customer_id:c.id,vehicle_id:v.id,work_type:'Kazı',unit:'Saat',quantity:1},'TEST');return w.id}""")
- pg.evaluate('(id)=>location.hash="#/isler/"+id',offline);pg.wait_for_timeout(700)
+ pg.evaluate('(id)=>location.hash="#/isler/"+id',offline)
+ expect(pg.locator('#screen[data-view-ready="1"] .kv').filter(has_text='Müşteri').filter(has_text='<img src=x onerror="window.__xss=1">')).to_have_count(1)
  assert pg.evaluate('window.__xss||0')==0
- assert pg.locator('#screen').inner_text().find('<img')>=0
+ assert pg.locator('#screen img[onerror]').count()==0
  assert not errors,errors
  print('PASS offline save/read and escaped hostile customer label; no page errors')
  # A waiting update must not cover a real form's Save button on a narrow phone.
