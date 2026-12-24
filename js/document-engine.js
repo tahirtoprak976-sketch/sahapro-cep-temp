@@ -120,6 +120,7 @@ export async function buildDocument(input) {
   const land = !roll&&spec.orientation === "landscape", W = roll?311.81:land ? 841.89 : 595.28,
     H = roll?680.31:land ? 595.28 : 841.89, M = roll?18:36, bottom = H - 53,
     used = new Set(), pages = [], images = [], contentWidth = W - 2 * M;
+  const compactClaim=land&&spec.template==="progress";
   const ink = hr?[0,0,0]:[0.10,0.17,0.27], muted = [0.38,0.44,0.51], navy = hr?[0.10,0.10,0.10]:[0.10,0.19,0.31],
     accent = hr?[0.25,0.25,0.25]:[0.85,0.43,0.12], pale = [0.95,0.96,0.98], edge=[0.82,0.86,0.90];
   let page, y, contentStart, signaturesRendered = false;
@@ -160,9 +161,9 @@ export async function buildDocument(input) {
       const badge=spec.profile.category;if(!roll){right(badge,W-M,38,8,true,muted);
       right(spec.audience==='internal'?'İÇ KULLANIM':'MÜŞTERİ NÜSHASI',W-M,53,7,false,muted);
       }
-      y=83;
+      y=compactClaim?73:83;
       for(const t of wrap(spec.title || 'Belge',contentWidth,roll?13:19,fb)) {text(t,M,y,roll?13:19,true,navy);y+=23;}
-      text(hr?'Personel dosyası · İmzasız':spec.profile.subtitle,M,y-3,8,false,muted);y+=land?9:16;
+      text(hr?'Personel dosyası · İmzasız':spec.profile.subtitle,M,y-3,8,false,muted);y+=compactClaim?5:land?9:16;
     }else{
       text('MURATOĞLU HAFRİYAT',M,34,11,true,navy);if(!roll)right(spec.profile.category,W-M,34,8,true,muted);y=52;
       for(const t of wrap(spec.title || 'Belge',contentWidth,10,fb)){text(t,M,y,10,true,navy);y+=14;}
@@ -175,7 +176,7 @@ export async function buildDocument(input) {
       if(l[i])text(l[i],M,y+11+i*11,7.5,false,muted);
       if(r[i])right(r[i],W-M,y+11+i*11,7.5,false,muted);
     }
-    y+=Math.max(l.length,r.length)*11+16;
+    y+=Math.max(l.length,r.length)*11+(compactClaim?10:16);
     rect(M,y-5,contentWidth,2,accent);y+=12;contentStart=y;
     if(contentStart>bottom-75)throw Error('Belge başlığı sayfaya sığmıyor; başlığı kısaltın');
   }
@@ -185,10 +186,10 @@ export async function buildDocument(input) {
     for(const row of wrap(value,width,size,bold?fb:f)){
       ensure(size+5);text(row,x,y+size,size,bold,color);y+=size+5;
     }
-    y+=6;
+    y+=compactClaim?3:6;
   }
   function heading(title,minFollowing=22){
-    const rows=wrap(title,contentWidth-14,10,fb),height=rows.length*14+10;
+    const rows=wrap(title,contentWidth-14,10,fb),height=rows.length*14+(compactClaim?5:10);
     ensure(height+minFollowing);rect(M,y+1,3,height-4,accent);
     rows.forEach((s,i)=>text(s,M+11,y+11+i*14,10,true,navy));y+=height;
   }
@@ -207,11 +208,11 @@ export async function buildDocument(input) {
       for(let i=0;i<pairs.length;i++){
         const [label,value]=pairs[i],last=i===pairs.length-1;
         const a=wrap(label,boxWidth*0.43-16,9,last?fb:f),b=wrap(value,boxWidth*0.57-16,last?11:9,last?fb:f);
-        const h=Math.max(a.length,b.length)*14+16;ensure(h);
+        const h=Math.max(a.length,b.length)*14+(compactClaim?12:16);ensure(h);
         rect(x,y,boxWidth,h,last?navy:pale);const c=last?[1,1,1]:ink;
         a.forEach((s,k)=>text(s,x+10,y+12+k*14,9,last,c));
         b.forEach((s,k)=>right(s,x+boxWidth-10,y+12+k*14,last?11:9,last,c));y+=h;
-      }y+=13;return;
+      }y+=compactClaim?7:13;return;
     }
     if(roll){
       const keyWidth=94;
@@ -225,7 +226,7 @@ export async function buildDocument(input) {
       }
       y+=6;return;
     }
-    const gap=18,col=(contentWidth-gap)/2;
+    const gap=18,cols=compactClaim&&layout==='identity'?3:2,col=(contentWidth-gap*(cols-1))/cols;
     for(let i=0;i<pairs.length;){
       const pair=pairs[i];
       const full=layout==='clauses'||clean(pair[1]).length>180||/açıklama|not$|kapsam|şart|sorumluluk|fesih|adres/i.test(pair[0]);
@@ -233,13 +234,13 @@ export async function buildDocument(input) {
         heading(pair[0],18);paragraph(pair[1]);i++;continue;
       }
       const row=[pair];i++;
-      if(i<pairs.length&&clean(pairs[i][1]).length<=180&&!/açıklama|not$|kapsam|şart|sorumluluk|fesih|adres/i.test(pairs[i][0]))row.push(pairs[i++]);
+      while(row.length<cols&&i<pairs.length&&clean(pairs[i][1]).length<=180&&!/açıklama|not$|kapsam|şart|sorumluluk|fesih|adres/i.test(pairs[i][0]))row.push(pairs[i++]);
       const cells=row.map(([l,v])=>({label:wrap(l,col,7.5,f),value:wrap(v,col,9.3,fb)}));
-      const max=Math.max(...cells.map(c=>c.label.length*10+c.value.length*13))+(land?10:15);
+      const max=Math.max(...cells.map(c=>c.label.length*10+c.value.length*13))+(compactClaim?7:land?10:15);
       if(max>bottom-contentStart-10){for(const [l,v]of row){heading(l);paragraph(v);}continue;}
       ensure(max);
       cells.forEach((cell,j)=>{const x=M+j*(col+gap);cell.label.forEach((s,k)=>text(s,x,y+8+k*10,7.5,false,muted));const baseline=y+cell.label.length*10+11;cell.value.forEach((s,k)=>text(s,x,baseline+k*13,9.3,true));line(x,y+max-4,x+col,y+max-4);});y+=max;
-    }y+=9;
+    }y+=compactClaim?5:9;
   }
   for(const section of spec.sections){
     if(section.keepWithSignatures===true&&section.text&&spec.signatures?.length&&!signaturesRendered){
@@ -282,7 +283,7 @@ export async function buildDocument(input) {
       if(ratios.some(r=>!Number.isFinite(r)||r<=0))throw Error('Geçersiz PDF kolon genişliği');
       const total=ratios.reduce((a,b)=>a+b,0),widths=ratios.map(r=>contentWidth*r/total);
       const numeric=section.headers.map((h,i)=>section.align?.[i]==='right'||(/miktar|fiyat|tutar|kdv|net|brüt|bakiye|borç|alacak|ödenen|kalan|litre|toplam/i.test(h)&&!/^iş|açıklama/i.test(h)));
-      const headerLines=section.headers.map((s,i)=>wrap(s,widths[i]-12,size,fb)),headerHeight=Math.max(...headerLines.map(a=>a.length))*leading+12;
+      const headerLines=section.headers.map((s,i)=>wrap(s,widths[i]-12,size,fb)),headerHeight=Math.max(...headerLines.map(a=>a.length))*leading+(compactClaim?8:12);
       const header=(continuation=false)=>{
         if(section.title)heading(section.title+(continuation?' · devam':''),headerHeight+22);
         ensure(headerHeight+22);rect(M,y,contentWidth,headerHeight,navy);
@@ -305,12 +306,13 @@ export async function buildDocument(input) {
           y+=h;line(M,y,W-M,y);offset+=fit;
         }
       }
-      y+=14;continue;
+      y+=compactClaim?7:14;continue;
     }
     if(section.layout==='totals' && section.pairs){
       const bw=Math.min(325,contentWidth);
-      const height=section.pairs.filter(([,v])=>v!==null&&v!==undefined&&v!=='').reduce((h,[l,v],i,ps)=>h+Math.max(wrap(l,bw*.43-16,9,i===ps.length-1?fb:f).length,wrap(v,bw*.57-16,i===ps.length-1?11:9,i===ps.length-1?fb:f).length)*14+16,0);
-      ensure(height+(section.title?30:0));
+      const height=section.pairs.filter(([,v])=>v!==null&&v!==undefined&&v!=='').reduce((h,[l,v],i,ps)=>h+Math.max(wrap(l,bw*.43-16,9,i===ps.length-1?fb:f).length,wrap(v,bw*.57-16,i===ps.length-1?11:9,i===ps.length-1?fb:f).length)*14+(compactClaim?12:16),0);
+      const signatureHeight=land&&spec.signatureLayout==='besideTotals'&&spec.signatures?.length?76:0;
+      ensure(Math.max(height,signatureHeight)+(section.title?30:0));
     }
     if(section.title)heading(section.title,section.layout==='totals'?40:24);
     if(section.pairs)pairsBlock(section.pairs,section.layout);

@@ -1422,6 +1422,11 @@ async function save(ctx, out, v, d, { message, files }) {
     }
     if (k === 'work') {
       const row = v.works[Number(c.dataset.i)];
+      if (row.sourceNeedsMaterial && !val(c, 'material').trim()) {
+        openReviewCard(c);
+        qs('[name=material]', c)?.focus();
+        return toast('Bu seferin malzemesini doğrulayın. Hiçbir kart kaydedilmedi.', 'err');
+      }
       if (row.priceUncertain && !(Number(val(c,'unit_price'))>0) && !qs('[name=price_pending]',c)?.checked) {
         openReviewCard(c);
         return toast(row.priceQuestion || 'Mesajdaki birim fiyatı doğrulayın veya fiyatı sonra belirlemeyi seçin.','err');
@@ -1492,7 +1497,9 @@ async function save(ctx, out, v, d, { message, files }) {
     // Kalıcı işlem kimliği: aynı mesajın aynı satırı (uygulama kapanıp açılsa, iki sekmede de) ikinci kez yazılmaz.
     // Kimlik = mesaj + kart türü + satırın kaynağı (Gemini alıntısı ya da sıra) + tarih; içerik özeti ayrıca saklanır.
     const nrm = (x) => String(x || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
-    const msgKey = await db.opHash({ m: v._draftOperation || nrm(message) });
+    const normalizedMessage = nrm(message);
+    // Each local read can create a new task, but saving the same source must reuse its operation key.
+    const msgKey = await db.opHash({ m: v._localOnly ? normalizedMessage : v._draftOperation || normalizedMessage });
     // Satır anahtarı plandan türetilir (işaretlenen kartların sırasından DEĞİL): alıntı varsa alıntı + aynı alıntının
     // kaçıncı tekrarı ("Kaya 3 sefer" iki kez yazıldıysa iki ayrı iş), yoksa plandaki sıra. Her Kaydet'te yeni kimlik üretilmez.
     const LISTS = { work: v.works, expense: v.expenses, collection: v.collections, maintenance: v.maintenance, fuel: v.fuel, fuelout: v.fuelOut };
@@ -1505,7 +1512,25 @@ async function save(ctx, out, v, d, { message, files }) {
     };
     const opGate = async (kind, idx, content, label) => {
       const op = { id: await db.opHash({ msgKey, kind, row: rowKey(kind, Number(idx)), date: content.date || "" }), hash: await db.opHash(content) };
-      const prior = await db.opLookup(op.id);
+      let prior = await db.opLookup(op.id);
+      if (!prior && v._localOnly && kind === 'fuel') {
+        // Older local reads used a task UUID. Only reuse an exact, unambiguous source match.
+        const sourceRow = v.fuel[Number(idx)];
+        const sourceQuote = row => nrm(row.source_quote || row.quote);
+        const quote = sourceQuote(sourceRow);
+        const currentOrigin = noteFor('fuel', sourceRow, content).assistant_origin;
+        if (currentOrigin.status === 'matched' && quote && v.fuel.filter(row => sourceQuote(row) === quote).length === 1) {
+          const previousFuel = preflightData.fuel_records.find(record => {
+            const origin = record.assistant_origin;
+            return isActive(record) && origin?.kind === 'fuel' && nrm(origin.message) === normalizedMessage &&
+              origin.status === 'matched' && nrm(origin.fragment) === nrm(currentOrigin.fragment) &&
+              record.date === content.date && record.vehicle_id === content.vehicle_id &&
+              record.liters === content.liters && (record.total ?? null) === content.total &&
+              record.fuel_source === content.source;
+          });
+          if (previousFuel) prior = { hash: op.hash, record: previousFuel };
+        }
+      }
       if (!prior) return { op, existing: null, forced: false };
       if (prior.hash !== op.hash) { toast(`${label}: bu mesaj satırı daha önce FARKLI bilgilerle kaydedilmiş — o kaydı açıp düzeltin. Atlandı.`, "err"); done.conflict++; return null; }
       if (await confirmDialog("Bu satır zaten kaydedildi", `${label} bu mesajdan daha önce kaydedilmiş; tekrar yazılmadı. Aynı mesaj ikinci kez gönderildiyse "Vazgeç" deyin. Gerçekten AYRI bir kayıt mı?`, "Ayrı kayıt olarak kaydet"))

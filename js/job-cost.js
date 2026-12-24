@@ -7,7 +7,8 @@ import {pendingFuelSummary} from './historical-fuel.js';
 // • İşçilik: şoför/operatörün günlük maliyeti (yevmiye ya da aylık maaş ÷ 26 iş günü) × o gün bu işe ayırdığı pay (o günkü kayıtlarının oranı).
 // • Döküm: kayıtlardaki döküm ücreti (dumpFee). • Diğer: bu şantiyeye yazılmış giderler (expense_records.site_id).
 // Gelir NET (KDV hariç) karşılaştırılır: KDV gelir değildir.
-import { isActive, todayStr, addDays } from "./core.js";
+import { isActive, todayStr, addDays, fromKurus, toKurus } from "./core.js";
+import {realDate} from "./work-explorer.js";
 import { fuelPerUnit } from "./quote-core.js";
 import { fuelPriceAt } from "./price-health.js";
 import { dumpFee } from "./dump-fees.js";
@@ -32,9 +33,65 @@ export function dailyCost(p) {
   return null;
 }
 
+// A customer receipt may cover several sites. Only an explicit settlement
+// against a finalized, single-site claim is attributable here. Never post money.
+function siteSettlements(d, site, today) {
+  const rows = key => live(d, key).filter(x => x.status !== "İptal");
+  const index = key => new Map(rows(key).map(x => [x.id, x]));
+  const work = index("work_records"), claims = index("hakedis"), receipts = index("cash_records");
+  const plans = rows("receivable_plans"), splits = rows("settlement_allocations");
+  const cid = site.customer_id, start = site.deal?.start_date;
+  const positive = n => Number(n)>0 && Number.isSafeInteger(toKurus(n)) && toKurus(n)>0;
+  const used = new Map();
+  for (const a of splits) {
+    const sum = used.get(a.receipt_id) ?? 0;
+    used.set(a.receipt_id, positive(a.amount) ? sum + toKurus(a.amount) : Infinity);
+  }
+  let total = 0, review = false;
+  for (const plan of plans) {
+    if (!cid || plan.customer_id !== cid) continue;
+    const allocations = splits.filter(a => a.plan_id === plan.id);
+    if (!allocations.length) continue;
+    const h = claims.get(plan.hakedis_id);
+    const items = h?.items, parts = plan.installments;
+    if (!h || h.status !== "Kesinleşti" || h.customer_id !== cid ||
+        !Array.isArray(items) || !items.length || (h.site_id && h.site_id !== site.id) ||
+        !items.every(item => {
+          const w = work.get(item?.work_record_id);
+          return w && w.customer_id === cid && w.site_id === site.id &&
+            (!item.site_id || item.site_id === site.id) && realDate(w.date) && w.date >= start && w.date <= today;
+        })) continue;
+    if (allocations.some(a=>!a.id)||new Set(allocations.map(a=>a.id)).size!==allocations.length||
+        plans.filter(p=>p.hakedis_id===h.id).length !== 1 ||
+        !Array.isArray(parts) || !parts.length || !positive(h.grand_total) ||
+        parts.some(i=>!i?.id || !positive(i.amount)) ||
+        new Set(parts.map(i=>i.id)).size !== parts.length ||
+        parts.reduce((n,i)=>n+toKurus(i.amount),0)!==toKurus(h.grand_total)) {
+      review = true;
+      continue;
+    }
+    const remaining = new Map(parts.map(i=>[i.id,toKurus(i.amount)]));
+    let sum = 0;
+    const valid = allocations.every(a => {
+      const r = receipts.get(a.receipt_id);
+      if (!r || r.cash_type !== "Müşteriden Para Alındı" || r.customer_id !== cid ||
+          a.customer_id !== cid || !realDate(r.date) || r.date !== a.date ||
+          !positive(r.amount) || used.get(r.id) > toKurus(r.amount) ||
+          !remaining.has(a.installment_id) || !positive(a.amount)) return false;
+      const left = remaining.get(a.installment_id) - toKurus(a.amount);
+      remaining.set(a.installment_id, left);
+      if (r.date >= start && r.date <= today) sum += toKurus(a.amount);
+      return left >= 0;
+    });
+    if (valid) total += sum;
+    else review = true;
+  }
+  return { sitePaid: fromKurus(total), settlementReview: review };
+}
+
 export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = {}) {
   const D = dealOf(site);
-  const financialWorks = live(d, "work_records").filter(w=>w.site_id===site.id);
+  const financialWorks = live(d, "work_records").filter(w=>w.site_id===site.id&&w.customer_id===site.customer_id);
   const works = financialWorks.filter(isPhysicalWork);
   const pendingFuel=pendingFuelSummary({pending_fuel_records:(d.pending_fuel_records||[]).filter(f=>works.some(w=>w.vehicle_id===f.vehicle_id))},{from:[works.map(w=>w.date).filter(Boolean).sort()[0]||today,addDays(today,-90)].sort()[0],to:today});
   const vehicles = Object.fromEntries(live(d, "vehicles").map((v) => [v.id, v]));
@@ -42,16 +99,20 @@ export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = 
   // ---- Mazot
   const perCache = {};
   const per = (vid, unit) => (perCache[vid + unit] ??= ["Sefer", "Saat"].includes(unit) ? fuelPerUnit(d, { vehicle_id: vid, unit, today }) : null);
-  let fuelL = 0, fuelTL = 0, fuelMissing = 0;
+  let fuelL = 0, fuelTL = 0, fuelMissing = 0, priceMissing = 0, unsupported = 0;
   const byVeh = {};
   for (const w of works) {
     const q = Number(w.quantity) || 0, f = per(w.vehicle_id, w.unit);
     const vb = (byVeh[w.vehicle_id || ""] ||= { vehicle: vehicles[w.vehicle_id]?.name || "—", sefer: 0, saat: 0, yev: 0, L: 0, tl: 0 });
     if (w.unit === "Sefer") vb.sefer += q; else if (w.unit === "Saat") vb.saat += q; else if (w.unit === "Yevmiye") vb.yev += q;
-    if (!f) { if (["Sefer", "Saat"].includes(w.unit)) fuelMissing += q; continue; }
+    if (!f || !(f.per > 0) || !(q > 0)) {
+      if (["Sefer", "Saat"].includes(w.unit) && q > 0) fuelMissing += q;
+      else unsupported++;
+      continue;
+    }
     const L = f.per * q, price = fuelPriceAt(d, w.date || today, fuelRef) || 0;
+    if (!(price > 0)) { priceMissing++; fuelL += L; vb.L += L; continue; }
     fuelL += L; fuelTL += L * price; vb.L += L; vb.tl += L * price;
-    if (!price) fuelMissing += 0; // fiyat yoksa litre var, TL eksik
   }
   // ---- İşçilik (kişi-gün payı)
   const personOf = (w) => w.personnel_id || vehicles[w.vehicle_id]?.assignee_id || null;
@@ -80,11 +141,24 @@ export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = 
   const dumpLinked = linkedDumpExpenseIds(d);
   const exp = live(d, "expense_records").filter((e) => e.site_id === site.id && !e.dump_deposit && !dumpLinked.has(e.id));
   const otherTL = exp.reduce((n, e) => n + (Number(e.amount ?? e.total) || 0), 0);
+  const gaps = [
+    !works.length && "fiilî iş kaydı yok",
+    !pendingFuel.count && fuelMissing > 0 && "mazot ortalaması eksik",
+    priceMissing > 0 && "mazot litre fiyatı eksik",
+    unsupported > 0 && "iş birimi için yakıt gideri doğrulanamadı",
+    (laborMissing || noPerson) && "işçilik eksik",
+    exp.some(e => (e.amount ?? e.total) == null || (e.amount ?? e.total) === "" || !Number.isFinite(Number(e.amount ?? e.total))) && "gider tutarı eksik",
+  ].filter(Boolean);
+  if (gaps.length) {
+    completeness.costIncomplete = true;
+    completeness.costIncompleteReason = [completeness.costIncompleteReason, ...gaps].filter(Boolean).join(" · ");
+  }
   // ---- Gelir (net)
   const revenueIncomplete = D?.basis === "m³" && !D.measurement && !!rep.estimationIncomplete;
   const revenueIncompleteReason = revenueIncomplete ? (rep.tonnageUnknown ? "tonaj kapsamı doğrulanmadı" : "metraj tahmini eksik") : "";
-  const profitIncomplete = completeness.costIncomplete || revenueIncomplete;
-  const profitIncompleteReason = [completeness.costIncompleteReason, revenueIncompleteReason].filter(Boolean).join("; ");
+  const unpriced = rep.extras?.unpriced > 0 || (D?.basis === "Sefer" && financialWorks.some(w=>!w.job_extra && w.price_snapshot?.amount == null && w.price_snapshot?.unit_price == null));
+  const profitIncomplete = completeness.costIncomplete || revenueIncomplete || unpriced;
+  const profitIncompleteReason = [completeness.costIncompleteReason, revenueIncompleteReason, unpriced && "iş fiyatı eksik"].filter(Boolean).join("; ");
   let revenue = 0, revenueBasis = "", revenueEst = false;
   if (D?.basis === "Götürü") { revenue = dealMoney(D, 1).net; revenueBasis = "sözleşme bedeli"; }
   else if (D?.basis === "m³") {
@@ -120,14 +194,14 @@ export function jobCosts(d, site, rep, { today = todayStr(), fuelRef = null } = 
   return {
     income: revenueIncomplete ? null : r0(income), revenue: revenueIncomplete ? null : r0(revenue), revenueBasis, revenueEst, revenueIncomplete, revenueIncompleteReason, profitIncomplete, profitIncompleteReason, extras: r0(extras), scrap: r0(scrap),
     costs: [
-      { key: "mazot", label: "Mazot", tl: r0(fuelTL), note: `${r0(fuelL)} L · aracın son 90 gün ortalaması × litre fiyatı`, est: true },
-      { key: "iscilik", label: "İşçilik", tl: r0(laborTL), note: `${r1(laborDays)} kişi-gün · yevmiye ya da maaş ÷ ${WORKDAYS}`, est: true },
+      { key: "mazot", incomplete: !!(fuelMissing || priceMissing || unsupported), label: "Mazot", tl: r0(fuelTL), note: `${r0(fuelL)} L · aracın son 90 gün ortalaması × litre fiyatı`, est: true },
+      { key: "iscilik", incomplete: !!(laborMissing || noPerson), label: "İşçilik", tl: r0(laborTL), note: `${r1(laborDays)} kişi-gün · yevmiye ya da maaş ÷ ${WORKDAYS}`, est: true },
       { key: "dokum", label: "Döküm", tl: r0(dumpTL), note: dumpEst ? "kayıtlardaki döküm ücreti (bir kısmı tahmini ton)" : "kayıtlardaki döküm ücreti", est: dumpEst },
       { key: "diger", label: "Diğer giderler", tl: r0(otherTL), note: `${exp.length} gider bu şantiyeye yazılmış`, est: false },
     ],
     pendingFuel, dumpUnknown, ...completeness, cost: r0(cost), knownCostSubtotal: r0(cost), profit: profitIncomplete ? null : r0(profit), margin: !profitIncomplete && income > 0 ? Math.round((profit / income) * 100) : null,
     costPerM3: !completeness.costIncomplete && m3 > 0 ? r0(cost / m3) : null, profitPerM3: !profitIncomplete && m3 > 0 ? r0(profit / m3) : null, m3,
-    billedGross: r0(billedGross), paid: rep.paid || 0,
+    billedGross: r0(billedGross), paid: rep.paid || 0, ...siteSettlements(d,site,today),
     targetGross: r0(billedGross || (D?.basis === "m³" && !revenueIncomplete && rep.est > 0 ? dealMoney(D, rep.est).gross : 0)), targetEst: !billedGross && D?.basis === "m³" && !revenueIncomplete && rep.est > 0, workDays, tripsPerDay: workDays ? r1(rep.trips / workDays) : null,
     vehicles: Object.values(byVeh).map((v) => ({ ...v, L: r0(v.L), tl: r0(v.tl) })).sort((a, b) => b.tl - a.tl || b.sefer - a.sefer),
     days, warnings, fuelL: r0(fuelL),

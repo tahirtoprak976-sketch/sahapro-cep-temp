@@ -4,6 +4,7 @@ name: SOLO data preservation validation
 on:
   push:
     branches:
+      - audit/solo-debug-20261224
       - fix/manual-unit-integrity167
       - fix/personnel-access166
       - feat/personnel-centre165
@@ -152,6 +153,8 @@ jobs:
           trap 'kill "$hybrid_pid" || true' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_hybrid162.py http://127.0.0.1:8895/
           /tmp/solo-e2e-venv/bin/python tools/e2e/whatsapp_partial164.py http://127.0.0.1:8895/
+          /tmp/solo-e2e-venv/bin/python tools/e2e/whatsapp_save_guards181.py http://127.0.0.1:8895/
+          /tmp/solo-e2e-venv/bin/python tools/e2e/share_target_auth169.py
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_hybrid162.py --source-root . --artifacts /tmp/hybrid162-upgrade
 
       - name: Fetch the pinned read-only QA source for exact byte comparisons
