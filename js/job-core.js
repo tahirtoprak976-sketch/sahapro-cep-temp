@@ -122,7 +122,7 @@ export function jobReport(d, site, { matOver = {}, calib = {}, today = "" } = {}
   const D = dealOf(site);
   const mats = Object.fromEntries(materials(matOver).map((m) => [m.key, m]));
   const vehicles = Object.fromEntries(live(d, "vehicles").map((v) => [v.id, v]));
-  const works = live(d, "work_records").filter(isPhysicalWork).filter((w) => w.site_id === site.id);
+  const works = live(d, "work_records").filter(isPhysicalWork).filter((w) => w.site_id === site.id && w.customer_id === site.customer_id);
   const trucks = works.filter((w) => w.unit === "Sefer" && !w.job_extra); // ekstra seferler kazı metrajına girmez
   // Explicit total/per-trip scope is authoritative. Unknown scope is never guessed from vehicle capacity.
   // Only scoped weights seed the same vehicle + material's per-trip scale average.
@@ -189,7 +189,7 @@ export function jobReport(d, site, { matOver = {}, calib = {}, today = "" } = {}
   const money = D?.basis === "Götürü" ? { ...dealMoney(D, 1), estimated: false, charged: !!D.charge } : D?.basis === "m³" ? (m3For ? { ...dealMoney(D, m3For), estimated: false } : !estimationIncomplete && est > 0 ? { ...dealMoney(D, r1(est)), estimated: true } : null) : null;
   const lastDate = works.map((w) => w.date).filter(Boolean).sort().at(-1) || null;
   const idleDays = lastDate && today ? Math.round((new Date(today + "T12:00:00") - new Date(lastDate + "T12:00:00")) / 86400000) : null;
-  const paid = r2(-live(d, "cari_movements").filter((m) => m.customer_id === site.customer_id && m.type === "Tahsilat" && (!D?.start_date || m.date >= D.start_date)).reduce((n, m) => n + (Number(m.amount) || 0), 0));
+  const paid = r2(-live(d, "cari_movements").filter((m) => m.customer_id === site.customer_id && m.type === "Tahsilat" && m.status !== "İptal" && (!today || m.date <= today) && (!D?.start_date || m.date >= D.start_date)).reduce((n, m) => n + (Number(m.amount) || 0), 0));
   const base = m3For || (!estimationIncomplete && est > 0 ? est : null);
   const dumpCost = r2(works.reduce((n, w) => { try { const f = dumpFee(d, w); return n + (Number(f?.amount) || 0); } catch { return n; } }, 0));
   const scrap = r2((D?.scrap_sales || []).reduce((n, x) => n + (Number(x.amount) || 0), 0));
