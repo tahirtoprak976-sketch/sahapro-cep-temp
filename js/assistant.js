@@ -592,12 +592,12 @@ export async function screen(ctx) {
       // Sorgulama ve plan hazırlama işletme kartı/iş kaydı oluşturmaz.
       let d = await db.dumpAll();
       privacy=assistantPrivacy(d);
-      if(hybridMode&&(hybridKnownSenders(message,d)||!g.ready||!navigator.onLine)){
+      if(hybridMode){
         const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
         const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
         const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
         const {withAssistantModelFallback}=await import('./ai-gemini.js');
-        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak. Her source_id için en fazla bir öneri gönder. Aynı alıntıda farklı source_id varsa kayıtları birleştirme ve miktarlarını toplama. Yalnız yeni kanıtın varsa öner; verified içindeki alanları yanıtta tekrarlama.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
+        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine&&hybridKnownSenders(message,d)?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak. Her source_id için en fazla bir öneri gönder. Aynı alıntıda farklı source_id varsa kayıtları birleştirme ve miktarlarını toplama. Yalnız yeni kanıtın varsa öner; verified içindeki alanları yanıtta tekrarlama.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
         requestScope.check();if(!msgEl.isConnected)return;
         const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
         const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||''}))]));
