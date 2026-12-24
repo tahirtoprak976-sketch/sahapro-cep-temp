@@ -2,7 +2,7 @@
 import {todayStr, addDays, isActive, toKurus, fromKurus, stableStringify} from './core.js';
 import {customerOpenItems, receivables} from './collect-core.js';
 import {weeklyFinance} from './weekly-finance-core.js';
-import {cashAmountInput} from './cashflow-core.js';
+import {cashAmountInput} from './cash-input.js';
 import {heldCustomerCash} from './day-close-core.js';
 import {realDate} from './work-explorer.js';
 
