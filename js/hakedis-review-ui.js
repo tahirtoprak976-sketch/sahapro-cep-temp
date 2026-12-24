@@ -17,10 +17,12 @@ function tariffLabel(price, unit, quantity) {
 
 export async function openClaimFinalReview(ctx, id, button) {
   const {db, root, names} = ctx;
+  const pageHash = location.hash;
+  const currentView = () => root.isConnected && root.contains(button) && location.hash === pageHash;
   const data = await db.dumpAll();
   const h = data.hakedis.find(row => row.id === id);
   const review = claimFinalReview(h, data);
-  if (!root.contains(button)) return;
+  if (!currentView()) return;
   const workById = new Map(data.work_records.map(work => [work.id, work]));
   const {legacyCount} = hakedisSourcePriceReview(h, data.work_records);
   const sh = sheet(`<h3>Hakediş son kontrolü</h3>
@@ -48,23 +50,24 @@ export async function openClaimFinalReview(ctx, id, button) {
     <p role="alert" data-review-error hidden></p>
     <div class="row" style="gap:8px"><button class="btn ghost grow" data-x="0">Vazgeç</button><button class="btn primary grow" data-x="1">Kesinleştir</button></div>`, {modal:true});
   const confirmButton = qs('[data-x="1"]', sh), cancelButton = qs('[data-x="0"]', sh);
-  const pageHash = location.hash;
   return new Promise(resolve => {
-    const close = () => { sheetClose(); resolve(); };
+    const close = () => { if (sh.isConnected) sheetClose(); resolve(); };
     cancelButton.onclick = close;
     sh.querySelectorAll('[data-claim-source]').forEach(link => link.addEventListener('click', close));
     confirmButton.onclick = async () => {
       if (confirmButton.disabled) return;
+      // The router detaches the entire previous root, which still contains its button.
+      if (!currentView() || !sh.isConnected) { close(); return; }
       confirmButton.disabled = true;
       cancelButton.disabled = true;
       try {
         const [{hakedisSpec}, {buildDocument}] = await Promise.all([import('./pdf.js'), import('./document-engine.js')]);
         const spec = hakedisSpec({...h, status:'Kesinleşti'}, names, {data, account:review.account});
         const blob = await buildDocument(spec);
-        if (!root.contains(button) || !sh.isConnected || location.hash !== pageHash) { close(); return; }
+        if (!currentView() || !sh.isConnected) { close(); return; }
         await db.finalizeHakedis(id, {expected:review.stamp, pdf:new File([blob], spec.filename, {type:blob.type})});
         close();
-        if (root.contains(button)) {
+        if (currentView()) {
           toast('Hakediş kesinleşti, PDF arşivlendi.', 'ok');
           ctx.reload();
         }
@@ -117,11 +120,12 @@ export function downloadOriginalClaimPdf(archive) {
 
 export async function openClaimCorrection(ctx, id, button) {
   const {db, root} = ctx;
+  const pageHash = location.hash;
+  const currentView = () => root.isConnected && root.contains(button) && location.hash === pageHash;
   const data = await db.dumpAll();
   const h = data.hakedis.find(row => row.id === id && row.status === 'Kesinleşti' && !row.deleted_at);
-  if (!h || !root.contains(button)) return;
+  if (!h || !currentView()) return;
   const rows = claimCorrections(data, id);
-  const pageHash = location.hash;
   const sh = sheet(`<h3>Hakediş #${esc(h.hakedis_no)} · Fiyat ve KDV düzeltmesi</h3>
     <form data-claim-correction>
       ${fSelect('Hakediş kalemi', 'work_id', h.items.map((item, i) => ({
@@ -165,7 +169,7 @@ export async function openClaimCorrection(ctx, id, button) {
     const values = {...fields, kdv_included:fields.basis === 'included'};
     try {
       const latest = await db.dumpAll();
-      if (!sh.isConnected || location.hash !== pageHash || JSON.stringify(Object.fromEntries(new FormData(form))) !== JSON.stringify(fields)) return;
+      if (!sh.isConnected || !currentView() || JSON.stringify(Object.fromEntries(new FormData(form))) !== JSON.stringify(fields)) return;
       const result = prepareClaimCorrection(latest, id, values.work_id, values);
       preview.innerHTML = `<div class="card">
         ${kv('Net önce → sonra', `${money(result.before.amount)} → ${money(result.after.amount)}`)}
@@ -179,14 +183,15 @@ export async function openClaimCorrection(ctx, id, button) {
     finally { submit.disabled = false; }
   };
   commit.onclick = async () => {
-    if (!approved || commit.disabled || location.hash !== pageHash || !root.contains(button)) return;
+    if (!approved || commit.disabled || !sh.isConnected) return;
+    if (!currentView()) { sheetClose(); return; }
     const {values, expected} = approved;
     const controls = [...form.elements];
     controls.forEach(control => {control.disabled = true;});
     try {
       await db.saveHakedisCorrection(id, values.work_id, values, expected);
-      sheetClose();
-      if (root.contains(button)) {
+      if (sh.isConnected) sheetClose();
+      if (currentView()) {
         toast('Hakedişe bağlı düzeltme işlendi.', 'ok');
         ctx.reload();
       }

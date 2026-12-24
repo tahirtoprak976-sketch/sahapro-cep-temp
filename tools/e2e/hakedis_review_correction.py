@@ -124,6 +124,21 @@ with sync_playwright() as playwright:
     }"""
     untouched = page.evaluate(fingerprint, claim['id'])
 
+    # The URL may stay identical while a refresh replaces the entire screen.
+    ledger = "async () => JSON.stringify(await (await import('./js/db.js')).getAll('cari_movements'))"
+    before_refresh = page.evaluate(ledger)
+    page.click('[data-claim-adjust]')
+    stale = review.locator('[data-claim-correction]')
+    stale.locator('[name=unit_price]').fill('2700')
+    stale.locator('[name=reason]').fill('TEST eski pencere')
+    stale.locator('button[type=submit]').click()
+    stale.locator('[data-commit]:enabled').wait_for()
+    page.evaluate("async () => (await import('./js/app.js')).renderCurrent()")
+    stale.locator('[data-commit]').click()
+    stale.wait_for(state='detached')
+    assert page.evaluate(ledger) == before_refresh
+    assert page.evaluate(fingerprint, claim['id']) == untouched
+
     page.click('[data-claim-adjust]')
     form = review.locator('[data-claim-correction]')
     form.locator('[name=unit_price]').fill('2800')

@@ -91,7 +91,11 @@ with sync_playwright() as p:
         page.wait_for_selector("[data-final]")
         page.click("[data-final]")
         page.click('.sheet [data-x="1"]')
-        page.wait_for_function("""async id => (await (await import('./js/db.js')).get('work_records',id)).price_snapshot?.locked===true""", arg=ids["work"])
+        # Playwright 1.62 can accept an unresolved Promise as truthy. Wait for
+        # the committed detail view, then check both lock and price in IndexedDB.
+        page.wait_for_selector("[data-final]", state="detached")
+        if not page.evaluate("""async id => (await (await import('./js/db.js')).get('work_records',id)).price_snapshot?.locked===true""", ids["work"]):
+            raise AssertionError("Explicit zero must be locked after finalization")
         output["ui_explicit_zero_saved"] = page.evaluate("""async id => (await (await import('./js/db.js')).get('work_records',id)).price_snapshot.unit_price===0""", ids["work"])
 
         # Exercise real transaction rollback, including old malformed pending drafts
@@ -155,8 +159,10 @@ with sync_playwright() as p:
         page.goto(base + "index.html?db=" + database + "#/hakedis/" + output["transaction_matrix"]["legacy"])
         page.wait_for_selector("[data-final]")
         page.click("[data-final]")
-        page.click('.sheet [data-x="1"]')
+        # Preflight now rejects incomplete legacy drafts before confirmation.
         page.wait_for_selector("[data-hakedis-final-error]:not([hidden])")
+        if page.locator('.sheet [data-x="1"]').count():
+            raise AssertionError("Incomplete draft offered confirmation")
         assert "Hiçbir kayıt kesinleştirilmedi" in page.inner_text("[data-hakedis-final-error]")
 
         # Mixed selection, unselecting the incomplete row, and existing crane settings.
@@ -218,6 +224,7 @@ with sync_playwright() as p:
         page.goto(base + "index.html?db=" + database + "#/hakedis/" + pending)
         page.wait_for_selector("[data-final]")
         page.evaluate("()=>{const button=document.querySelector('[data-final]');button.click();button.click()}")
+        page.wait_for_selector(".sheet [data-claim-impact]")
         assert page.locator(".sheet").count() == 1, "Double click must open one confirmation"
         page.evaluate("location.hash='#/isler'")
         page.wait_for_function("()=>document.querySelector('#screen')?.textContent.includes('İş Kayıtları')")
@@ -227,6 +234,7 @@ with sync_playwright() as p:
         page.wait_for_selector("[data-final]")
         page.click("[data-final]")
         page.click('.sheet [data-x="0"]')
+        page.wait_for_selector('.sheet', state="detached")
         assert not page.is_disabled("[data-final]")
         assert financial_state() == before, "Cancel must preserve all financial records"
         output["stale_and_cancelled_confirmation"] = True
