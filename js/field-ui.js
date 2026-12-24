@@ -71,7 +71,25 @@ const directoryLabels={vehicles:'Araç ve makine',personnel:'Personel',customers
 const labels={work_records:'İş',fuel_records:'Yakıt',expense_records:'Gider',maintenance_records:'Bakım'};
 const nameOf=(d,store,x)=>store==='customers'?customerLabel(x,d.customers):x.name||x.plate||x.bank_name;
 const pairs=(d,store)=>d[store].filter(active).map(x=>[x.id,nameOf(d,store,x)]);
-export async function screen({root}){
+// Read the same manager inbox as the review screen. No local write or reservation.
+export async function readControlInbox(){
+ if(!online())return {status:'unlinked'};
+ if(!navigator.onLine)return {status:'offline'};
+ const key=localStorage.getItem(session);
+ try{
+  const data=await inbox();
+  if(key!==localStorage.getItem(session))return {status:'unavailable'};
+  const rows=items(data).map(r=>({
+    key:r.group+'-'+r.id,day:r.day,label:titles[r.kind]||'Bildirim',worker:r.worker,
+    pending:open(r),status:group(r),revision:r.revision,kind:r.kind,
+    vehicle:r.vehicle,customer:r.customer,unit:r.unit,quantity:r.quantity
+  }));
+  return {status:'ready',rows};
+ }catch{return {status:'unavailable'};}
+}
+
+export async function screen({root,query={}}){
+ let target=query.bildirim;
  root.innerHTML=appbar('Saha Gelen Kutusu','Personel bildirimleri')+'<div class="field-inbox"></div>';
  const box=root.querySelector('.field-inbox');
  const here=()=>box.isConnected&&location.hash.split('?')[0]===route;
@@ -97,7 +115,15 @@ export async function screen({root}){
   box.innerHTML='<section class="card">Bildirimler alınıyor…</section>';
   try{
    data=await inbox();rows=items(data);digest=stableStringify(data);
-   if(here())list();
+   if(here()){
+     list();
+     if(target){
+       const wanted=rows.find(r=>r.group+'-'+r.id===target);
+       target=null;
+       if(wanted&&open(wanted)){busy=false;await review(wanted);}
+       else toast('Bildirim artık bekleyenler arasında yok. Listeyi kontrol edin.','warn');
+     }
+   }
   }catch(e){loadError(e);}
   finally{busy=false;}
  }

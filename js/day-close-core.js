@@ -1,8 +1,8 @@
-import {isPhysicalWork,isBillingOnly} from './work-role.js';
+import {isPhysicalWork} from './work-role.js';
 import {pendingFuelSummary} from './historical-fuel.js';
 // "Günü kapat" kontrolü — SAF katman. Akşam tek listede: bugün eksik kalanlar + biriken açıklar.
 // Her madde ilgili kayda gider (href). Yalnız işlem gerektiren maddeler; bilgi amaçlı olanlar "info".
-import { isActive, addDays } from "./core.js";
+import { isActive, addDays, TRUCK_TYPES } from "./core.js";
 import { workAmount } from "./collect-core.js";
 import { isRoadVehicle } from "./maint-core.js";
 import { loadTon } from "./dump-fees.js";
@@ -10,9 +10,90 @@ import { resolveWorkTonnage } from "./work-tonnage.js";
 import { invoiceQueue } from "./invoice-core.js";
 import { integrityCheck } from "./integrity-core.js";
 
+import {workReviewContext,missingCustomerWorkPrice} from './collect-core.js';
+import {customerFuelStatement,fuelLitersText} from './customer-fuel-statement.js';
+import {historyWorkKey} from './history-core.js';
+import {ticketKey} from './assistant-docs.js';
+import {realDate} from './work-explorer.js';
+
+export function heldCustomerCash(data,date) {
+  return live(data,'cash_records').filter(c=>c.cash_type==='Müşteriden Para Alındı' &&
+    (!realDate(c.date)||c.date<=date) && ['PERSONELDE','TESLIM_BILDIRILDI'].includes(c.cash_status));
+}
+
+// Same work and ticket can match more than one rule. Show each connected group once.
+function similarWork(works, tickets) {
+  const owner=new Map(), parent=new Map();
+  function root(row) {
+    while(parent.has(row)) row=parent.get(row);
+    return row;
+  }
+  function join(key,row) {
+    const first=owner.get(key);
+    if (!first) owner.set(key,row);
+    else if (root(row)!==root(first)) parent.set(root(row),root(first));
+  }
+  const groups=new Map();
+  for(const w of works) {
+    if(w.vehicle_id && w.customer_id && w.unit && Number(w.quantity)>0)
+      join('work:'+historyWorkKey({...w,personnel_id:''}),w);
+    for(const no of tickets.get(w.id)||[]) if(no.length>=3) join('slip:'+no,w);
+  }
+  for(const w of works) {
+    const first=root(w);
+    if(!groups.has(first)) groups.set(first,[]);
+    groups.get(first).push(w);
+  }
+  return [...groups.values()].filter(rows=>rows.length>1);
+}
+
+export function controlRows(d,date) {
+  if(!realDate(date))throw Error('Geçerli bir gün seçin.');
+  const works=live(d,'work_records').filter(w=>isPhysicalWork(w)&&w.date===date);
+  const {internal,billed}=workReviewContext(d);
+  const priceMissing=w=>!internal.has(w.customer_id)&&missingCustomerWorkPrice(w,billed.has(w.id));
+  const unpriced=works.filter(priceMissing);
+  const yard=new Set(live(d,'dump_sites').filter(s=>s.own_yard).map(s=>s.id));
+  const tickets=[], numbers=new Map();
+  for(const w of works) numbers.set(w.id,new Set([ticketKey(w.slip_no)].filter(Boolean)));
+  for(const doc of live(d,'documents')) {
+    if(doc.category!=='Döküm Fişi'||doc.status==='İptal') continue;
+    const id=doc.owner_type==='work'?doc.owner_id:doc.work_record_id;
+    if(doc.work_record_id && doc.work_record_id!==id) continue;
+    const no=ticketKey(doc.doc_no);
+    if(no)numbers.get(id)?.add(no);
+  }
+  for(const w of works) {
+    if(yard.has(w.dump_site_id) || !['Sefer','Ton'].includes(w.unit) ||
+       !(w.dump_site_id||w.dump_area||TRUCK_TYPES.includes(w.work_type)))continue;
+    const have=numbers.get(w.id).size;
+    const need=w.unit==='Sefer' && Number.isSafeInteger(Number(w.quantity)) && w.quantity>0?Number(w.quantity):1;
+    if(have<need)tickets.push({work:w,missing:need-have,have,need});
+  }
+  const fuel=[], customers=new Map(live(d,'customers').map(c=>[c.id,c]));
+  const ids=new Set();
+  for(const w of live(d,'work_records'))if(w.customer_fuel_allowance_l!=null)ids.add(w.customer_id);
+  for(const f of live(d,'fuel_records'))if(f.fuel_source==='Müşteri Verdi')ids.add(f.customer_id);
+  for(const m of live(d,'fuel_tank_movements'))if(m.customer_id&&m.move_type==='GİRİŞ')ids.add(m.customer_id);
+  let positive=0, negative=0, unknown=false;
+  for(const id of ids) {
+    const customer=customers.get(id);
+    const s=customerFuelStatement(d,id,{today:date,to:date});
+    const balance=customer?s.current_balance_l:null;
+    if(balance===0)continue;
+    if(balance==null)unknown=true;
+    else if(balance>0)positive+=Math.round(balance*1000);
+    else negative+=Math.round(-balance*1000);
+    fuel.push({customer,balance});
+  }
+  return {works,unpriced,tickets,similar:similarWork(works,numbers),cash:heldCustomerCash(d,date),
+    fuel,earned:unknown?null:positive/1000,excess:unknown?null:negative/1000};
+}
+
 const live = (d, s) => (d[s] || []).filter(isActive);
 const num = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-const tl = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 0 }) + " ₺";
+const tl = n => Number.isFinite(Number(n)) && n!=null && String(n).trim()!=="" ?
+  Number(n).toLocaleString("tr-TR", {maximumFractionDigits:2})+" ₺":"Tutar doğrulanamadı";
 const OFF_EVENTS = ["İzin", "Rapor", "Devamsızlık", "Çalıştı", "Yarım Gün"];
 
 // attCount: { "work:<id>": n, "expense:<id>": n } — eklerin sayısı (DB'den hazırlanır)
@@ -24,7 +105,11 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
   const nm = (s, id) => (id ? live(d, s).find((r) => r.id === id)?.name || "" : "");
   const internal = new Set(live(d, "customers").filter((c) => c.internal).map((c) => c.id));
   const works = live(d, "work_records").filter(isPhysicalWork);
-  const today = works.filter((w) => w.date === date);
+  const controls=controlRows(d,date);
+  const today=controls.works;
+  const ticketMissing=new Set(controls.tickets.map(x=>x.work.id));
+  const missing=new Set(controls.unpriced);
+  const {billed}=workReviewContext(d);
   const dow = new Date(date + "T12:00:00").getDay();
 
   // ---- Bugün ----
@@ -34,8 +119,8 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
     const miss = [];
     if (!w.customer_id) miss.push("müşteri");
     if (!w.vehicle_id) miss.push("araç");
-    if (!internal.has(w.customer_id) && !workAmount(w) && !(Number(w.customer_fuel_allowance_l) > 0)) miss.push("fiyat");
-    if (w.unit === "Sefer" && (w.dump_site_id || w.dump_area) && !w.slip_no && !w.digital_slip_no && !attCount["work:" + w.id]) miss.push("döküm fişi");
+    if (missing.has(w)) miss.push("fiyat");
+    if (ticketMissing.has(w.id)) miss.push("döküm fişi");
     if (miss.length) push("warn", "Bugün", `Eksik: ${miss.join(", ")}`, label, "#/isler/" + w.id);
   }
   // Tonaj: aracın taşıyabileceğinden fazla (yanlış fiş ya da aşırı yük) ve aynı fiş no iki kez
@@ -47,7 +132,7 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
   }
   const slipKey = (w) => String(w.slip_no || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   for (const w of today.filter((w) => slipKey(w).length >= 3)) {
-    const other = works.find((x) => x.id !== w.id && slipKey(x) === slipKey(w) && (x.dump_site_id || "") === (w.dump_site_id || "") && x.date >= addDays(date, -60));
+    const other = works.find((x) => x.id !== w.id && slipKey(x) === slipKey(w) && (x.dump_site_id || "") === (w.dump_site_id || "") && x.date <= date && x.date >= addDays(date, -60));
     if (other && (other.date !== date || w.id < other.id)) push("warn", "Bugün", `Aynı fiş no iki işte: ${w.slip_no}`, `${other.date === date ? "bugün" : other.date} tarihli başka bir işte de var — iki kez işlenmiş olabilir`, "#/isler/" + w.id);
   }
   for (const f of live(d, "fuel_records").filter((f) => f.date === date)) {
@@ -68,13 +153,13 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
       if (!has) push("warn", "Bugün", `${p.name}: bugün kayıt yok`, "Çalıştıysa şoför mesajını işleyin; çalışmadıysa puantajda izin/rapor işaretleyin", "#/puantaj/" + p.id + "?ay=" + date.slice(0, 7));
     }
   }
-  for (const c of live(d, "cash_records").filter((c) => c.cash_status === "PERSONELDE"))
-    push("warn", "Bugün", `Personelde para: ${tl(c.amount)}`, `${nm("personnel", c.personnel_id) || "Personel"} henüz teslim etmedi`, "#/kasa/" + c.id);
+  for (const c of live(d, "cash_records").filter((c) => c.cash_status === "PERSONELDE" && (!realDate(c.date) || c.date<=date)))
+    push("warn", c.date===date?"Bugün":"Biriken", `Personelde para: ${tl(c.amount)}`, `${nm("personnel", c.personnel_id) || "Personel"} henüz teslim etmedi`, "#/kasa/" + c.id);
 
   // ---- Biriken (son 60 gün) ----
   const from = addDays(date, -60);
   const recent = works.filter((w) => w.date >= from && w.date <= date);
-  const unpriced = recent.filter((w) => w.date < date && !internal.has(w.customer_id) && !workAmount(w) && !(Number(w.customer_fuel_allowance_l) > 0));
+  const unpriced = recent.filter((w) => w.date < date && !internal.has(w.customer_id) && missingCustomerWorkPrice(w,billed.has(w.id)));
   if (unpriced.length) {
     const byC = new Map();
     for (const w of unpriced) byC.set(w.customer_id, (byC.get(w.customer_id) || 0) + 1);
@@ -91,20 +176,20 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
     for (const w of old) { const o = byC.get(w.customer_id) || { n: 0, a: 0 }; o.n++; o.a += workAmount(w); byC.set(w.customer_id, o); }
     for (const [c, o] of byC) push("warn", "Biriken", `${nm("customers", c)}: ${o.n} iş hakedişe girmemiş`, `${tl(o.a)} · 30 günden eski`, "#/hakedis/new");
   }
-  // Mazot hakkı: araç bazında, son alımdan sonra 3+ mazotlu sefer
-  for (const c of live(d, "customers")) {
-    const ws = works.filter((w) => w.customer_id === c.id && Number(w.customer_fuel_allowance_l) > 0);
-    if (!ws.length) continue;
-    const byV = new Map();
-    for (const w of ws) { const a = byV.get(w.vehicle_id) || []; a.push(w); byV.set(w.vehicle_id, a); }
-    for (const [vid, vw] of byV) {
-      const got = live(d, "fuel_records").filter((f) => f.fuel_source === "Müşteri Verdi" && f.customer_id === c.id && f.vehicle_id === vid);
-      const earned = vw.reduce((n, w) => n + Number(w.customer_fuel_allowance_l), 0), recv = got.reduce((n, f) => n + (Number(f.liters) || 0), 0);
-      const last = got.map((f) => f.date).sort().at(-1) || "";
-      const trips = vw.filter((w) => w.date > last).reduce((n, w) => n + (w.unit === "Sefer" ? Number(w.quantity) || 0 : 1), 0);
-      const bal = Math.round((earned - recv) * 10) / 10;
-      if (bal > 0 && trips >= 3) push("warn", "Biriken", `${nm("vehicles", vid) || "Araç"}: ${c.name}'dan ${num(bal)} L mazot alınmadı`, `Son alımdan bu yana ${num(trips)} sefer${last ? "" : " (hiç alınmadı)"}`, "#/mazot-hesaplari");
+  // Müşteriye ait depo ve araç teslimatlarını tek litre ekstresinde değerlendir.
+  for(const {customer:c,balance} of controls.fuel) {
+    if(balance==null) {
+      push("warn","Biriken","Mazot hesabı doğrulanamadı",c?.name||"Müşteri bağlantısını kontrol edin","#/mazot-hesaplari");
+      continue;
     }
+    const ws=works.filter(w=>w.customer_id===c.id && w.date<=date && Number(w.customer_fuel_allowance_l)>0);
+    const last=[...live(d,'fuel_records').filter(f=>f.fuel_source==='Müşteri Verdi'),
+      ...live(d,'fuel_tank_movements').filter(m=>m.move_type==='GİRİŞ')]
+      .filter(f=>f.customer_id===c.id&&f.date<=date).map(f=>f.date).sort().at(-1)||'';
+    const trips=ws.filter(w=>w.date>last&&w.unit==='Sefer').reduce((n,w)=>n+Number(w.quantity),0);
+    const vehicle=new Set(ws.map(w=>w.vehicle_id)).size===1&&nm('vehicles',ws[0].vehicle_id);
+    if(balance>0&&trips>=3)push("warn","Biriken",`${vehicle?vehicle+': ':''}${c.name}'dan ${fuelLitersText(balance)} mazot alınmadı`,
+      `Müşteri bakiyesi · Son alımdan bu yana ${num(trips)} sefer`, "#/mazot-hesaplari");
   }
   // Faturası kesilmemiş işler (7 günden eski)
   const inv = invoiceQueue(d, { today: date }).filter((q) => q.oldestDays > 7);
@@ -117,5 +202,5 @@ export function dayCloseChecks(d, { date, attCount = {} } = {}) {
   if (integ.errors) push("warn", "Biriken", `Veri sağlığı: ${integ.errors} tutarsızlık`, integ.issues.filter((x) => x.sev === "error").slice(0, 2).map((x) => x.text).join(" · "), "#/veri-sagligi");
   const rank = { alert: 0, warn: 1, info: 2 };
   items.sort((a, b) => (a.group === b.group ? 0 : a.group === "Bugün" ? -1 : 1) || rank[a.kind] - rank[b.kind]);
-  return { items, warns: items.filter((i) => i.kind !== "info").length };
+  return { controls, items, warns: items.filter((i) => i.kind !== "info").length };
 }

@@ -1,3 +1,4 @@
+import {heldCustomerCash} from './day-close-core.js';
 // Read-only owner decisions. These are recorded scopes, never a payment authority.
 import {isActive,toKurus,fromKurus} from './core.js';
 import {realDate} from './work-explorer.js';
@@ -6,7 +7,7 @@ import {paymentAgenda} from './payment-agenda.js';
 import {financeWorkspaceTasks} from './finance-workspace.js';
 import {esc,fmtTL,trDate} from './ui.js';
 export function pendingCustomerCash(data,today){
- const rows=(data.cash_records||[]).filter(r=>isActive(r)&&r.cash_type==='Müşteriden Para Alındı'&&(!realDate(r.date)||r.date<=today)&&['PERSONELDE','TESLIM_BILDIRILDI'].includes(r.cash_status));
+ const rows=heldCustomerCash(data,today);
  const known=r=>realDate(r.date)&&r.amount!==''&&r.amount!=null&&['number','string'].includes(typeof r.amount)&&String(r.amount).trim()!==''&&Number.isFinite(Number(r.amount))&&Number(r.amount)>=.01&&Number.isSafeInteger(toKurus(r.amount));
  const sum=status=>{const selected=rows.filter(r=>!status||r.cash_status===status);if(selected.some(r=>!known(r)))return null;const k=selected.reduce((n,r)=>n+toKurus(r.amount),0);return Number.isSafeInteger(k)?fromKurus(k):null;};
  return {total:sum(),personnel:sum('PERSONELDE'),reported:sum('TESLIM_BILDIRILDI')};

@@ -149,6 +149,7 @@ async function dashboard(ctx) {
   const item=t=>`<a class="home-priority" ${t.key?`data-attn="${esc(t.key)}"`:''} href="${esc(t.href||'#/saha-akisi')}"><b>${esc(t.title)}</b>${t.why?`<small>${t.next?'Neden: ':''}${esc(t.why)}</small>`:''}${t.next?`<small>Sonraki adım: ${esc(t.next)}</small>`:''}<span>İncele ›</span></a>`;
   root.innerHTML=appbar('Günlük özet',trDate(today),{right:'<a class="btn" href="#/ara" aria-label="Kayıtlarda ara">Ara</a>'})+`
     <section class="card home-day" data-home-day>
+    <a class="close-link" href="#/gunsonu"><b>Gün Sonu Kontrol Merkezi</b><span>İncele ›</span></a>
     <a class="field-link" href="#/saha-gelen"><b>Saha Gelen Kutusu</b><span data-field-count>İncele ›</span></a>
     <div class="home-periods" aria-label="Özet dönemi">${[['today','Bugün'],['week','Son 7 gün'],['month','Bu ay']].map(([key,label])=>`<a class="btn ${scope.period===key?'primary':''}" href="#/?period=${key}" ${scope.period===key?'aria-current="page"':''}>${label}</a>`).join('')}</div><p class="small muted">${trDate(scope.from)} – ${trDate(scope.to)}</p><div class="statgrid">${stat(fmtNum(works.length),'İş kaydı')}${stat(fmtNum(fuel),'Yakıt L')}</div><p class="small">${Object.entries(units).map(([unit,n])=>`${fmtNum(n)} ${esc(unit)}`).join(' · ')||'Bu dönemde iş kaydı yok.'}</p><div data-assist-hero>
       <label class="field">Ne yapmak istiyorsunuz?<textarea data-hero-msg rows="2" style="width:100%;font-size:16px"></textarea></label>
@@ -215,45 +216,34 @@ function showAlerts(ctx, alerts, title = "Akıllı Uyarılar") {
 // ================= GÜN SONU =================
 async function dayClose(ctx) {
   const { root, db, names } = ctx;
-  const today = todayStr();
-  const data = await loadAll(db);
-  const sum = daySummary(today, data);
-  const alerts = smartAlerts(data, {
-    today,
-    lastBackupAt: await db.metaGet("last_backup_at"),
-  });
-  // Eksik avcısı: bugün eksik kalanlar + biriken açıklar (her madde ilgili kayda gider)
-  const attCount = {};
-  for (const a of await db.getAll("attachments")) attCount[a.record_type + ":" + a.record_id] = (attCount[a.record_type + ":" + a.record_id] || 0) + 1;
-  const { dayCloseChecks } = await import("./day-close-core.js");
-  const chk = dayCloseChecks(data, { date: today, attCount });
-  const closed = await db.metaGet("day_closed");
+  const {daySnapshot,controlHTML,connectControls} = await import("./day-control.js");
+  const snapshot = await daySnapshot(db);
+  const {date:today,data,sum,checks:chk,closed}=snapshot;
   const KIND = { alert: "#d9534f", warn: "#e0a030", info: "#9aa4b2" };
   const itemHtml = (i) => `<div class="card${i.href ? " tap" : ""}" ${i.href ? `data-go="${esc(i.href)}"` : ""} style="border-left:4px solid ${KIND[i.kind]};padding:10px 12px"><div class="row between"><b class="small">${esc(i.text)}</b>${i.href ? '<span class="muted">›</span>' : ""}</div>${i.sub ? `<div class="tiny muted" style="margin-top:2px">${esc(i.sub)}</div>` : ""}</div>`;
-  const groups = ["Bugün", "Biriken"].map((g) => [g, chk.items.filter((i) => i.group === g)]).filter(([, xs]) => xs.length);
+  const groups = ["Bugün", "Biriken", "Yakıt mutabakatı"].map((g) => [g, chk.items.filter((i) => i.group === g)]).filter(([, xs]) => xs.length);
 
   root.innerHTML =
-    appbar("Günü Kapat", trDate(today)) +
+    appbar("Gün Sonu Kontrol Merkezi", trDate(today)) + controlHTML(snapshot) +
     `
-    <div class="statgrid" style="margin-top:8px">
+    <details class="card"><summary>Günlük toplamlar</summary><div class="statgrid" style="margin-top:8px">
       ${stat(fmtNum(sum.work_count), "İş")}${stat(fmtNum(sum.total_sefer), "Sefer")}${stat(fmtNum(sum.total_saat), "Saat")}${stat(fmtNum(sum.total_yevmiye), "Yevmiye")}
       ${stat(fmtNum(sum.fuel_liters), "Yakıt L")}${stat(fmtTL(sum.expense_total), "Gider ₺")}${stat(fmtTL(sum.tahsilat_total), "Tahsilat ₺")}${stat(fmtNum(sum.personnel_active), "Personel")}
     </div>
     ${sum.slip_count ? `<div class="row" style="margin-bottom:8px">${badge(sum.slip_count + " dijital fiş", "ok")}</div>` : ""}
-    ${closed?.date === today ? notice("ok", `Gün kapatıldı (${new Date(closed.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}${closed.open ? ` · ${closed.open} madde açık bırakıldı` : ""})`) : ""}
-    ${groups.length ? groups.map(([g, xs]) => `<div class="section-title">${g === "Bugün" ? "Bugün eksik kalanlar" : "Biriken açıklar"} (${xs.length})</div>` + xs.map(itemHtml).join("")).join("") : notice("ok", "Eksik bulunamadı — gün temiz.")}
-    <button class="btn primary block" data-close style="margin:10px 0">🌙 ${chk.warns ? `Günü kapat (${chk.warns} madde açık kalacak)` : "Günü kapat"}</button>
-    <div style="height:60px"></div>
-    <div class="actionbar">
+    </details>
+    ${groups.map(([g,xs])=>`<details class="card" data-close-group><summary>${g==='Bugün'?'Bugünün kontrol notları':g==='Biriken'?'Biriken açıklar':g} (${xs.length})</summary>${xs.map(itemHtml).join("")}</details>`).join("")}
+    ${closed?.date===today?notice("info",`Son inceleme ${new Date(closed.at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}. Kontroller mevcut kayıtlarla yeniden hesaplandı.`):""}
+    <button class="btn primary block" data-close disabled>Günü kapat</button>
+    <p class="small muted">Yalnızca inceleme zamanı ve açık kontrol sayısı saklanır. Açık işler ve tahsilatlar değişmez.</p>
+    <div style="height:8px"></div>
+    <div class="dc-actions">
       <button class="btn" data-wa>📱 WhatsApp</button>
       <button class="btn" data-pdf>🖨 PDF</button>
       <button class="btn primary" data-backup>💾 Yedekle</button>
     </div>`;
 
-  qs("[data-close]", root).addEventListener("click", async () => {
-    await db.metaSet("day_closed", { date: today, at: new Date().toISOString(), open: chk.warns });
-    toast("Gün kapatıldı", "ok"); ctx.reload();
-  });
+  connectControls(ctx,snapshot);
   qs("[data-wa]", root).addEventListener("click", async () => {
     const txt = buildWhatsAppText(today, data, names);
     await shareText(txt);
