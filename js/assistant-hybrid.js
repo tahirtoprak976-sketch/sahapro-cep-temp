@@ -1,3 +1,4 @@
+import {jobPreview} from './job-core.js';
 import {assertAssistantPlan} from './assistant-safety.js';
 import {offlinePlan,offlineSourceFor} from './offline-whatsapp.js';
 import {whatsappSourceBlocks} from './whatsapp-source-blocks.js';
@@ -56,15 +57,33 @@ export function completeHybrid(session,plan={}){
  const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');assertAssistantPlan(plan);
  const used=new Set(),proposals=[...(plan.works||[]).map(r=>({kind:'work',r})),...(plan.fuel||[]).map(r=>({kind:'fuel',r}))];
  const counts=new Map();for(const {r}of proposals)counts.set(r.source_id,(counts.get(r.source_id)||0)+1);
- const issues=[];
+ const issues=[],proposalDiagnostics=[];
  for(const {kind,r}of proposals){
   const matches=data.registry.filter(e=>e.id===r.source_id),entry=matches.length===1?matches[0]:null;
-  const valid=entry&&eligibleEntry(entry)&&counts.get(entry.id)===1&&!used.has(entry.id)&&(!entry.kind||entry.kind===kind)&&JSON.stringify(entry.range)===JSON.stringify(r.source_range)&&r.quote===entry.quote&&r.reporter===entry.sender;
-  if(!valid){issues.push('Model önerisinin kaynak kimliği, aralığı, göndereni veya türü doğrulanamadı; yerel kartlar korundu.');continue;}
+  const reasons=[];
+  if(!entry)reasons.push(r.source_id?'kaynak kimliği eşleşmedi':'kaynak kimliği eksik');
+  else{
+   if(!eligibleEntry(entry))reasons.push('kaynak model desteğine uygun değil');
+   if(counts.get(entry.id)!==1||used.has(entry.id))reasons.push('aynı kaynak kimliği tekrarlandı');
+   if(entry.kind&&entry.kind!==kind)reasons.push('kart türü farklı');
+   if(JSON.stringify(entry.range)!==JSON.stringify(r.source_range))reasons.push('kaynak aralığı farklı');
+   if(r.quote!==entry.quote)reasons.push('kaynak alıntısı farklı');
+   if(r.reporter!==entry.sender)reasons.push('gönderen farklı');
+  }
+  const card=entry?.row?rows(session.v).findIndex(({r:row})=>row===entry.row)+1:null;
+  if(reasons.length){
+   proposalDiagnostics.push({card,reasons});
+   issues.push('Model önerisinin kaynak kimliği, aralığı, göndereni veya türü doğrulanamadı; yerel kartlar korundu.');
+   continue;
+  }
   used.add(entry.id);
   if(entry.row){
    const dateConflict=r.date&&r.date!==entry.date;
-   const fieldConflict=Object.entries(entry.row.fieldConfidence||{}).some(([key,proof])=>key!=='date'&&[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(proof.level)&&r[key]!=null&&r[key]!==entry.row[key]);
+   const fields=Object.entries(entry.row.fieldConfidence||{}).filter(([key,proof])=>key!=='date'&&[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(proof.level)&&r[key]!=null&&r[key]!==entry.row[key]);
+   const differences=fields.map(([field])=>field);
+   if(dateConflict)differences.unshift('date');
+   const fieldConflict=fields.length>0;
+   if(differences.length)proposalDiagnostics.push({card,fields:differences});
    if(dateConflict||fieldConflict){entry.row.ok=false;entry.row.okData=false;if(fieldConflict)entry.row.sourceNeedsReview=true;entry.row.issues.push('Aynı kaynak için model ve telefon kanıtı çelişiyor; doğrulayın.');if(r.date&&r.date!==entry.date){entry.row.dateUnsure=true;entry.row.calendarConflict=true;}}
    // The model cannot rewrite an independently parsed card or approve it.
    continue;
@@ -92,6 +111,7 @@ export function completeHybrid(session,plan={}){
   const extra=extras[0];extra.ok=false;extra.sourceNeedsReview=true;extra.issues.push('Yerel okuyucunun çözemediği ek model adayı; alanları doğrulayın.');session.v[group].push(extra);
   entry.lineCoverage.state='review';
  }
+ session.v._hybridProposalDiagnostics=proposalDiagnostics;
  session.v._offlineNotices.push(...new Set(issues));session.v._localReadNote='Telefonun yerel kanıtıyla hazırlandı. Model yalnız eksik kaynaklara yardımcı olur; kartlar ayrıca onayınızı bekler.';
  // Only visible source text/status; no source IDs or registry enter durable drafts/logs.
  session.v._hybridCoverage=session.coverage.map(({text,state,sender,date})=>({text,state,sender,date}));
@@ -102,4 +122,18 @@ export async function runHybrid(session,{assist,signal}={}){
  if(!request.entries.length||!assist)return completeHybrid(session);
  try{const plan=await assist(request);if(signal?.aborted)throw new DOMException('Okuma iptal edildi','AbortError');return completeHybrid(session,plan);}
  catch(error){if(signal?.aborted||error.name==='AbortError'||error.code==='ASSISTANT_ABORT')throw error;session.v._offlineNotices.push('Model desteği tamamlanamadı; yerel kartlar ve okunmamış kaynaklar korundu.');return completeHybrid(session);}
+}
+
+
+const calendarQuestions = /^(?:Tarih ile gün adı çelişiyor|Önerilen tarih mesaj\/fiş(?: tarihiyle| ile) çelişiyor|Gün adı ile tarih uyuşmuyor)/;
+
+export function assistantReviewNotes(row, catalog) {
+  const issues = row.issues || [];
+  const calendarConflict = row.calendarConflict && row.dateUnsure && issues.some(issue => calendarQuestions.test(issue));
+  const includedLoading = row.contractIncluded === true && row.quantity == null && !row.quantityConflict && issues.includes('Miktar yok') && jobPreview(catalog, row)?.kind === 'included';
+  const notes = issues.filter(issue => !(calendarConflict && calendarQuestions.test(issue)) &&
+    !(includedLoading && issue === 'Miktar yok'));
+  if (calendarConflict) notes.push('Mesajdaki tarih ile gün adı uyuşmuyor. İş tarihini doğrulayın.');
+  if (includedLoading) notes.push('Sözleşmeye dahil yükleme. Süre belirtilmedi, miktar boş.');
+  return notes;
 }

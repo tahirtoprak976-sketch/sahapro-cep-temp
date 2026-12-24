@@ -40,7 +40,15 @@ with sync_playwright() as w:
    assert p.locator('[data-coverage-state]').count()==34
    assert p.locator('[data-coverage-state=unresolved]').count()==0
    assert p.locator('[data-coverage-state=context]').count()==3
-   if scenario=='wrong_date_and_forged':assert not p.locator('[data-kind=work] [data-pick]').nth(2).is_checked()
+   cards=p.locator('[data-kind=work]')
+   assert cards.nth(9).locator('[data-row-issues]').text_content().count('İş tarihini doğrulayın.')==1
+   for i in [16,30]:
+    assert 'Sözleşmeye dahil yükleme. Süre belirtilmedi, miktar boş.' in cards.nth(i).locator('[data-row-issues]').text_content()
+    assert cards.nth(i).locator('[name=quantity]').input_value()==''
+   if scenario=='wrong_date_and_forged':
+    assert not p.locator('[data-kind=work] [data-pick]').nth(2).is_checked()
+    diagnostics=p.locator('[data-hybrid-proposal-diagnostics]').text_content()
+    assert 'Yerel kanıtla çelişen alanlar: tarih' in diagnostics and 'kaynak kimliği eşleşmedi' in diagnostics
    task=p.evaluate("async()=>await(await import('./js/db.js')).metaGet('assistant_active_task')")
    assert 'source_id' not in json.dumps(task) and 'source_range' not in json.dumps(task)
   assert len(calls)==1,(scenario,len(calls));assert p.evaluate(snap)==before;assert not errors,errors

@@ -1,7 +1,7 @@
 import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt,clearCollectionReceiptDraft} from './collection-receipt-ui.js';
 import {prepareCollectionReceipt} from './collection-receipt-core.js';
-import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid} from './assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid,assistantReviewNotes} from './assistant-hybrid.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
@@ -597,7 +597,7 @@ export async function screen(ctx) {
         const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
         const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
         const {withAssistantModelFallback}=await import('./ai-gemini.js');
-        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
+        const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak. Her source_id için en fazla bir öneri gönder. Aynı alıntıda farklı source_id varsa kayıtları birleştirme ve miktarlarını toplama. Yalnız yeni kanıtın varsa öner; verified içindeki alanları yanıtta tekrarlama.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
         requestScope.check();if(!msgEl.isConnected)return;
         const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
         const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||''}))]));
@@ -905,7 +905,7 @@ function summaryHtml(v, d) {
   if (v.works.length < 2) return "";
   const t = planTotals(v.works, d);
   const line = (x) => `<div class="small">• <b>${esc(x.name)}</b>: ${esc(x.sure || "—")}${x.unsure ? ` <span class="muted">(+ teyit bekleyen ${esc(x.unsure)})</span>` : ""}</div>`;
-  const todo = v.works.map((r, i) => (r.ok ? null : `${i + 1}. iş: ${r.issues.filter((x) => !/zimmetli aracı/.test(x)).join(" · ") || "eksik alan"}`)).filter(Boolean);
+  const todo = v.works.map((r, i) => (r.ok ? null : `${i + 1}. iş: ${(v._localOnly?assistantReviewNotes(r,d):r.issues).filter((x) => !/zimmetli aracı/.test(x)).join(" · ") || "eksik alan"}`)).filter(Boolean);
   return `<div class="card"><div class="strong small">Toplamlar (kesin olanlar)</div>${t.vehicles.map(line).join("")}<div class="divider"></div>${t.customers.map(line).join("")}
     ${todo.length ? `<div class="strong small" style="margin-top:8px">Teyit gerekenler (${todo.length})</div>${todo.map((x) => `<div class="tiny muted">${esc(x)}</div>`).join("")}` : ""}</div>`;
 }
@@ -917,6 +917,15 @@ export async function renderOfflinePlan(ctx,out,v,d,{message}) {
   render(ctx,out,v,d,{message,files:[],ms:0});
   for(const button of qsa('[data-review-compose],[data-question-reply]',out))button.hidden=true;
   if(v._hybridCoverage?.length)out.insertAdjacentHTML('afterbegin','<details data-hybrid-coverage><summary>Kaynak kapsamı — '+v._hybridCoverage.filter(x=>x.state==='unresolved').length+' satır çözülemedi</summary>'+v._hybridCoverage.map(x=>'<div class="small" data-coverage-state="'+esc(x.state)+'">'+esc(x.sender||'')+' · '+esc(x.date||'Tarih belirsiz')+' · '+esc(x.text)+'</div>').join('')+'</details>');
+  if(v._hybridProposalDiagnostics?.length){
+    const labels={date:'tarih',quantity:'miktar',unit:'birim',liters:'litre',customer_id:'müşteri',vehicle_id:'araç',personnel_id:'personel',site_id:'şantiye',work_type:'iş türü',material:'malzeme',source:'yakıt kaynağı',dump_site_id:'döküm sahası',quarry_id:'malzeme ocağı'};
+    const lines=v._hybridProposalDiagnostics.map(item=>{
+      const target=item.card?'Kart '+item.card:'Kart eşleşmedi';
+      const detail=item.fields?'Yerel kanıtla çelişen alanlar: '+item.fields.map(field=>labels[field]||field).join(', '):'Reddedilen öneri: '+item.reasons.join(', ');
+      return '<div class="small">'+esc(target+' · '+detail)+'</div>';
+    }).join('');
+    out.insertAdjacentHTML('afterbegin','<details data-hybrid-proposal-diagnostics><summary>Model önerilerinin inceleme ayrıntıları</summary>'+lines+'</details>');
+  }
   if(v._offlineNotices?.length)out.insertAdjacentHTML('afterbegin',notice('info',v._offlineNotices.map(esc).join(' ')));
 }
 
@@ -955,7 +964,10 @@ function render(ctx, out, v, d, { message, files, ms }) {
   const vehicles = live("vehicles").map((x) => [x.id, x.name]);
   const sites = live("sites");
   const suppliers = live("suppliers").map((s) => [s.id, s.name]);
-  const issues = (r) => (r.issues.length ? `<div class="muted tiny" data-row-issues style="margin-top:4px">⚠ ${esc(r.issues.join(" · "))}</div>` : '<div data-row-issues></div>');
+  const issues = r => {
+    const notes = v._localOnly ? assistantReviewNotes(r,d) : r.issues;
+    return notes.length ? `<div class="muted tiny" data-row-issues style="margin-top:4px">⚠ ${esc(notes.join(" · "))}</div>` : '<div data-row-issues></div>';
+  };
   const total = v.works.length + v.expenses.length + v.fuel.length + (v.fuelOut || []).length + v.collections.length + v.maintenance.length + v.personnel.length + v.edits.length + v.cards.length + v.memory.length + v.tickets.length + v.docs.length + v.tankIn.length + (v.prices || []).length + (v.actions || []).length + (v.settings || []).length;
   const KIND_TR = { customers: "Müşteri", sites: "Şantiye", vehicles: "Araç / makine", personnel: "Personel", suppliers: "Esnaf / tedarikçi", quarries: "Malzeme ocağı", dump_sites: "Döküm / dolgu sahası" };
   const quarries = live("quarries").map((x) => [x.id, x.name]);

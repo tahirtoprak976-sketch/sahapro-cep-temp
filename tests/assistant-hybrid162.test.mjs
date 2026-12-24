@@ -1,6 +1,6 @@
 import {cleanTask} from '../js/assistant-task.js';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid} from '../js/assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid,assistantReviewNotes} from '../js/assistant-hybrid.js';
 import {assistantSchema,validatePlan} from '../js/assistant-core.js';
 import {sourceContextHints} from '../js/assistant-source-context.js';
 import {source,cases,fixture,fixtureSettings,message} from './assistant-gold/real-messages/fixture.mjs';
@@ -47,4 +47,32 @@ test('model cannot add fuel already parsed from a clause of its source line',()=
  assert.equal(v.fuel.length,5);
  assert.equal(v.fuel.filter(row=>row.liters===3).length,1);
  assert(v._offlineNotices.includes('Aynı kaynak satırındaki yakıt zaten yerel taslakta var.'));
+});
+
+test('review notes reduce duplicate date prompts and preserve unknown quantities and holds',()=>{
+ const s=session(),v=completeHybrid(s),{d}=opts();
+ assert.equal(v.works.length+v.fuel.length,38);
+ for(const i of [16,30]){
+  const row=v.works[i];
+  assert.equal(row.quantity,null);
+  assert(!row.ok);
+  assert(row.issues.includes('Miktar yok'));
+  assert.deepEqual(assistantReviewNotes(row,d),['Sözleşmeye dahil yükleme. Süre belirtilmedi, miktar boş.']);
+ }
+ assert(assistantReviewNotes(v.works[14],d).includes('Miktar yok'));
+ assert(v.works[9].dateUnsure&&!v.works[9].ok);
+ assert.equal(assistantReviewNotes(v.works[9],d).filter(note=>note.includes('tarih')).length,1);
+});
+
+test('model proposal diagnostics identify conflicts and rejection reasons without rewriting fields',()=>{
+ const s=session(),entries=hybridRequest(s).entries;
+ const [first,...rest]=entries;
+ const v=completeHybrid(s,{works:[{...proposal(first),quantity:99},{...proposal(rest[0]),source_range:[0,1]}]});
+ assert.equal(v.works.length+v.fuel.length,38);
+ assert.deepEqual(v._hybridProposalDiagnostics,[
+  {card:3,fields:['quantity']},
+  {card:10,reasons:['kaynak aralığı farklı']}
+ ]);
+ assert.equal(v.works[2].quantity,1);
+ assert(!JSON.stringify(v._hybridProposalDiagnostics).includes(first.source_id));
 });
