@@ -1,7 +1,7 @@
 {
-  "version": "3.10.75",
+  "version": "3.10.76",
   "schema": 8,
-  "purpose": "Personel yemek gideri onaylı aktarımı ve Ekip WhatsApp iş bildirimi paylaşımı/kaynak dışlama koruması. Şema 8 korunur.",
+  "purpose": "Personel yemek gideri onaylı aktarımı ve Ekip WhatsApp iş bildirimi paylaşımı/kaynak dışlama koruması. Şema 8 korunur. Aday: güvenli merkezi eşitleme kurtarma ve kalıcı makbuz koruması; sunucu kurulumu/yayın için ayrı kabul gerekli.",
   "files": {
     "index.html": "2091fac853ba1c89796a29819986319041ee46723cf76b72fd492540fc9a579d",
     "js/ai-gemini.js": "a3a0a61570b733780dafcdcd605d83fcc261b06766be2e2e06fc5656265535ff",
@@ -43,7 +43,7 @@
     "js/command-router.js": "9e73ccfd07dc869aec9a2d70c8e7abd0f3a0d67f4c1366cc9fe9c807a63352f5",
     "js/commercial-desk-core.js": "3271a410619892a9081b3e89efd4f81f38323f9a8992af80fedc180c9ac31f69",
     "js/commercial-desk-ui.js": "213e3a4c5b36ddfd2f971c742f5518bba18ba45d5aedd4584d835a634f1137e6",
-    "js/core.js": "3e1ed4ae1625e7c98c91757b9a9e78ccc432c7aa8372494b5620a972376e20f9",
+    "js/core.js": "635a8ea5c0381ac0ccf8e09ff77a80289f25fc611cd986eb177d1337afafeb23",
     "js/cost-completeness.js": "9bc710acc22fe660d89ed051103387173e9cfa98063a64e866a667283439cb41",
     "js/cost-review-core.js": "177376558c4d0a39105f8207c569f476034353a26ce75ed5abc93b5183e7fc42",
     "js/cost-review-db.js": "26b55282692a48a5af2237feb4708e39281b9cd49128f41465df34956020cb27",
@@ -116,7 +116,7 @@
     "js/list-workspace.js": "adf8f4ba84ee281e8e81d176453065b1ef411a466066c52f71857f7ccf8eeda3",
     "js/live-access-core.js": "0b521281d040038df75d65ac19477c1d1bdbd651416027332685d70921185eb1",
     "js/live-access-runner.js": "d420cec75f3442c9b7d01a7fdb3fafa1240137913a02e1e08e740b0360437679",
-    "js/live-access-ui.js": "e00b6fb32e600dfd0825ae5cf3fff79d8af04a74e6be1711757fe70147809525",
+    "js/live-access-ui.js": "a241c0934b9172f15f5af284152c1fa4d449a7357c5a4a8a30d56080f159da87",
     "js/m-crm.js": "cf8d35d9002144efaabc2d7f2438edc10d887945208d68a63efe95f6d201a078",
     "js/m-dash.js": "a7e14d5634ad679d6c11a14d95e7bd7284f432a8a2e72ed35cfe035f077f1d6a",
     "js/m-finance.js": "ef64706a12eb8efa2b25ceece79529def8682bada20adf9e5b39073aeb810ff7",
@@ -201,6 +201,13 @@
     "kilavuz/izin-puantaj.html": "5699e62652a1c42baef2994cc540c366e9b0ee272b9d7e61f8dcb2ef1040c885",
     "kilavuz/izin-puantaj.pdf": "f6071f60c1996362089faceb3ad7897ea1042626b8bb0627312313a1c8692890",
     "styles.css": "31c5ccf6bce47cbbc29c7167813cf4fc58c94058d4f296186d11a9492c87d2fc",
-    "sw.js": "a36b51a0f3007fe44eedd9d327f9f3fb22ad04973948473bff182c949da7cc8e"
+    "sw.js": "5e079a971eea82d751582bd688be11cdf5b36272164aa6ec71289ad340c03b96",
+    "js/central-mirror-runner.js": "6fb5b23d92dda076204bd17ff19c12d71bcb7e9a54dc39dd5ebbb2df08e0d6be",
+    "infrastructure/solo-mcp/phone-recovery-adapter.mjs": "d56402a7a22ec2e0817abd822c850a8cc7711dd6a8cfe624e871c3402aae2576",
+    "infrastructure/solo-mcp/recovery-client.mjs": "3f64fd45bb5153fa91d9639ef881bbdf3adc02e3d80675a5f7d2561cc56c4072",
+    "infrastructure/solo-mcp/recovery-journal.mjs": "f9e6d0afd546efaf1e435c3ed1e76c2e5725936ccf33007a7eb44f1a80ff3768",
+    "infrastructure/solo-mcp/recovery-controller.mjs": "0f4105a256ea2621bd7db48c0cd2496285fbcd509955eb2ee79955403286de92",
+    "infrastructure/solo-mcp/recovery-owner-link.mjs": "2c0ff01fba78ed797f5a4a3b352a6aad6a42bab98aa2707942e2c140c0c01917",
+    "infrastructure/solo-mcp/recovery-review-ui.mjs": "602b56e7a2aaa961c6d4000162dab9ba4ab56feb89180dcafcc4efa1420033f8"
   }
 }
