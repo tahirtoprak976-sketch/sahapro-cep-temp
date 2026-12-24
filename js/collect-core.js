@@ -13,6 +13,13 @@ export const daysBetween = (a, b) =>
 const trDate = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join(".") : "");
 const tl = (n) => Number(n).toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+export function reminderDay(value) {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? todayStr(date) : '';
+}
+
 export const BUCKETS = [
   { key: "b0", label: "0–30 gün", max: 30 },
   { key: "b30", label: "31–60 gün", max: 60 },
@@ -123,7 +130,7 @@ export function receivables(d, { today = todayStr(), notes = {} } = {}) {
       cheque_count: myCheques.length,
       promise: n.promise_date ? { date: n.promise_date, amount: Number(n.promise_amount) || 0, note: n.note || "", late: n.promise_date < today } : null,
       reminded_at: n.reminded_at || "",
-      reminded_days: n.reminded_at ? daysBetween(String(n.reminded_at).slice(0, 10), today) : null,
+      reminded_days: reminderDay(n.reminded_at) ? daysBetween(reminderDay(n.reminded_at), today) : null,
       risk: riskOf(r.open[0].days, total, pays[0] ? daysBetween(pays[0].date, today) : null),
     });
   }
@@ -178,9 +185,9 @@ export function reminderText(row, { tone = "nazik", company = COMPANY_NAME, max 
   const per = from === to ? from : `${from} – ${to}`;
   const lines = [`Merhaba, iyi günler.`, ""];
   if (tone === "son")
-    lines.push(`${company} olarak ${per} tarihli işlerden *${tl(row.total)} ₺* ödemeniz ${row.oldest_days} gündür bekliyor. Birkaç kez hatırlattık; en geç bu hafta ödeme yapılmasını ya da bir ödeme tarihi verilmesini rica ediyoruz.`);
+    lines.push(`${company} olarak ${per} tarihli işlerden *${tl(row.total)} ₺* bakiyeniz görünüyor. En eski açık kalem ${row.oldest_days} gündür bekliyor. En geç bu hafta ödeme yapılmasını ya da bir ödeme tarihi verilmesini rica ediyoruz.`);
   else if (tone === "net")
-    lines.push(`${company} olarak ${per} tarihli işlerden *${tl(row.total)} ₺* ödemeniz ${row.oldest_days} gündür bekliyor. Ödemenin önümüzdeki günlerde yapılmasını rica ederiz.`);
+    lines.push(`${company} olarak ${per} tarihli işlerden *${tl(row.total)} ₺* bakiyeniz görünüyor. En eski açık kalem ${row.oldest_days} gündür bekliyor. Ödemenin önümüzdeki günlerde yapılmasını rica ederiz.`);
   else lines.push(`${company} olarak ${per} tarihli işlerden *${tl(row.total)} ₺* bakiyeniz görünüyor. Müsait olduğunuzda ödemeyi planlayabilirseniz seviniriz.`);
   lines.push("", "Açık kalemler:");
   for (const x of items) lines.push(`• ${trDate(x.date)} — ${customerOpenItemLabel(x)}: ${tl(x.left)} ₺${x.left < x.amount ? " (kalan)" : ""}`);
@@ -198,7 +205,7 @@ export function collectBoardItems(d, { today = todayStr(), notes = {} } = {}) {
     if (r.promise?.late)
       items.push({ kind: "alert", group: "Tahsilat", ic: "🤝", text: `${r.name} ödeme sözü geçti`, sub: `${trDate(r.promise.date)} demişti${r.promise.amount ? " · " + tl(r.promise.amount) + " ₺" : ""} — arayın / hatırlatın`, href: "#/tahsilat/" + r.id, amount: r.total, sort: 5 });
     else if (r.promise && r.promise.date === today)
-      items.push({ kind: "warn", group: "Tahsilat", ic: "🤝", text: `${r.name} bugün ödeyecek`, sub: r.promise.amount ? tl(r.promise.amount) + " ₺ söz" : "ödeme sözü bugün", href: "#/tahsilat/" + r.id, amount: r.total, sort: 6 });
+      items.push({ kind: "warn", group: "Tahsilat", ic: "🤝", text: `${r.name} · ödeme sözü bugün`, sub: r.promise.amount ? tl(r.promise.amount) + " ₺ söz" : "ödeme sözü bugün", href: "#/tahsilat/" + r.id, amount: r.total, sort: 6 });
   }
   const old = res.rows.filter((r) => !r.promise && r.oldest_days > 60 && (r.reminded_days == null || r.reminded_days >= 7)).slice(0, 3);
   for (const r of old)
