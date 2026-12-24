@@ -38,7 +38,10 @@ jobs:
           test ! -e data/remote-inbox
           test ! -e tests/assistant-gold/real-messages
           test -z "$(find qa-v311-phone -path '*/real-messages/*.json' -print -quit)"
-          node tools/test-support/synthetic-qa-inputs.mjs
+          qa_root=$(mktemp -d)/qa-v311-phone
+          cp -a qa-v311-phone "$qa_root"
+          node tools/test-support/synthetic-qa-inputs.mjs "$qa_root"
+          echo "TEST_QA_ROOT=$qa_root" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

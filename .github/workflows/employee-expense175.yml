@@ -39,7 +39,10 @@ jobs:
           test ! -e data/remote-inbox
           test ! -e tests/assistant-gold/real-messages
           test -z "$(find qa-v311-phone -path '*/real-messages/*.json' -print -quit)"
-          node tools/test-support/synthetic-qa-inputs.mjs
+          qa_root=$(mktemp -d)/qa-v311-phone
+          cp -a qa-v311-phone "$qa_root"
+          node tools/test-support/synthetic-qa-inputs.mjs "$qa_root"
+          echo "TEST_QA_ROOT=$qa_root" >> "$GITHUB_ENV"
       - name: Trust checked-out repository
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Complete Node regression suite
@@ -61,4 +64,6 @@ jobs:
           /tmp/employee175-env/bin/python tools/e2e/upgrade_employee_expense175.py --source-root . --artifacts /tmp/employee175-upgrade
           /tmp/employee175-env/bin/python tools/e2e/upgrade_employee_expense175.py --source-root . --baseline-ref aceed692e33386ad4f45c8c3d2ef02079d6cfd56 --baseline-version 3.10.74 --artifacts /tmp/employee175-upgrade-v31074
       - name: Tests must not rewrite application sources
-        run: git diff --exit-code
+        run: |
+          # Keep the full-tree no-rewrite gate without printing any historical content.
+          git diff --quiet || { git diff --name-only; exit 1; }
