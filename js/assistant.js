@@ -1,7 +1,7 @@
 import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {mountCollectionReceipts,mountReceiptResumes,selectedCollectionReceipt,clearCollectionReceiptDraft} from './collection-receipt-ui.js';
 import {prepareCollectionReceipt} from './collection-receipt-core.js';
-import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid,assistantReviewNotes} from './assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,runHybrid,assistantReviewNotes,assistantCatalogReview} from './assistant-hybrid.js';
 import {requestMetrics,requestUsageText} from './assistant-request-metrics.js';
 import {assistantPrivacy,relevantAssistantData,resolvePrivateMediaVehicles} from './assistant-private-context.js';
 import {rentalOwnerPatch} from './rental-core.js';
@@ -595,7 +595,8 @@ export async function screen(ctx) {
       if(hybridMode){
         const {effectiveRules:hybridRules}=await import('./assistant-rules.js');
         const today=todayStr(),rules=hybridRules(await db.metaGet('assistant_rules'));
-        const session=prepareHybrid(message,{d,today,rules,negatives:(await db.metaGet('ai_negative_aliases'))||[]});
+        const negatives=(await db.metaGet('ai_negative_aliases'))||[];
+        const session=prepareHybrid(message,{d,today,rules,negatives});
         const {withAssistantModelFallback}=await import('./ai-gemini.js');
         const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine&&hybridKnownSenders(message,d)?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak. Her source_id için en fazla bir öneri gönder. Aynı alıntıda farklı source_id varsa kayıtları birleştirme ve miktarlarını toplama. Yalnız yeni kanıtın varsa öner; verified içindeki alanları yanıtta tekrarlama.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
         requestScope.check();if(!msgEl.isConnected)return;
@@ -606,7 +607,7 @@ export async function screen(ctx) {
         v._chatTurn=chatTurn;v._agentTask=activeTask;v._draftOperation='agent:'+activeTask.id;
         if(!await finishChat(resultReply(v)))return;
         prev={message,plan,v,d};manualRefine=null;qs('[data-refine-wrap]',root).hidden=true;qs('[data-refine]',root).checked=false;
-        await renderOfflinePlan(ctx,out,v,d,{message});paintTask();msgEl.value='';await db.metaSet('assistant_draft','');turnPreview();return;
+        await renderOfflinePlan(ctx,out,v,d,{message,negatives});paintTask();msgEl.value='';await db.metaSet('assistant_draft','');turnPreview();return;
       }
       const privateData=relevantAssistantData(d,message);
       const today = todayStr();
@@ -901,20 +902,29 @@ export async function screen(ctx) {
 }
 
 // Araç / müşteri toplamları (kesin = işaretli satırlar) ve teyit gerekenler
-function summaryHtml(v, d) {
+function summaryHtml(v, d, reviewNotes) {
   if (v.works.length < 2) return "";
   const t = planTotals(v.works, d);
   const line = (x) => `<div class="small">• <b>${esc(x.name)}</b>: ${esc(x.sure || "—")}${x.unsure ? ` <span class="muted">(+ teyit bekleyen ${esc(x.unsure)})</span>` : ""}</div>`;
-  const todo = v.works.map((r, i) => (r.ok ? null : `${i + 1}. iş: ${(v._localOnly?assistantReviewNotes(r,d):r.issues).filter((x) => !/zimmetli aracı/.test(x)).join(" · ") || "eksik alan"}`)).filter(Boolean);
+  const todo = v.works.map((r, i) => (r.ok ? null : `${i + 1}. iş: ${reviewNotes(r).filter((x) => !/zimmetli aracı/.test(x)).join(" · ") || "eksik alan"}`)).filter(Boolean);
   return `<div class="card"><div class="strong small">Toplamlar (kesin olanlar)</div>${t.vehicles.map(line).join("")}<div class="divider"></div>${t.customers.map(line).join("")}
     ${todo.length ? `<div class="strong small" style="margin-top:8px">Teyit gerekenler (${todo.length})</div>${todo.map((x) => `<div class="tiny muted">${esc(x)}</div>`).join("")}` : ""}</div>`;
 }
 
 // The offline entry point shares the same review, money guards, operation IDs
 // and explicit Save path. It does not call Gemini or score local rules as AI.
-export async function renderOfflinePlan(ctx,out,v,d,{message}) {
+export async function renderOfflinePlan(ctx,out,v,d,{message,negatives=[]}) {
   v._localOnly=true;
-  render(ctx,out,v,d,{message,files:[],ms:0});
+  const review=v._hybridCoverage?assistantCatalogReview([...v.works,...v.fuel],d,negatives):null;
+  render(ctx,out,v,d,{message,files:[],ms:0,review});
+  if(review?.shared.length){
+    const lines=review.shared.map(({note,cards})=>'<div class="small">'+esc('Kartlar '+cards.join(', ')+' · '+note)+'</div>').join('');
+    out.insertAdjacentHTML('afterbegin','<div class="card" data-shared-catalog-review><b>Ortak teyit soruları</b>'+lines+'</div>');
+  }
+  if(review?.matched.length){
+    const lines=review.matched.map(({card,label,alias,name,candidate})=>'<div class="small">'+esc('Kart '+card+' · '+label+(candidate?' adayı (teyit gerekir)':' katalog eşleşmesi')+' · '+alias+' → '+name)+'</div>').join('');
+    out.insertAdjacentHTML('afterbegin','<details class="card" data-catalog-evidence><summary>Katalog eşleşmeleri</summary>'+lines+'</details>');
+  }
   for(const button of qsa('[data-review-compose],[data-question-reply]',out))button.hidden=true;
   if(v._hybridCoverage?.length)out.insertAdjacentHTML('afterbegin','<details data-hybrid-coverage><summary>Kaynak kapsamı — '+v._hybridCoverage.filter(x=>x.state==='unresolved').length+' satır çözülemedi</summary>'+v._hybridCoverage.map(x=>'<div class="small" data-coverage-state="'+esc(x.state)+'">'+esc(x.sender||'')+' · '+esc(x.date||'Tarih belirsiz')+' · '+esc(x.text)+'</div>').join('')+'</details>');
   if(v._hybridProposalDiagnostics?.length){
@@ -929,7 +939,7 @@ export async function renderOfflinePlan(ctx,out,v,d,{message}) {
   if(v._offlineNotices?.length)out.insertAdjacentHTML('afterbegin',notice('info',v._offlineNotices.map(esc).join(' ')));
 }
 
-function render(ctx, out, v, d, { message, files, ms }) {
+function render(ctx, out, v, d, { message, files, ms, review }) {
   // Şoförün fotoğrafı eksikse: burada seçilir, mesaj fotoğraflarla yeniden işlenir (WhatsApp'a dönmeye gerek yok)
   setTimeout(() => {
     const clear = qs("[data-drvclear]", out);
@@ -964,8 +974,13 @@ function render(ctx, out, v, d, { message, files, ms }) {
   const vehicles = live("vehicles").map((x) => [x.id, x.name]);
   const sites = live("sites");
   const suppliers = live("suppliers").map((s) => [s.id, s.name]);
-  const issues = r => {
+  const reviewNotes = r => {
     const notes = v._localOnly ? assistantReviewNotes(r,d) : r.issues;
+    const shared = review?.sharedNotes.get(r);
+    return shared ? notes.map(note=>shared.has(note)?'Ortak teyit kartları: '+shared.get(note).join(', '):note) : notes;
+  };
+  const issues = r => {
+    const notes = reviewNotes(r);
     return notes.length ? `<div class="muted tiny" data-row-issues style="margin-top:4px">⚠ ${esc(notes.join(" · "))}</div>` : '<div data-row-issues></div>';
   };
   const total = v.works.length + v.expenses.length + v.fuel.length + (v.fuelOut || []).length + v.collections.length + v.maintenance.length + v.personnel.length + v.edits.length + v.cards.length + v.memory.length + v.tickets.length + v.docs.length + v.tankIn.length + (v.prices || []).length + (v.actions || []).length + (v.settings || []).length;
@@ -985,7 +1000,7 @@ function render(ctx, out, v, d, { message, files, ms }) {
     `<div class="section-title">Asistanın bulduğu (${total+(v.partDocuments?.length||0)}) · ${(ms / 1000).toFixed(1)} sn</div>` +
     (v.partDocumentUnmatched?notice('warn','Parça belgesinin fotoğraf sırası eşleşmedi. Orijinalleri koruyup Yedek parça / garanti belgesi oku düğmesini kullanın.'):'')+
     (v.partDocuments||[]).map((r,i)=>`<div class="card" data-part-document-card><b>Parça / garanti belgesi</b><p>${esc(r.part_name||'Yedek parça')} · ${esc(r.brand||'')}</p><p class="small">Seri no: ${esc(Array.isArray(r.serial_numbers)?r.serial_numbers.join(' · '):r.serial_numbers||'Kontrol edilecek')}. Belge parça kartında kontrol edilecek; gider veya ödeme oluşturulmadı.</p><button class="btn primary block" data-part-document-open="${i}">Parça bilgilerini kontrol et</button></div>`).join('')+
-    summaryHtml(v, d) +
+    summaryHtml(v, d, reviewNotes) +
     (v.asked ? v.askedHtml : v.answer ? `<div class="card"><div class="row between"><div class="strong small">🤖 Cevap</div>${"speechSynthesis" in window ? '<button class="btn sm ghost" data-speak>🔊 Sesli oku</button>' : ""}</div><div style="white-space:pre-wrap;margin-top:6px" data-speaktext>${esc(v.answer)}</div>${v.answerBad.length ? notice("warn", "Bu sayılar kayıtlarınızda bulunamadı, güvenmeyin: " + v.answerBad.join(", ")) : v.answerMetric?.length ? notice("warn", v.answerMetric.map((x) => `${fmtTL(x.n)} cevapta "${x.said}" diye yazılmış ama kayıtlarda ${x.actual} rakamı`).join(" · ") + " — bu cevaba güvenmeyin, Raporlar'dan bakın.") : '<div class="muted tiny" style="margin-top:6px">Cevaptaki rakamlar telefonda hesaplanan rakamlar arasında var. Hangi rakamın neye ait olduğunu Gemini yazdı; önemli kararda Raporlar\'dan kontrol edin.</div>'}</div>` : "") +
     (v.driverNote ? notice("ok", "📋 " + v.driverNote) : "") +
     (v.driverReject ? notice("danger", "🚫 İŞLENMEDİ — " + v.driverReject.join(" · ") + ". Bu paketten kayıt yazılamaz.") +

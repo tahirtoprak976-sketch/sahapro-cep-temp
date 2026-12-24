@@ -50,6 +50,12 @@ with sync_playwright() as w:
    assert p.locator('[data-coverage-state]').count()==(34 if scenario=='complete' else 36 if scenario=='unknown_sender' else 35)
    assert p.locator('[data-coverage-state=unresolved]').count()==(0 if scenario=='complete' else 2 if scenario=='unknown_sender' else 1)
    assert p.locator('[data-coverage-state=context]').count()==3
+   if scenario=='complete':
+    shared=p.locator('[data-shared-catalog-review]').text_content()
+    assert shared.count('Müşteri seçilmeli')==1 and 'Kartlar 25, 26' in shared
+    assert shared.count('Araç seçilmeli')==1 and 'Kartlar 32, 38' in shared
+    evidence=p.locator('[data-catalog-evidence]').text_content()
+    assert evidence.count('katalog eşleşmesi ·')==16 and evidence.count('adayı (teyit gerekir)')==2
    cards=p.locator('[data-kind=work]')
    assert cards.nth(9).locator('[data-row-issues]').text_content().count('İş tarihini doğrulayın.')==1
    for i in [16,30]:

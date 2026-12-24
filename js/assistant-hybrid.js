@@ -1,3 +1,4 @@
+import {isActive} from './core.js';
 import {jobPreview} from './job-core.js';
 import {assertAssistantPlan} from './assistant-safety.js';
 import {offlinePlan,offlineSourceFor} from './offline-whatsapp.js';
@@ -137,4 +138,50 @@ export function assistantReviewNotes(row, catalog) {
   if (calendarConflict) notes.push('Mesajdaki tarih ile gün adı uyuşmuyor. İş tarihini doğrulayın.');
   if (includedLoading) notes.push('Sözleşmeye dahil yükleme. Süre belirtilmedi, miktar boş.');
   return notes;
+}
+
+
+const catalogFields = {
+ customer:['customers','Müşteri'], site:['sites','Şantiye'], vehicle:['vehicles','Araç'],
+ personnel:['personnel','Personel'], dump_site:['dump_sites','Döküm sahası'], quarry:['quarries','Ocak']
+};
+
+export function assistantCatalogReview(cards, catalog, negatives=[]){
+ const matched=[],groups=new Map(),sharedNotes=new Map();
+ const active=row=>isActive(row)&&row.active!==false;
+ const catalogRows=Object.fromEntries(Object.entries(catalogFields).map(([type,[store]])=>
+  [type,new Map((catalog[store]||[]).filter(active).map(row=>[row.id,row]))]));
+ const approved=(catalog.aliases||[]).filter(alias=>active(alias)&&norm(alias.alias)&&
+  catalogRows[alias.target_type]?.has(alias.target_id)&&!negatives.some(negative=>
+   negative.target_type===alias.target_type&&negative.target_id===alias.target_id&&norm(negative.alias)===norm(alias.alias)));
+ cards.forEach((row,index)=>{
+  const card=index+1,quote=' '+norm(row.source_quote)+' ';
+  const present=approved.filter(alias=>quote.includes(' '+norm(alias.alias)+' '));
+  for(const [type,[,label]]of Object.entries(catalogFields)){
+   const aliases=present.filter(alias=>alias.target_type===type);
+   if(new Set(aliases.map(alias=>alias.target_id)).size!==1)continue;
+   const [alias]=aliases,selected=row[type+'_id'];
+   if(selected!==alias.target_id&&(selected||type!=='site'))continue;
+   const target=catalogRows[type].get(alias.target_id);
+   matched.push({card,label,alias:alias.alias,name:target.name,candidate:!selected});
+  }
+  if(row.ok)return;
+  for(const note of assistantReviewNotes(row,catalog)){
+   const target=note==='Müşteri seçilmeli'&&!row.new_customer?row.place:
+    note==='Araç seçilmeli'?row.unknownVehicleLabel:null;
+   const source=offlineSourceFor(row);
+   if(!target||!source||!row.source_quote||!row.personnel_id||!row.date)continue;
+   const key=JSON.stringify([source,row.source_quote,row.personnel_id,row.date,note,target]);
+   if(!groups.has(key))groups.set(key,{note,cards:[],rows:[]});
+   const group=groups.get(key);
+   group.cards.push(card);
+   group.rows.push(row);
+  }
+ });
+ const shared=[...groups.values()].filter(group=>group.cards.length>1);
+ for(const group of shared)for(const row of group.rows){
+  if(!sharedNotes.has(row))sharedNotes.set(row,new Map());
+  sharedNotes.get(row).set(group.note,group.cards);
+ }
+ return {matched,shared,sharedNotes};
 }

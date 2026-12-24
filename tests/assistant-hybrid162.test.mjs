@@ -1,6 +1,6 @@
 import {cleanTask} from '../js/assistant-task.js';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid,assistantReviewNotes} from '../js/assistant-hybrid.js';
+import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid,assistantReviewNotes,assistantCatalogReview} from '../js/assistant-hybrid.js';
 import {assistantSchema,validatePlan} from '../js/assistant-core.js';
 import {sourceContextHints} from '../js/assistant-source-context.js';
 import {source,cases,fixture,fixtureSettings,message} from './assistant-gold/real-messages/fixture.mjs';
@@ -94,4 +94,18 @@ test('Gemini receives only unresolved source IDs and cannot edit an unsent local
  assert.equal(v.works[2].quantity,1);
  assert.equal(v.works.length+v.fuel.length,38);
  assert.deepEqual(v._hybridProposalDiagnostics,[{card:3,reasons:['kaynak Gemini’ye gönderilmedi']}]);
+});
+
+test('catalog review exposes only active alias evidence and groups source-identical holds without editing cards',()=>{
+ const s=session(),v=completeHybrid(s),cards=[...v.works,...v.fuel],before=JSON.stringify(cards);
+ const {d}=opts();
+ const review=assistantCatalogReview(cards,d);
+ assert.deepEqual(review.shared.map(group=>group.cards),[[25,26],[32,38]]);
+ assert.equal(review.matched.filter(row=>!row.candidate).length,16);
+ assert.deepEqual(review.matched.filter(row=>row.candidate).map(row=>row.card),[25,26]);
+ const selected=review.matched.find(row=>row.card===1);
+ const blocked=assistantCatalogReview(cards,d,[{alias:selected.alias,target_type:'customer',target_id:cards[0].customer_id}]);
+ assert(!blocked.matched.some(row=>row.card===1&&row.alias===selected.alias));
+ assert.equal(cards.length,38);
+ assert.equal(JSON.stringify(cards),before);
 });
