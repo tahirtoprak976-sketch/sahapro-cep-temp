@@ -112,6 +112,6 @@ export function createAgentRunner({snapshot,meta=async()=>null,today,task=null})
   const d=await snapshot();
   if(name==='find_records'||name==='get_records')return boundedResult(searchAgentRecords(d,a,name==='get_records'));
   const [yardSettings,collectNotes,fuelRefPrice,quoteSettings]=await Promise.all(['yard_settings','collect_notes','fuel_ref_price','quote_settings'].map(k=>meta(k)));
-  return boundedResult(runAskTool(d,name,a,today,yardSettings||{},{collectNotes:collectNotes||{},fuelRefPrice,quoteSettings:quoteSettings||{}}));
+  return boundedResult(runAskTool(d,name,a,today,yardSettings||{},{requireCompleteQuote:true,collectNotes:collectNotes||{},fuelRefPrice,quoteSettings:quoteSettings||{}}));
  };
 }
