@@ -71,48 +71,32 @@ assert.equal(calcHakedisTotals([line({unit_price:0})]).grand,0);
 accepts(line({unit_price:0}));
 console.log('hakedis-validation PASS: blank/null/types, explicit zero, positive quantity, VAT, crane tariffs, legacy non-TL zeros, mixed selection and unchanged arithmetic');
 
-// Execute the actual detail handler with mocked UI/DB to prove navigation/cancel
-// control flow. This is not a substitute for the real IndexedDB CI probe.
+// The detail button delegates to the review and stays disabled while it is open.
 const source = readFileSync(new URL('../js/m-finance.js',import.meta.url),'utf8');
 const detail = source.slice(source.indexOf('async function hakedisDetail('),source.indexOf('// ============ CARİ ============'));
 const deferred = () => {let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-async function detailFixture(read) {
-  const confirm=deferred(),root={isConnected:true,innerHTML:''},box={hidden:true,textContent:''};
-  const counts={confirm:0,finalize:0,reload:0};let handler;
-  const button={disabled:false,get isConnected(){return root.isConnected;},addEventListener(_event,fn){handler=fn;}};
+{
+  const review=deferred(),root={innerHTML:''},box={hidden:true,textContent:''},button={disabled:false};
   const h={id:'H',status:'Taslak',customer_id:'C',hakedis_no:1,items:[line({work_record_id:'W'})]};
-  const db={get:async()=>h,getAll:store=>store==='work_records'?Promise.resolve([]):read?read(h):Promise.resolve([h]),finalizeHakedis:async()=>{counts.finalize++;}};
+  const db={get:async()=>h,getAll:async()=>[]};
   const noop=()=>'';
+  let reviews=0;
   const fn=runInNewContext(detail+'; hakedisDetail;',{
-    hakedisSourcePriceReview,notice:noop,appbar:noop,statusBadge:noop,trDate:noop,kv:noop,li:noop,esc:noop,fmtNum:noop,fmtTL:noop,customerWorkLines:()=>[],toast:noop,
-    isActive:()=>true,confirmDialog:()=>{counts.confirm++;return confirm.promise;},
+    hakedisSourcePriceReview,notice:noop,appbar:noop,statusBadge:noop,trDate:noop,kv:noop,li:noop,esc:noop,fmtNum:noop,fmtTL:noop,
+    isClaimPdf:()=>false,claimCorrections:()=>[],qsa:()=>[],openClaimFinalReview:()=>{reviews++;return review.promise;},
     qs:selector=>selector==='[data-unpriced]'?{}:selector==='[data-final]'?button:selector==='[data-pdf]'?{addEventListener(){}}:selector==='[data-hakedis-final-error]'?box:null,
   });
-  await fn({root,db,names:{customers:{C:'TEST'},sites:{}},reload:()=>{counts.reload++;}},'H');
-  return {root,box,button,counts,confirm,run:()=>handler()};
+  await fn({root,db,names:{customers:{C:'TEST'},sites:{}}},'H');
+  const pending=button.onclick();
+  await button.onclick();
+  assert.equal(button.disabled,true);
+  assert.equal(reviews,1);
+  review.reject(Error('read failed'));
+  await pending;
+  assert.equal(button.disabled,false);
+  assert.equal(box.hidden,false);
+  assert.match(box.textContent,/read failed/);
 }
-{
-  const f=await detailFixture(),pending=f.run();f.root.isConnected=false;f.confirm.resolve(true);await pending;
-  assert.equal(f.counts.finalize,0);assert.equal(f.counts.reload,0);
-}
-{
-  const started=deferred(),read=deferred(),f=await detailFixture(h=>{started.resolve(h);return read.promise;});
-  const pending=f.run();f.confirm.resolve(true);const h=await started.promise;f.root.isConnected=false;read.resolve([h]);await pending;
-  assert.equal(f.counts.finalize,0);assert.equal(f.counts.reload,0);
-}
-{
-  const f=await detailFixture(),first=f.run();await f.run();assert.equal(f.counts.confirm,1);assert.equal(f.button.disabled,true);
-  f.confirm.resolve(true);await first;assert.equal(f.counts.finalize,1);assert.equal(f.counts.reload,1);assert.equal(f.button.disabled,false);
-}
-{
-  const f=await detailFixture(async()=>{throw Error('read failed');}),pending=f.run();f.confirm.resolve(true);await pending;
-  assert.equal(f.counts.finalize,0);assert.equal(f.box.hidden,false);assert.match(f.box.textContent,/read failed/);assert.equal(f.button.disabled,false);
-}
-{
-  const f=await detailFixture(),pending=f.run();f.confirm.resolve(false);await pending;
-  assert.equal(f.counts.finalize,0);assert.equal(f.counts.reload,0);assert.equal(f.button.disabled,false);
-}
-console.log('hakedis detail control-flow PASS: detached confirmation/read, single flight, read failure and cancel (actual handler, mocked UI/DB)');
 
 // Actual new-screen source: global crane tariffs are captured per rendered form,
 // resolved onto the selected item before validation, and frozen in its snapshot.
@@ -170,29 +154,25 @@ for(const [snapshot,grand] of [[{first_hour_price:0,next_hour_price:0},0],[{firs
 }
 console.log('hakedis new-screen source PASS: effective crane fallback, captured/fresh settings, explicit-zero override, frozen snapshot and stale sequence/save guards (mocked UI/DB)');
 
-// Actual detail rendering/confirmation: legacy provenance is a warning, not a
-// guessed corruption or silent repricing. Every confirmation shows frozen total.
+// Actual detail rendering keeps the provenance warnings before review.
 for (const kind of ['legacy-same','legacy-manual','proven-manual','proven-changed']) {
   const sourcePrice={unit_price:100,kdv_rate:20,kdv_included:false};
   const item={work_record_id:'W',quantity:1,unit:'Saat',unit_price:kind.includes('manual')?200:100,kdv_rate:20,kdv_included:false};
   if(kind.startsWith('proven'))item.source_price_snapshot=structuredClone(sourcePrice);
   const workPrice=kind==='proven-changed'?{...sourcePrice,unit_price:300}:sourcePrice;
   const h={id:'H',status:'Taslak',customer_id:'C',hakedis_no:1,items:[item],grand_total:item.unit_price*1.2};
-  const root={innerHTML:'',isConnected:true};let click,confirmBody='',finalized=0;
-  const button={disabled:false,isConnected:true,addEventListener(_event,fn){click=fn;}};
+  const root={innerHTML:''};
+  const button={disabled:false};
   const noop=()=>'';
   const fn=runInNewContext(detail+'; hakedisDetail;',{
     hakedisSourcePriceReview,notice:(_kind,message)=>message,appbar:noop,statusBadge:noop,trDate:noop,kv:noop,li:noop,esc:noop,fmtNum:noop,fmtTL:value=>String(value),customerWorkLines:()=>[],toast:noop,
-    isActive:()=>true,confirmDialog:async(_title,body)=>{confirmBody=body;return false;},
+    isClaimPdf:()=>false,claimCorrections:()=>[],qsa:()=>[],
     qs:selector=>selector==='[data-unpriced]'?{}:selector==='[data-final]'?button:selector==='[data-pdf]'?{addEventListener(){}}:selector==='[data-hakedis-final-error]'?{hidden:true}:null,
   });
-  await fn({root,db:{get:async()=>h,getAll:async store=>store==='work_records'?[{id:'W',price_snapshot:workPrice}]:[h],finalizeHakedis:async()=>{finalized++;}},names:{customers:{C:'TEST'},sites:{}},reload(){}},'H');
+  await fn({root,db:{get:async()=>h,getAll:async store=>store==='work_records'?[{id:'W',price_snapshot:workPrice}]:[h]},names:{customers:{C:'TEST'},sites:{}},reload(){}},'H');
   if(kind.startsWith('legacy'))assert.match(root.innerHTML,/kaynak fiyat geçmişi doğrulanamıyor/);
   else assert.doesNotMatch(root.innerHTML,/eski taslağında kaynak fiyat geçmişi/);
   if(kind.includes('manual'))assert.match(root.innerHTML,/bilinçli manuel fiyat olabilir/);
   if(kind==='proven-changed')assert.match(root.innerHTML,/kaynak fiyatı sonradan değişmiş/);
-  await click();assert.ok(confirmBody.includes(String(h.grand_total)+' ₺ toplam'));assert.match(confirmBody,/Güncel fiyatlar otomatik uygulanmaz/);
-  if(kind.startsWith('legacy'))assert.match(confirmBody,/kaydedilmiş tutarı onaylıyorsunuz/);
-  assert.equal(finalized,0);assert.equal(button.disabled,false);
 }
-console.log('hakedis source-price UI PASS: legacy warning, manual-override review, proven drift notice and frozen-total confirmation');
+console.log('hakedis source-price UI PASS: legacy warning, manual-override review, and proven drift notice');

@@ -11,6 +11,7 @@ import { prepareAttachment, prepareInvoiceOriginal } from "./attachment-safety.j
 import {historicalFuelIdentity} from './historical-fuel.js';
 import {recordsCommitted} from "./record-refresh.js";
 import {assertHakedisItems, assertHakedisDocument, captureHakedisSources, assertHakedisSources, hakedisWorkSnapshot} from './hakedis-validation.js';
+import {claimFinalReview, claimPdfId, isClaimPdf, prepareClaimCorrection} from './hakedis-review.js';
 import {assertTankChange} from './tank-timeline.js';
 import {freezeDumpTariff, liveDumpEntries} from "./dump-ledger-core.js";
 import {freezeDumpEstimate} from "./dump-estimate.js";
@@ -204,6 +205,8 @@ function assertFinancialEdit(store, current, next, delta, data) {
   if (store === 'cari_movements' && ['Tahsilat', 'Hakedis', 'MazotTeslimi'].includes(current.type) &&
       changes(['date', 'amount', 'customer_id', 'type', 'ref_id', 'source', 'event_id', 'deleted_at']))
     throw financeError('Bağlı cari hareket tek başına değiştirilemez; kaynak finans işlemini inceleyin.', 'FINANCE_LINKED');
+  if (store === 'cari_movements' && (current.claim_correction || next.claim_correction))
+    throw financeError('Hakediş düzeltmesi değiştirilemez. Yeni düzeltme oluşturun.', 'FINANCE_LINKED');
   if (store === 'sites' && changes(['customer_id']) && hasIdentityHistory(data, 'site', current.id))
     throw financeError('Geçmiş kayıtlarda kullanılan şantiyenin müşterisi değiştirilemez. Yeni müşteri için ayrı şantiye açın; mükerrer kartları Kartları Birleştir ekranından inceleyin.', 'CARD_HISTORY');
 }
@@ -219,7 +222,12 @@ export async function put(store, rec) {
     const guarded=['fuel_records','cari_movements'].includes(store);
     const stores=[...new Set([store,...(['fuel_tank_movements','fuel_records'].includes(store)?['pending_fuel_records']:[]),...(guarded?['meta']:[])])];
     const t=db.transaction(stores,"readwrite");let error,result;const paid=guarded?t.objectStore('meta').getAll():null;
-    const q=t.objectStore(store).get(rec.id);q.onsuccess=()=>{try{assertBarterEdit(store,q.result,rec);if(paid)assertPaidFuelEdit(store,q.result||{id:rec.id},rec,paid.result);}catch(e){error=e;t.abort();return;}if(store==='fuel_records'&&(q.result?.historical_pending_id||rec.historical_pending_id)){error=Error('Geçmiş yakıt mutabakatı doğrudan değiştirilemez.');t.abort();return;}const write=()=>{const w=t.objectStore(store).put(rec);w.onsuccess=()=>{result=w.result;};};
+    const q=t.objectStore(store).get(rec.id);q.onsuccess=()=>{try{
+      if ((store === 'cari_movements' && (q.result?.claim_correction || rec.claim_correction)) ||
+          (store === 'attachments' && (isClaimPdf(q.result) || isClaimPdf(rec))))
+        throw Error('Hakediş geçmişi doğrudan değiştirilemez.');
+      assertBarterEdit(store,q.result,rec);if(paid)assertPaidFuelEdit(store,q.result||{id:rec.id},rec,paid.result);
+    }catch(e){error=e;t.abort();return;}if(store==='fuel_records'&&(q.result?.historical_pending_id||rec.historical_pending_id)){error=Error('Geçmiş yakıt mutabakatı doğrudan değiştirilemez.');t.abort();return;}const write=()=>{const w=t.objectStore(store).put(rec);w.onsuccess=()=>{result=w.result;};};
     if(store==='fuel_tank_movements'){const ids=[...new Set([q.result?.fuel_record_id,rec.fuel_record_id].filter(Boolean))];let left=ids.length;if(!left){write();return;}for(const id of ids){const p=t.objectStore('pending_fuel_records').get(id);p.onsuccess=()=>{if(p.result&&['date','liters','move_type','vehicle_id','personnel_id','fuel_record_id','event_id','deleted_at'].some(k=>changedField(q.result,rec,k))){error=Error('Mutabakat depo eş kaydı doğrudan değiştirilemez.');t.abort();return;}if(!--left)write();};}}
     else if(store==='work_records'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertBillingChanges({work_records:all.result},[{store,row:rec}]);write();}catch(e){error=e;t.abort();}};}
     else if(store==='fuel_records'){const p=t.objectStore('pending_fuel_records').get(rec.id);p.onsuccess=()=>{if(p.result){error=Error('Geçmiş yakıt için ayrılmış kimlik doğrudan kullanılamaz.');t.abort();return;}write();};}else write();};
@@ -248,6 +256,7 @@ export async function softDelete(store, id, reason) {
 
   const rec = await get(store, id);
   if (!rec) return null;
+  if (store === 'attachments' && isClaimPdf(rec)) throw Error('Arşivlenen hakediş PDF’si silinemez.');
   if (store === "dump_entries") throw Error("Döküm işlemi ortak hesap ekranından yapılmalı");
   if (ENTERPRISE_STORES.includes(store) || ["inbox_messages","meter_readings","shift_assignments","custody_records","downtime_records","maintenance_parts","cost_allocations","bank_import_rows","stock_counts"].includes(store))
     throw Error(
@@ -406,6 +415,7 @@ export async function removeOrphanTankOut(id) {
 export async function removeOrphanAttachment(id) {
   const a = await get("attachments", id);
   if (!a) return null;
+  if (isClaimPdf(a)) throw Error('Arşivlenen hakediş PDF’si silinemez.');
   const owner = { document: "documents", maintenance: "maintenance_records", expense: "expense_records", slip_signature: "slips", contract_signature: "contracts", leave_signature: "documents", tank: "fuel_tank_movements", payable: "payables", work: "work_records", fuel: "fuel_records" }[a.record_type] || a.record_type;
   let parent = null; try { parent = await get(owner, a.record_id); } catch (e) {}
   if (parent) throw Error("Bu dosyanın sahibi var; silinmez");
@@ -626,6 +636,7 @@ export async function draftClear(form) {
 
 // ---- attachments (Blob ayrı store; JSON'a GÖMÜLMEZ; orijinal immutable, türev derived_of) ----
 export async function addAttachment(recordType, recordId, file, extra = {}) {
+  if (isClaimPdf(extra)) throw Error('Hakediş PDF’sini hakediş ekranından arşivleyin.');
   file = await prepareAttachment(file);
   // Aynı dosya aynı kayda ikinci kez eklenmez (tekrar Kaydet / yarım kalan işlemin yeniden denenmesi): özgün dosyanın özeti
   let src_sha256 = null;
@@ -901,6 +912,8 @@ async function putPlainOp(store, fields, auditReason, op) {
   });
 }
 export async function saveNew(store, fields, auditReason, { op = null, fuelReceiptApproval = null } = {}) {
+  if (store === 'cari_movements' && fields.claim_correction) throw Error('Hakediş düzeltmesini hakediş ekranından oluşturun.');
+  if (store === 'attachments' && isClaimPdf(fields)) throw Error('Hakediş PDF’sini hakediş ekranından arşivleyin.');
   if(store==='work_records'&&['billing_only','physical_work_id','billing_source_snapshot','billing_linked_at'].some(k=>Object.hasOwn(fields,k)))throw Error('Ek müşteri bedeli yalnız kendi ekranından oluşturulabilir.');
   if (store === 'work_records' && fields.plan_assignment_id) throw Error('Planlı iş, planla birlikte kaydedilmeli.');
   if(store==='pending_fuel_records')throw Error('Geçmiş yakıt yalnız açık onaylı toplu incelemeden oluşturulabilir.');
@@ -1204,6 +1217,7 @@ export async function saveExisting(store, rec, fields, auditReason, _retry = 0, 
     throw Error("İşletme defteri ilgili işlem ekranından güncellenmeli");
   if ((await getAll("maintenance_parts")).some(r => isActive(r) && r.tracking && r.cost_source_store === store && r.cost_source_id === rec.id) && Object.keys(fields).some(k => ['amount','total','cost','kdv_rate','date','vehicle_id','site_id','customer_id'].includes(k))) throw Error('Parça / garanti kaydına bağlı maliyet değiştirilemez; önce parça ekranından bağlantıyı kaldırın');
   const current = await get(store, rec.id);
+  if (store === 'attachments' && (isClaimPdf(current) || isClaimPdf(fields))) throw Error('Arşivlenen hakediş PDF’si değiştirilemez.');
   if(store==="maintenance_records")guardReviewedMaintenanceEdit(current,fields);
   if(store==='fuel_tank_movements'&&current?.fuel_record_id&&Object.keys(fields).some(k=>['date','liters','move_type','vehicle_id','personnel_id','fuel_record_id','event_id','deleted_at'].includes(k)&&(k==='liters'?Number(fields[k])!==Number(current[k]):JSON.stringify(fields[k]??null)!==JSON.stringify(current[k]??null))))throw Error('Yakıt kaydına bağlı depo hareketi tek başına değiştirilemez; yakıt kaydını kontrol edin.');
   if(store==='fuel_records'&&current?.tank_movement_id&&Object.keys(fields).some(k=>['date','liters','fuel_source','vehicle_id','tank_movement_id','event_id','deleted_at'].includes(k)&&(k==='liters'?Number(fields[k])!==Number(current[k]):JSON.stringify(fields[k]??null)!==JSON.stringify(current[k]??null))))throw Error('Depoya bağlı yakıtın tarihi, litresi veya kaynağı tek başına değiştirilemez; yanlışsa yakıt işlemini silip doğru bilgilerle yeniden girin.');
@@ -1989,19 +2003,26 @@ export async function createHakedis(fields) {
     t.onabort = t.onerror = event => reject(error || transactionError(t, event));
   });
 }
-export async function finalizeHakedis(id) {
+export async function finalizeHakedis(id, {expected, pdf} = {}) {
+  const archive = pdf ? await prepareAttachment(pdf, {pdfOnly:true}) : null;
+  if (archive && !expected) throw Error('PDF arşivlemek için hakedişi son kontrolden geçirin.');
   const d = await openDB();
   return new Promise((resolve, reject) => {
     const stores = ['hakedis', 'cari_movements', 'work_records', 'customers', 'sites'];
-    const t = d.transaction(stores, 'readwrite');
+    const t = d.transaction(archive ? [...stores, 'attachments'] : stores, 'readwrite');
     let result, error;
     readTransactionRows(t, stores, data => {
       try {
         const h = data.hakedis.find(claim => claim.id === id);
         // All validation precedes the first write. Old stale/incoherent drafts
         // require review, never automatic repricing or partial ledger creation.
-        assertHakedisDocument(h);
-        assertHakedisSources(h, data);
+        if (expected) {
+          if (claimFinalReview(h, data).stamp !== expected)
+            throw financeError('Hakediş veya cari bakiye değişti. Son kontrolü yeniden açın.', 'STALE');
+        } else {
+          assertHakedisDocument(h);
+          assertHakedisSources(h, data);
+        }
         if (data.cari_movements.some(row => isActive(row) && row.ref_id === id))
           throw financeError('Hakedişe bağlı cari hareket zaten var; yeniden kesinleştirilmedi.', 'HAKEDIS_LOCKED');
         const snapshots = h.items.map(item => ({item, snapshot:hakedisWorkSnapshot(item)}));
@@ -2009,13 +2030,73 @@ export async function finalizeHakedis(id) {
         t.objectStore('hakedis').put(result);
         t.objectStore('cari_movements').put(newRecord({date:h.created_date, customer_id:h.customer_id,
           type:'Hakedis', amount:h.grand_total, ref_id:id, note:'Hakediş #' + h.hakedis_no}));
+        if (archive) t.objectStore('attachments').add(claimPdfRecord(h, archive, 'finalized'));
         for (const {item, snapshot} of snapshots) {
           const work = data.work_records.find(row => row.id === item.work_record_id);
           t.objectStore('work_records').put({...work, price_snapshot:snapshot, updated_at:increasingStamp(work)});
         }
       } catch (e) { error = e; t.abort(); }
     });
-    t.oncomplete = () => {recordsCommitted(d.name, ['hakedis', 'cari_movements', 'work_records']); resolve(result);};
+    t.oncomplete = () => {recordsCommitted(d.name, ['hakedis', 'cari_movements', 'work_records', ...(archive ? ['attachments'] : [])]); resolve(result);};
+    t.onabort = t.onerror = event => reject(error || transactionError(t, event));
+  });
+}
+
+function claimPdfRecord(h, file, origin) {
+  return {
+    id:claimPdfId(h.id), record_type:'hakedis', record_id:h.id, kind:'hakedis_original_pdf',
+    origin, name:file.name || `SAHAPRO_Hakedis_${h.hakedis_no}.pdf`, type:file.type,
+    size:file.size, blob:file, created_at:nowISO(),
+  };
+}
+
+export async function archiveOriginalHakedisPdf(id, pdf) {
+  const file = await prepareAttachment(pdf, {pdfOnly:true});
+  const connection = await openDB();
+  return new Promise((resolve, reject) => {
+    const t = connection.transaction(['hakedis', 'attachments'], 'readwrite');
+    let result, error;
+    const q = t.objectStore('hakedis').get(id);
+    q.onsuccess = () => {
+      const h = q.result;
+      if (!h || !isActive(h) || h.status !== 'Kesinleşti') {
+        error = Error('Özgün PDF yalnız kesinleşmiş hakedişe eklenebilir.');
+        t.abort();
+        return;
+      }
+      result = claimPdfRecord(h, file, 'uploaded');
+      t.objectStore('attachments').add(result);
+    };
+    t.oncomplete = () => {recordsCommitted(connection.name, ['attachments']); resolve(result);};
+    t.onabort = t.onerror = event => reject(error || transactionError(t, event));
+  });
+}
+
+export async function saveHakedisCorrection(id, workId, input, expected) {
+  const connection = await openDB();
+  return new Promise((resolve, reject) => {
+    const stores = ['hakedis', 'work_records', 'customers', 'cari_movements'];
+    const t = connection.transaction([...stores, 'audit_log'], 'readwrite');
+    let result, error;
+    readTransactionRows(t, stores, data => {
+      try {
+        const correction = prepareClaimCorrection(data, id, workId, input);
+        if (JSON.stringify(correction) !== expected)
+          throw financeError('Hakediş veya bakiye değişti. Düzeltmeyi yeniden önizleyin.', 'STALE');
+        result = newRecord({
+          date:todayStr(), customer_id:correction.customer_id, ref_id:id, type:'Duzeltme',
+          amount:correction.delta.total, reason:correction.reason,
+          note:`Hakediş #${correction.claim_no} · Düzeltme ${correction.number}`,
+          claim_correction:correction,
+        });
+        t.objectStore('cari_movements').add(result);
+        t.objectStore('audit_log').add({
+          id:uuid(), entity:'cari_movements', entity_id:result.id, action:'create',
+          new:result, reason:correction.reason, at:nowISO(),
+        });
+      } catch (e) { error = e; t.abort(); }
+    });
+    t.oncomplete = () => {recordsCommitted(connection.name, ['cari_movements']); resolve(result);};
     t.onabort = t.onerror = event => reject(error || transactionError(t, event));
   });
 }

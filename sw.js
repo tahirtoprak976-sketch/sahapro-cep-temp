@@ -95,6 +95,7 @@ const ASSETS = [
   "./js/historical-fuel-ui.js",
   "./js/work-entry.js",
   "./js/hakedis-validation.js",
+  "./js/hakedis-review.js", "./js/hakedis-review-ui.js",
   "./js/hakedis-finance.js",
   "./js/price-completion-db.js",
   "./js/tank-timeline.js",

@@ -459,13 +459,14 @@ with sync_playwright() as playwright:
                 page.wait_for_selector('.sheet [data-x="1"]')
                 confirmation = page.locator(".sheet").inner_text()
                 assert all(value in confirmation for value in ["1.200,00", "kaynak fiyat geçmişi doğrulanamıyor", "kaydedilmiş tutarı onaylıyorsunuz"]), confirmation
-                assert "2.400,00" not in confirmation, "Confirmation must use saved charge, not newer source price"
+                assert "2.400,00" in page.locator("[data-claim-review-lines]").inner_text(), "Show the current and frozen tariffs separately"
+                assert "Cariye yazılacak hakediş\n1.200,00" in page.locator("[data-claim-impact]").inner_text()
                 page.click('.sheet [data-x="0"]')
                 unchanged = page.evaluate("""async()=>{const db=await import('./js/db.js');const d=await db.readSnapshot({attachments:true,meta:false,drafts:true});delete d.captured_at;return JSON.stringify(d)}""")
                 assert unchanged == fixture["before"], "Viewing warning and canceling confirmation must not modify legacy source/claim/audit"
                 page.click("[data-final]")
                 page.click('.sheet [data-x="1"]')
-                page.wait_for_function("""async id=>(await (await import('./js/db.js')).get('hakedis',id)).status==='Kesinleşti'""", arg=fixture["claim"])
+                page.wait_for_selector('[data-claim-adjust]')
                 outcome = page.evaluate("""async fixture=>{
                   const db=await import('./js/db.js'),C=await import('./js/core.js'),h=await db.get('hakedis',fixture.claim),w=await db.get('work_records',fixture.work);
                   return {money:[h.subtotal,h.kdv_total,h.grand_total],basis:w.price_snapshot.amount,locked:w.price_snapshot.locked,

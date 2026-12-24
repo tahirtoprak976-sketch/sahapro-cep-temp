@@ -4,6 +4,7 @@
 import { isActive, todayStr, trDate, toKurus, fromKurus } from "./core.js";
 import { workAmount } from "./collect-core.js";
 import { claimWorkResolution } from './hakedis-finance.js';
+import { claimCorrections } from './hakedis-review.js';
 
 const live = (d, s) => (d[s] || []).filter(isActive);
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -15,7 +16,18 @@ const wh = (s) => { const m = /^(\d+)\/10$/.exec(String(s || "")); return m ? Nu
 export function workNet(w, data = null) {
   const resolved = data ? claimWorkResolution(data, w) : null;
   if (resolved?.issue) return {net: null, rate: null, issue: resolved.issue};
-  if (resolved?.claim) return {net: fromKurus(toKurus(resolved.claim.net)), rate: resolved.claim.rate, claim: resolved.claim};
+  if (resolved?.claim) {
+    const adjustment = claimCorrections(data, resolved.claim.id).findLast(m => m.claim_correction.work_id === w.id);
+    if (adjustment) {
+      const revised = adjustment.claim_correction.after;
+      if (adjustment.customer_id !== w.customer_id || !revised ||
+          ![revised.amount, revised.kdv, revised.total, revised.kdv_rate].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0) ||
+          revised.kdv_rate > 100 || toKurus(revised.amount) + toKurus(revised.kdv) !== toKurus(revised.total))
+        return {net:null, rate:null, issue:'Hakediş düzeltmesinin tutarları doğrulanamadı.'};
+      return {net:revised.amount, rate:revised.kdv_rate, claim:{...resolved.claim, net:revised.amount, tax:revised.kdv, gross:revised.total, rate:revised.kdv_rate}};
+    }
+    return {net: fromKurus(toKurus(resolved.claim.net)), rate: resolved.claim.rate, claim: resolved.claim};
+  }
   const a = workAmount(w);
   const p = w.price_snapshot || {};
   const rate = Number.isFinite(Number(p.kdv_rate)) && p.kdv_rate !== null && p.kdv_rate !== "" ? Number(p.kdv_rate) : 20;
@@ -25,8 +37,9 @@ export function workNet(w, data = null) {
 
 export function uninvoicedWorks(d, { customerId = null, from = "", to = todayStr() } = {}) {
   const internal = new Set(live(d, "customers").filter((c) => c.internal).map((c) => c.id));
+  const adjusted = new Set(live(d, "cari_movements").filter(m => m.type === "Duzeltme" && m.claim_correction).map(m => m.claim_correction.work_id));
   return live(d, "work_records").filter((w) => !w.invoice_no && w.customer_id && !internal.has(w.customer_id) && (!customerId || w.customer_id === customerId)
-    && workAmount(w) > 0 && (!from || w.date >= from) && (!to || w.date <= to))
+    && (workAmount(w) > 0 || adjusted.has(w.id)) && (!from || w.date >= from) && (!to || w.date <= to))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 
@@ -103,7 +116,7 @@ export function draftText(F) {
     `ADRES: ${c.address || "—"}`,
     "",
     ...F.lines.map((l, i) => `${i + 1}) ${l.desc}\n   ${tl(l.qty)} ${l.unit} × ${tl(l.unitPrice)} ₺ = ${tl(l.net)} ₺ (KDV %${l.rate})`),
-    ...(F.claimed ? ["Not: Kesinleşmiş işlerde kayıtlı hakediş net/KDV tutarları esastır. Gösterilen birim fiyat yuvarlanabilir; miktar × gösterilen birim fiyat kayıtlı satır toplamından farklı olabilir."] : []),
+    ...(F.claimed ? ["Kesinleşmiş işlerde kayıtlı hakediş net/KDV tutarları esastır. Bağlı düzeltme farkları taslağa yansıtılır. Gösterilen birim fiyat yuvarlanabilir. Miktar ile gösterilen fiyatın çarpımı, kayıtlı satır toplamından farklı olabilir."] : []),
     "",
     `Mal/hizmet toplamı: ${tl(F.net)} ₺`,
     `KDV: ${tl(F.kdv)} ₺`,
