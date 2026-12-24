@@ -1794,7 +1794,9 @@ async function customerWorks(ctx, id, d) {
   const tabs = root.querySelector("[data-tabs]");
   if (tabs) tabs.before(sec); else root.append(sec);
   const {slipWorkState}=await import('./digital-slip-core.js');
-  let per = "all", subs = false, limit = 40;
+  const savedPeriod = ctx.customerFilters?.per;
+  let per = Object.hasOwn(PER, savedPeriod) ? savedPeriod : "all";
+  let subs = hasSubs && !!ctx.customerFilters?.subs, limit = 40;
   const draw = () => {
     const res = customerWorkRows(d, id, { from: PER[per][1], subs });
     const pending=(d.slips||[]).filter(s=>!s.deleted_at&&s.customer_id===id&&['Taslak','İmzalandı'].includes(s.status)&&(!PER[per][1]||s.date>=PER[per][1])).map(s=>({slip:s,link:slipWorkState(d,s)})).filter(x=>x.link.state!=='linked'||x.link.mismatch);
@@ -1841,7 +1843,9 @@ async function customerDashboard(ctx, id, d) {
   drawSites();
   const followup=document.createElement('section');followup.className='card customer-followup';followup.dataset.customerFollowup='';workspace.after(followup);
   const collectNotes=await db.metaGet('collect_notes')||{};
-  let per = "year", subs = false, followupSite = "";
+  const savedPeriod = ctx.customerFilters?.dper;
+  let per = Object.hasOwn(CR.PERIODS, savedPeriod) ? savedPeriod : "year";
+  let subs = hasSubs && !!ctx.customerFilters?.dsubs, followupSite = "";
   const fmt = (n) => Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
   const tile = (v, l, cls = "") => ui.stat(v, l, cls);
   const draw = () => {
