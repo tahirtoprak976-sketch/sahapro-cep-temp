@@ -26,7 +26,7 @@ export async function openClaimFinalReview(ctx, id, button) {
   const sh = sheet(`<h3>Hakediş son kontrolü</h3>
     <p>${esc(names.customers[h.customer_id] || 'Müşteri')} · ${trDate(h.date_from)} – ${trDate(h.date_to)}</p>
     <div class="card" data-claim-impact>
-      ${kv('Hakediş net', money(h.subtotal))}${kv('Hakediş KDV', money(h.kdv_total))}${kv('Cariye yazılacak hakediş', money(h.grand_total))}
+      ${kv('Hakediş net', money(h.subtotal))}${kv('Hakediş vergisi', 'KDV ' + money(h.kdv_total))}${kv('Cariye yazılacak hakediş', money(h.grand_total))}
       ${kv('Mevcut cari bakiye', money(review.before))}${kv('Bakiyede zaten görünen seçili işler', money(review.pending))}
       ${kv('Net bakiye değişimi', signedMoney(review.change))}${kv('Kesinleşince cari bakiye', money(review.after))}
     </div>
