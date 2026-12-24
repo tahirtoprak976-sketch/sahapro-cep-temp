@@ -284,6 +284,7 @@ export async function restoreBackup(db, obj, replace = false, {verifyPersonnel}=
               SOLO_STORES.includes(s) ||
               (s === "contracts" && (existing.status === "İmzalandı" || existing.signed_at || existing.signed_snapshot)) ||
               (s === "hakedis" && existing.status === "Kesinleşti") ||
+              (s === "cari_movements" && (existing.claim_correction || r.claim_correction)) ||
               (s === "slips" && (existing.status === "İmzalandı" || existing.signed_at || existing.signature_attachment_id)))
           ) {
             error = Error("İmzalı/kesinleşmiş kayıt yedekle değiştirilemez");
@@ -452,6 +453,16 @@ export function validateRestoreLinks(local, obj, preview, replace = false) {
         !merged[ownStores[doc.owner_type]].has(doc.owner_id))
     )
       throw Error("Yedekte sahipsiz belge: " + (doc.doc_no || "Belge"));
+  }
+  for (const move of preview.stores.cari_movements.new) {
+    const correction = move.claim_correction;
+    if (!correction) continue;
+    const claim = merged.hakedis.get(move.ref_id);
+    if (move.type !== 'Duzeltme' || claim?.status !== 'Kesinleşti' || claim.deleted_at ||
+        correction.claim_id !== claim.id || move.customer_id !== claim.customer_id ||
+        !(claim.items || []).some(item => item.work_record_id === correction.work_id) ||
+        typeof move.amount !== 'number' || move.amount !== correction.delta?.total)
+      throw Error('Yedekte hakedişe bağlı olmayan veya tutarı uyuşmayan düzeltme var.');
   }
   for (const fuel of preview.stores.fuel_records.new)
     if (fuel.tank_movement_id) {

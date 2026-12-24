@@ -12,6 +12,8 @@ import {pendingFuelSummary} from './historical-fuel.js';
 import { customerBankReceipt } from "./enterprise-db.js";
 import {hakedisNumber, hakedisItemIssues, assertHakedisItems, hakedisSourcePriceReview} from './hakedis-validation.js';
 import {hakedisPreparation} from './hakedis-preparation.js';
+import {claimCorrections, claimPdfId, isClaimPdf} from './hakedis-review.js';
+import {claimCorrectionHistory, downloadClaimCorrection, downloadOriginalClaimPdf, openClaimCorrection, openClaimFinalReview} from './hakedis-review-ui.js';
 import {validDate} from './driver-delivery.js';
 import {customerLabel} from './driver-customer.js';
 import {priceCompletionDefaults, preparePriceCompletion, completeCustomerPrices} from './price-completion-db.js';
@@ -1103,6 +1105,11 @@ async function hakedisDetail(ctx, id) {
     return;
   }
   const finalized = h.status === "Kesinleşti";
+  const [archive, movements] = finalized
+    ? await Promise.all([db.get('attachments', claimPdfId(id)), db.getAll('cari_movements')])
+    : [null, []];
+  const original = isClaimPdf(archive) ? archive : null;
+  const corrections = claimCorrections({cari_movements:movements}, id);
   const sourceReview = !finalized && h.status !== "İptal" ? hakedisSourcePriceReview(h, await db.getAll("work_records")) : null;
   root.innerHTML =
     appbar(
@@ -1143,17 +1150,50 @@ async function hakedisDetail(ctx, id) {
       ${kv("KDV", fmtTL(h.kdv_total) + " ₺")}
       ${kv("GENEL TOPLAM", fmtTL(h.grand_total) + " ₺")}
     </div>
+    ${corrections.length ? `<section aria-label="Hakediş düzeltmeleri"><div class="section-title">Hakediş düzeltmeleri</div>${claimCorrectionHistory(corrections)}</section>` : ''}
+    ${finalized && !original ? '<p class="small muted">Arşivde özgün PDF yok. Elinizdeki eski veya imzalı nüshayı bu hakedişe ekleyebilirsiniz.</p>' : ''}
     <p data-hakedis-final-error role="alert" hidden></p>
     <div class="actionbar hakedis-actions">
-      <button class="btn" data-pdf>Fiyatlı PDF</button><button class="btn" data-unpriced>Fiyatsız Mutabakat</button>
-      ${!finalized && h.status !== "İptal" ? '<button class="btn ok" data-final>Kesinleştir</button><button class="btn danger" data-iptal>İptal</button>' : ""}
+      <button class="btn" data-pdf>${original ? 'Arşivdeki PDF' : finalized ? 'PDF’yi yeniden üret' : 'Fiyatlı PDF'}</button><button class="btn" data-unpriced>Fiyatsız Mutabakat</button>
+      ${finalized ? '<button class="btn primary" data-claim-adjust>Düzeltme oluştur</button>' : ''}
+      ${finalized && !original ? '<button class="btn" data-archive-picker>Özgün PDF ekle</button><input type="file" accept="application/pdf" data-archive-file hidden>' : ''}
+      ${!finalized && h.status !== "İptal" ? '<button class="btn ok" data-final>Son kontrol</button><button class="btn danger" data-iptal>İptal</button>' : ""}
     </div>`;
+  const showError = e => {
+    const box = qs('[data-hakedis-final-error]', root);
+    if (!box) return;
+    box.textContent = e.message || 'Hakediş işlemi tamamlanamadı.';
+    box.hidden = false;
+  };
   qs("[data-pdf]", root).addEventListener("click", async () => {
-    const pdf = await import("./pdf.js");
-    const d=await db.dumpAll(),{customerLedgerMovements,customerBalances}=await import('./collect-core.js');
-    const collected=-customerLedgerMovements(d,h.customer_id).filter(m=>m.type==='Tahsilat').reduce((sum,m)=>sum+Number(m.amount),0);
-    await pdf.hakedisPdf(h, names,{data:d,account:{collected,balance:customerBalances(d).bal[h.customer_id]||0}});
+    if (original) {downloadOriginalClaimPdf(original); return;}
+    try {
+      const pdf = await import("./pdf.js");
+      const d=await db.dumpAll(),{customerLedgerMovements,customerBalances}=await import('./collect-core.js');
+      const collected=-customerLedgerMovements(d,h.customer_id).filter(m=>m.type==='Tahsilat').reduce((sum,m)=>sum+Number(m.amount),0);
+      await pdf.hakedisPdf(h, names,{data:d,account:{collected,balance:customerBalances(d).bal[h.customer_id]||0}});
+    } catch (e) { showError(e); }
   });
+  const picker = qs('[data-archive-picker]', root);
+  if (picker) {
+    const input = qs('[data-archive-file]', root);
+    picker.onclick = () => input.click();
+    input.onchange = async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file || !await confirmDialog('Özgün PDF arşivlensin mi?', 'Bu hakedişe ait eski veya imzalı PDF’yi seçtiğinizi onaylayın. Dosya arşivde aynı içerikle saklanır.', 'PDF’yi arşivle')) return;
+      if (!root.contains(picker)) return;
+      picker.disabled = true;
+      try {await db.archiveOriginalHakedisPdf(id, file); if (root.contains(picker)) ctx.reload();}
+      catch (e) {showError(e);}
+      finally {picker.disabled = false;}
+    };
+  }
+  const adjust = qs('[data-claim-adjust]', root);
+  if (adjust) adjust.onclick = () => openClaimCorrection(ctx, id, adjust).catch(showError);
+  for (const button of qsa('[data-correction-pdf]', root)) {
+    button.onclick = () => downloadClaimCorrection(corrections.find(row => row.id === button.dataset.correctionPdf)).catch(showError);
+  }
   let exportingUnpriced=false;
   qs('[data-unpriced]',root).onclick=async()=>{
     if(exportingUnpriced)return;exportingUnpriced=true;const button=qs('[data-unpriced]',root);button.disabled=true;
@@ -1162,54 +1202,13 @@ async function hakedisDetail(ctx, id) {
     finally{exportingUnpriced=false;if(root.isConnected)button.disabled=false;}
   };
   const fin = qs("[data-final]", root);
-  let finalizing = false;
-  if (fin)
-    fin.addEventListener("click", async () => {
-      if (finalizing) return;
-      finalizing = true;
-      fin.disabled = true;
-      try {
-      const ok = await confirmDialog(
-        "Hakediş kesinleşsin mi?",
-        `Kaydedilmiş kalem fiyatlarıyla ${fmtTL(h.grand_total)} ₺ toplam (ana para ${fmtTL(h.subtotal)} ₺ + KDV ${fmtTL(h.kdv_total)} ₺) müşteri carisine borç yazılacak. Güncel fiyatlar otomatik uygulanmaz. Kesinleşen hakediş değiştirilemez.${sourceReview?.legacyCount ? " Bu eski taslağın kaynak fiyat geçmişi doğrulanamıyor; kaydedilmiş tutarı onaylıyorsunuz." : ""}`,
-        "Kesinleştir",
-      );
-      if (!ok || !root.isConnected) return;
-      // Aynı iş iki aktif hakedişte olmasın (son kontrol)
-      const allHak = await db.getAll("hakedis");
-      if (!root.isConnected) return;
-      for (const o of allHak) {
-        if (o.id === id || !isActive(o) || o.status === "İptal") continue;
-        const clash = (o.items || []).filter((it) =>
-          (h.items || []).some((x) => x.work_record_id === it.work_record_id),
-        );
-        if (clash.length) {
-          toast(
-            "Çakışma: " +
-              clash.length +
-              " iş başka hakedişte (#" +
-              o.hakedis_no +
-              ")",
-            "err",
-          );
-          return;
-        }
-      }
-      await db.finalizeHakedis(id);
-      if (root.isConnected) {
-        toast("Kesinleşti — cariye işlendi", "ok");
-        ctx.reload();
-      }
-      } catch (e) {
-        if (!root.isConnected) return;
-        const box = qs('[data-hakedis-final-error]', root);
-        box.textContent = (e.message || 'Hakediş kesinleştirilemedi') + (e.code === 'HAKEDIS_INCOMPLETE' ? ' Bu taslağı iptal edip eksik bilgileri tamamlayarak yeniden oluşturun. Hiçbir kayıt kesinleştirilmedi.' : '');
-        box.hidden = false;
-      } finally {
-        finalizing = false;
-        if (fin.isConnected) fin.disabled = false;
-      }
-    });
+  if (fin) fin.onclick = async () => {
+    if (fin.disabled) return;
+    fin.disabled = true;
+    try {await openClaimFinalReview(ctx, id, fin);}
+    catch (e) {showError(e);}
+    finally {fin.disabled = false;}
+  };
   const ipt = qs("[data-iptal]", root);
   if (ipt)
     ipt.addEventListener("click", async () => {
@@ -1317,7 +1316,10 @@ async function cariDetail(ctx, cid) {
         <p data-gerror="${i}" role="alert" hidden></p></div>`; }).join("")}
       <label class="history-check small"><input type="checkbox" data-gsave checked> Fiyat listesine de kaydet (bu müşteri + iş türü)</label></div>` : ""}
     <div class="section-title">Hareketler</div>
-    ${movements.length ? `<div class="timeline">${movements.map((m) => `<div class="ti ${m.type === "Is" ? "tap" : ""}" ${m.type === "Is" ? `data-go="#/isler/${esc(m.ref_id)}"` : ""}><div class="small strong">${trDate(m.date)} · ${esc({ Is: "İş", Hakedis: "Hakediş", Duzeltme: "Düzeltme" }[m.type] || m.type)} · ${m.amount > 0 ? "+" : ""}${fmtTL(m.amount)} ₺</div><div class="tiny muted">${esc(m.note || m.reason || "")}${m.type === "Is" ? " · hakedişe girmedi" : m.ref_id ? " · kaynak: " + esc(String(m.ref_id).slice(0, 8)) : ""}</div></div>`).join("")}</div>` : emptyState("🏦", "Hareket yok")}
+    ${movements.length ? `<div class="timeline">${movements.map((m) => {
+      const route = m.type === "Is" ? "#/isler/" : m.claim_correction ? "#/hakedis/" : "";
+      return `<div class="ti ${route ? "tap" : ""}" ${route ? `data-go="${route}${encodeURIComponent(m.ref_id)}"` : ""}><div class="small strong">${trDate(m.date)} · ${esc({ Is: "İş", Hakedis: "Hakediş", Duzeltme: "Düzeltme" }[m.type] || m.type)} · ${m.amount > 0 ? "+" : ""}${fmtTL(m.amount)} ₺</div><div class="tiny muted">${esc(m.note || m.reason || "")}${m.type === "Is" ? " · hakedişe girmedi" : m.ref_id ? " · kaynak: " + esc(String(m.ref_id).slice(0, 8)) : ""}</div></div>`;
+    }).join("")}</div>` : emptyState("🏦", "Hareket yok")}
     <div class="section-title">Ekstre Gönder</div>
     <div class="card">
       <div class="field"><label>Dönem</label><select data-stper><option value="all">Tüm hareketler</option><option value="month">Bu ay</option><option value="q">Son 3 ay</option></select></div>
