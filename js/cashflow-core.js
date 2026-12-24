@@ -1,12 +1,12 @@
 import {paymentAgenda} from './payment-agenda.js';
 import {realDate} from './work-explorer.js';
-import {parseTrNumber} from './money-roles.js';
+export {cashAmountInput} from './cash-input.js';
 // Nakit tahmini (önümüzdeki 5 hafta) — SAF katman. "Param yetecek mi?" sorusunun cevabı.
 // KAYITLI VADE/SÖZ: ödeme sözleri, çek/senet vadeleri, esnaf borçları, maaş kalanı ve belge yenileme.
 // TAHMİNİ: sözü olmayan müşteri alacakları (ödeme alışkanlığına göre), mazot / gider / bakım (son günlerin ortalaması).
 // İki senaryo: normal (kesin + tahmini girişler) ve kötü (yalnız kesin girişler; çıkışların hepsi).
 import { isActive, todayStr, addDays, toKurus, fromKurus } from "./core.js";
-import { receivables } from "./collect-core.js";
+import {collectionAgenda} from './collection-agenda.js';
 import { payrollFor } from "./payroll-core.js";
 
 const live = (d, s) => (d[s] || []).filter(isActive);
@@ -14,14 +14,6 @@ const r0 = (n) => fromKurus(toKurus(n));
 const days = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
 const sumBy = (xs, f) => xs.reduce((n, x) => n + (Number(f(x)) || 0), 0);
 const positive = n => n !== '' && n != null && ['string','number'].includes(typeof n) && Number.isFinite(Number(n)) && Number(n) >= .01 && Number.isSafeInteger(toKurus(n));
-export function cashAmountInput(raw) {
-  const s=String(raw??'').trim().replace(/−/g,'-');
-  if(!/^[+-]?(?:\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)$/.test(s))throw Error('Geçerli tutar yazın; en fazla iki ondalık basamak kullanın.');
-  const amount=parseTrNumber(s.replace(/^[+-]/,''))*(s.startsWith('-')?-1:1);
-  if(!Number.isFinite(amount)||Math.abs(amount)>1e12)throw Error('Nakit tutarı geçersiz veya sınırı aşıyor.');
-  return amount;
-}
-
 // Müşterinin ödeme alışkanlığı: tahsilat tarihlerinden önceki en eski açık işe kadar geçen günlerin ortalaması yerine
 // basit ve sağlam bir ölçü: son 6 ayda tahsilatlar arası ortalama gün (en az 15, en çok 90). Veri yoksa 45.
 export function payLag(d, customerId, today) {
@@ -40,30 +32,35 @@ export function cashForecast(d, { today = todayStr(), weeks = 5, notes = {}, cas
   const add = (date, dir, sure, amount, label, sub = "", href = "") => {
     amount = r0(amount);
     if (!(amount > 0)) return;
-    items.push({ date: date < today ? today : date, late: date < today, dir, sure, amount, label, sub, href });
+    items.push({ originalDate:date, date: date < today ? today : date, late: date < today, dir, sure, amount, label, sub, href });
   };
   const nm = (s, id) => live(d, s).find((r) => r.id === id)?.name || "";
 
   // ---- Girişler ----
-  const asOf={...d,work_records:live(d,'work_records').filter(r=>r.date<=today),cari_movements:live(d,'cari_movements').filter(r=>r.date<=today),cash_records:live(d,'cash_records').filter(r=>r.date<=today)};
-  const rec = receivables(asOf, { today, notes });
+  const rec=collectionAgenda(d,{today,notes});
   for(const m of live(d,'cari_movements').filter(r=>r.date>today))reviews.push({label:'İleri tarihli cari kayıt',reason:'İleri tarihli cari hareket bugünkü alacak/tahsilata dahil edilmedi; kaynak işlemi kontrol edin.',href:'#/cari/'+encodeURIComponent(m.customer_id||'')});
   for (const r of rec.rows) {
-    const reserved=sumBy(rec.cheques.filter(q=>q.party_type==='customer'&&q.party_id===r.id&&q.direction==='Alınan'&&q.status!=='Karşılıksız'&&realDate(q.due_date)&&positive(q.amount)),q=>q.amount);
-    let left = Math.max(0,r0(r.total-reserved));
-    if (r.promise) {
-      if(!realDate(r.promise.date)||!Number.isFinite(Number(r.promise.amount))||Number(r.promise.amount)<0)reviews.push({label:r.name+' ödeme sözü',reason:'Söz tarihi veya tutarı kontrol edilmeli.',href:'#/tahsilat/'+r.id});
-      else {
-        const a = Math.min(left, r.promise.amount || left);
-        add(r.promise.date, "in", true, a, `${r.name} — ödeme sözü`, r.promise.late ? "söz tarihi geçti" : "", "#/tahsilat/" + r.id);
-        left = r0(left-a);
-      }
+    const href='#/tahsilat/'+encodeURIComponent(r.id);
+    if (r.review) {
+      reviews.push({label:r.name,reason:r.issues.join(' '),href});
+      continue;
     }
-    // Reserve checks before a promise, so the same receivable is never promised twice.
-    if (left > 0) {
-      const lag = payLag(d, r.id, today);
-      const exp = addDays(r.oldest_date, lag);
-      add(exp, "in", false, left, `${r.name} — alacak`, `ödeme alışkanlığı ~${lag} gün · en eski ${r.oldest_days} günlük`, "#/tahsilat/" + r.id);
+    // Reserve open instruments even outside this window. Never assign an
+    // ambiguous cheque to a particular instalment or count both in full.
+    const reserved=sumBy(rec.cheques.filter(q=>q.party_type==='customer'&&q.party_id===r.id&&q.direction==='Alınan'&&q.status!=='Karşılıksız'&&realDate(q.due_date)&&positive(q.amount)),q=>toKurus(q.amount));
+    let left=Math.max(0,toKurus(r.total)-reserved);
+    if (reserved+sumBy(r.schedule,x=>toKurus(x.amount))>toKurus(r.total))
+      reviews.push({label:r.name,reason:'Çek ve vade toplamı bakiyeyi aşıyor. Çek için pay ayrıldı. Eşleşmeyi doğrulayın.',href});
+    for (const x of r.schedule) {
+      const k=Math.min(left,toKurus(x.amount));
+      const label=r.planned?'vade planı':'ödeme sözü';
+      add(x.date,'in',true,fromKurus(k),r.name+' — '+label,x.date<today?'tarihi geçti':'',x.href);
+      left-=k;
+    }
+    if (left>0) {
+      const lag=payLag(d,r.id,today);
+      add(addDays(r.oldest_date,lag),'in',false,fromKurus(left),r.name+' — alacak',
+        `ödeme alışkanlığı ~${lag} gün · en eski ${r.oldest_days} günlük`,href);
     }
   }
   for (const q of rec.cheques.filter((q) => q.status !== "Karşılıksız")) {
@@ -138,7 +135,7 @@ export function cashForecast(d, { today = todayStr(), weeks = 5, notes = {}, cas
       inSure: r0(sumBy(its.filter((i) => i.dir === "in" && i.sure), (i) => i.amount)), inEst: r0(sumBy(its.filter((i) => i.dir === "in" && !i.sure), (i) => i.amount)),
       outSure: r0(sumBy(its.filter((i) => i.dir === "out" && i.sure), (i) => i.amount)), outEst: r0(sumBy(its.filter((i) => i.dir === "out" && !i.sure), (i) => i.amount)) });
   }
-  const start = cashOnHand == null ? null : (cashOnHand!==''&&Number.isFinite(Number(cashOnHand))&&Number.isSafeInteger(toKurus(cashOnHand))?r0(cashOnHand):null);
+  const start = cashOnHand == null ? null : (['number','string'].includes(typeof cashOnHand)&&String(cashOnHand).trim()!==''&&Number.isFinite(Number(cashOnHand))&&Number.isSafeInteger(toKurus(cashOnHand))?r0(cashOnHand):null);
   if(cashOnHand!=null&&start==null)reviews.push({label:'Başlangıç nakdi',reason:'Kayıtlı nakit tutarı geçersiz; sıfır varsayılmadı.',href:'#/nakit'});
   let good = start ?? 0, bad = start ?? 0, lowGood = null, lowBad = null, stress = start, lowStress = null;
   for (const w of W) {
@@ -149,7 +146,7 @@ export function cashForecast(d, { today = todayStr(), weeks = 5, notes = {}, cas
     if (!lowGood || w.good < lowGood.amount) lowGood = { amount: w.good, week: w };
     if (!lowBad || w.bad < lowBad.amount) lowBad = { amount: w.bad, week: w };
   }
-  const late = r0(sumBy(items.filter((i) => i.late && i.dir === "in"), (i) => i.amount));
+  const late = r0(sumBy(items.filter((i) => i.late && i.sure && i.dir === "in"), (i) => i.amount));
   return { today, end, start, weeks: W, lowGood, lowBad, lowStress, lateIn: late, reviews, complete:!reviews.length, totals: {
     inSure: r0(sumBy(W, (w) => w.inSure)), inEst: r0(sumBy(W, (w) => w.inEst)), outSure: r0(sumBy(W, (w) => w.outSure)), outEst: r0(sumBy(W, (w) => w.outEst)) } };
 }
@@ -160,9 +157,83 @@ export function forecastSummary(F) {
     bugun: F.today, baslangic_nakit_TL: F.start,
     kayitlar_tam:F.complete,kontrol_bekleyen:F.reviews.map(r=>r.label+': '+r.reason),
     varsayim:'Vade ve ödeme sözleri gerçekleşmiş para değildir. Kötü senaryo da kayıtlı vade/söz tahsilatının gerçekleştiğini varsayar. Tahsilat yok stres senaryosu gelecek girişleri sıfır alır, kayıtlı/tahmini çıkışları korur. Eksik kayıt varsa bütün nakit ihtiyacı hesaplanmış sayılmaz.',
-    haftalar: F.weeks.map((w) => ({ hafta: `${w.from}..${w.to}`, giris_kesin: w.inSure, giris_tahmini: w.inEst, cikis_kesin: w.outSure, cikis_tahmini: w.outEst, bakiye_normal: w.good, bakiye_kotu: w.bad, bakiye_tahsilat_yok: w.stress,
+    haftalar: F.weeks.map((w) => ({ hafta: `${w.from}..${w.to}`, giris_kesin: w.inSure, giris_tahmini: w.inEst, cikis_kesin: w.outSure, cikis_tahmini: w.outEst, bakiye_normal: F.start==null?null:w.good, bakiye_kotu: F.start==null?null:w.bad, bakiye_tahsilat_yok: w.stress,
       kalemler: w.items.slice(0, 8).map((i) => `${i.dir === "in" ? "+" : "-"}${i.amount} ${i.label}${i.sure ? "" : " (tahmini)"}${i.late ? " (gecikmiş)" : ""}`) })),
     en_dusuk_tahsilat_yok: F.lowStress?.amount,
-    en_dusuk_normal: F.lowGood?.amount, en_dusuk_kotu: F.lowBad?.amount, gecikmis_beklenen_tahsilat: F.lateIn,
+    en_dusuk_normal: F.start==null?null:F.lowGood?.amount, en_dusuk_kotu: F.start==null?null:F.lowBad?.amount, gecikmis_beklenen_tahsilat: F.lateIn,
   };
+}
+
+// Günlük plan yalnızca tarihli girişleri ve bilinen/tahmini giderleri içerir.
+// Değişiklikler bu hesaplamada kalır. Kaynak hareket veya vade güncellenmez.
+export function datedReceipts(F) {
+  return F.weeks.flatMap(w=>w.items).filter(x=>x.dir==='in' && x.sure)
+    .sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+export function cashScenario(F,{days=35,rate=100,includeLate=false,delay=null,extra=null}={}) {
+  if (!Number.isInteger(days)||days<1||days>F.weeks.length*7) throw Error('Plan süresi geçersiz.');
+  if (!Number.isInteger(rate)||rate<0||rate>100) throw Error('Tahsilat oranı 0 ile 100 arasında olmalı.');
+  const end=addDays(F.today,days-1);
+  const calendar=new Map();
+  for(let i=0;i<days;i++) {
+    const date=addDays(F.today,i);
+    calendar.set(date,{date,income:0,out:0,items:[]});
+  }
+  function safe(k) {
+    if (!Number.isSafeInteger(k)) throw Error('Tutar hesaplama sınırını aşıyor.');
+    return k;
+  }
+  function put(x,date,k) {
+    if (!k||date>end) return;
+    const day=calendar.get(date);
+    const key=x.dir==='in'?'income':'out';
+    day[key]=safe(day[key]+k);
+    day.items.push({...x,date,amount:fromKurus(k)});
+  }
+  const receipts=datedReceipts(F);
+  const source=delay && receipts[delay.index];
+  const amountOK=n=>typeof n==='number' && positive(n) && fromKurus(toKurus(n))===n;
+  if (delay && (!Number.isInteger(delay.index)||!source||source.date>end||(!includeLate&&source.late)||
+      !amountOK(delay.amount)||delay.amount>source.amount||!realDate(delay.date)||delay.date<=source.date))
+    throw Error('Geciken tutar seçilen tahsilatı aşamaz. Daha ileri bir tarih seçin.');
+  if (extra && (!amountOK(extra.amount)||!realDate(extra.date)||extra.date<F.today||extra.date>end))
+    throw Error('Ek ödeme için pozitif tutar ve dönem içinde bir gün seçin.');
+  let overdue=0,estimates=0;
+  for (const x of F.weeks.flatMap(w=>w.items)) {
+    if (x.date>end) continue;
+    const k=toKurus(x.amount);
+    if (x.dir==='out') {
+      put(x,x.date,k);
+      if (!x.sure) estimates=safe(estimates+k);
+    } else if (x.sure && x.late) overdue=safe(overdue+k);
+  }
+  if (extra) put({label:'Ek ödeme · senaryo',dir:'out',sure:false,scenario:true},extra.date,toKurus(extra.amount));
+  // Tarih sırasıyla birikimli yuvarlama, parçalı tahsilatlarda kuruş farkını önler.
+  const portions=[];
+  for(const x of receipts) {
+    if (x.date>end || (!includeLate&&x.late)) continue;
+    const postponed=x===source?toKurus(delay.amount):0;
+    portions.push({x,date:x.date,k:toKurus(x.amount)-postponed});
+    if(postponed && delay.date<=end) portions.push({x:{...x,postponed:true},date:delay.date,k:postponed});
+  }
+  let gross=0,received=0;
+  for(const {x,date,k} of portions.sort((a,b)=>a.date.localeCompare(b.date))) {
+    gross=safe(gross+k);
+    const target=Math.round(safe(gross*rate)/100);
+    put(x,date,target-received);
+    received=target;
+  }
+  let balance=F.start===null?null:toKurus(F.start),low=null,firstGap=null,out=0;
+  for (const day of calendar.values()) {
+    out=safe(out+day.out);
+    if (balance!==null) balance=safe(safe(balance+day.income)-day.out);
+    day.balance=balance===null?null:fromKurus(balance);
+    day.income=fromKurus(day.income);
+    day.out=fromKurus(day.out);
+    if (balance!==null && (!low||day.balance<low.balance)) low=day;
+    if (balance<0 && !firstGap) firstGap=day;
+  }
+  return {end,rate,calendar:[...calendar.values()],overdue:fromKurus(overdue),estimates:fromKurus(estimates),
+    income:fromKurus(received),out:fromKurus(out),closing:balance===null?null:fromKurus(balance),firstGap,low};
 }
