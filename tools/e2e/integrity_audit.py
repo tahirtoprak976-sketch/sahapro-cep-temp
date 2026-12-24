@@ -88,6 +88,13 @@ with sync_playwright() as p:
   route.fulfill(status=200,content_type='application/json',body=json.dumps({'candidates':[{'content':{'role':'model','parts':parts},'finishReason':'STOP'}]}))
  mc.route('https://generativelanguage.googleapis.com/**',mock);mp.goto(U+'index.html#/akilli-asistan');mp.wait_for_selector('[data-ask]');mp.fill('[data-msg]','[07/09 18:00] TEST: TEST Past Customer TEST Past Vehicle 1 saat çalıştı\n[07/09 18:01] TEST: TEST Past Vehicle depodan 10 litre mazot aldı');mp.click('[data-ask]');mp.wait_for_selector('[data-kind=fuel]')
  snapshot=lambda:mp.evaluate("async()=>{const d=await import('./js/db.js');return JSON.stringify({data:await d.dumpAll(),audit:await d.getAll('audit_log')})}")
+ # A pasted block with an unknown sender stays local. Confirm the work
+ # type explicitly so the historical-stock preflight sees two valid cards.
+ work_type=mp.locator('[data-kind=work] [name=work_type]')
+ assert work_type.input_value() in ('',plan['works'][0]['work_type'])
+ work_type.select_option(plan['works'][0]['work_type'])
+ assert mp.locator('[data-kind=fuel] [name=source]').input_value()=='Depo Tankı'
+ assert mp.locator('[data-kind=fuel] [name=date]').input_value()==plan['fuel'][0]['date']
  before=snapshot()
  for card in mp.locator('[data-kind=work],[data-kind=fuel]').all():card.locator('[data-pick]').check()
  mp.click('[data-save]');mp.get_by_text('sonraki giriş geçmiş çıkışı karşılamaz',exact=False).last.wait_for();assert snapshot()==before

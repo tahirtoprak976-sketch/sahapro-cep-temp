@@ -52,7 +52,24 @@ with sync_playwright() as p:
   route.fulfill(status=200,content_type='application/json',body=json.dumps({'candidates':[{'content':{'role':'model','parts':parts},'finishReason':'STOP'}]}))
  c2.route('https://generativelanguage.googleapis.com/**',mock)
  p2.evaluate("async()=>{const d=await import('./js/db.js');for(const[k,v]of Object.entries({gemini_key:'TEST',gemini_model:'gemini-2.5-flash',gemini_consent:true,gemini_daily_limit:100}))await d.metaSet(k,v)}")
+ # Verify both input paths. Pasted WhatsApp with unknown senders must stay
+ # on-device. The mock plan below is for an explicit assistant request.
+ raw_context,raw=profile()
+ seed(raw)
+ raw_context.route('https://generativelanguage.googleapis.com/**',mock)
+ raw.evaluate("async()=>{const d=await import('./js/db.js');for(const[k,v]of Object.entries({gemini_key:'TEST',gemini_model:'gemini-2.5-flash',gemini_consent:true,gemini_daily_limit:100}))await d.metaSet(k,v)}")
+ raw.goto(U+'index.html#/akilli-asistan')
+ raw.wait_for_selector('[data-ask]')
+ raw.fill('[data-msg]',MSG)
+ raw.click('[data-ask]')
+ raw.wait_for_selector('[data-coverage-state=unresolved]',state='attached')
+ assert not calls and raw.locator('[data-coverage-state]').count()==7
+ assert raw.locator('[data-coverage-state=unresolved]').count()==5 and not raw.locator('[data-pick]:checked').count()
+ assert raw.evaluate("async()=>{const d=await import('./js/db.js');return !(await d.getAll('work_records')).length&&!(await d.getAll('fuel_records')).length}")
+ raw_context.close()
+ MSG+='\nBu yazışmadaki işleri ve yakıtları ayrı kartlarda hazırlar mısın?'
  p2.goto(U+'index.html#/akilli-asistan');p2.wait_for_selector('[data-ask]');p2.fill('[data-msg]',MSG);p2.click('[data-ask]');p2.wait_for_selector('[data-kind=fuel][data-i="1"]')
+ assert calls, 'The explicit request must exercise the mock plan'
  # P1 leaves unproven row-specific vehicle references blank; explicit user confirmation retains this source-note test's original save assertions.
  for i,key in [(0,'v'),(1,'v2')]:
   control=p2.locator(f'[data-kind=fuel][data-i="{i}"] [name=vehicle]');assert control.input_value()==ids2[key];control.select_option(ids2[key])
