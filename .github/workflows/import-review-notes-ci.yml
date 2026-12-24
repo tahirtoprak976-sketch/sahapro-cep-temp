@@ -2014,7 +2014,7 @@ jobs:
       - name: Run every recovered legacy case and the unresolved-field confirmation UI
         run: |
           set -euo pipefail
-          sha256sum js/*.js sw.js tests/*.test.mjs tests/*.py tools/e2e/*.py tools/e2e/support/*.py tools/run-legacy-regressions.py > /tmp/solo-legacy-source.sha256
+          sha256sum js/*.js index.html manifest.webmanifest sw.js tests/*.test.mjs tests/*.py tools/e2e/*.py tools/e2e/support/*.py tools/run-legacy-regressions.py > /tmp/solo-legacy-source.sha256
           python3 -u - > /tmp/solo-legacy-http.log 2>&1 <<'PYCODE' &
           from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
           class TestServer(ThreadingHTTPServer):
@@ -2034,6 +2034,7 @@ jobs:
                   time.sleep(.25)
           PYCODE
           mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" /tmp/solo-legacy-regressions
+          /tmp/solo-legacy-venv/bin/python tools/e2e/share_target_auth169.py 2>&1 | tee /tmp/solo-legacy-regressions/share-target-auth169.log
           /tmp/solo-legacy-venv/bin/python tools/e2e/legacy_runtime167.py http://localhost:8841/ 2>&1 | tee /tmp/solo-legacy-regressions/runtime167.log
           /tmp/solo-legacy-venv/bin/python tools/run-legacy-regressions.py --report /tmp/solo-legacy-regressions/results.json
           /tmp/solo-legacy-venv/bin/python tools/e2e/assistant_unknown_confirmation166.py http://localhost:8841/ 2>&1 | tee /tmp/solo-legacy-regressions/confirmation166.log
