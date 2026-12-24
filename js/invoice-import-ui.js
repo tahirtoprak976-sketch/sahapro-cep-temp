@@ -1,6 +1,6 @@
 import { prepareAttachment } from "./attachment-safety.js";
 // eLogo faturasını yükle: XML / ZIP (telefonda okunur) ya da PDF / fotoğraf (Gemini okur) → müşteri ve işlerle eşleştir → faturalandı.
-import { qs, qsa, esc, toast, notice, todayStr, trDate, sheet, sheetClose } from "./ui.js";
+import { qs, qsa, esc, toast, notice, todayStr, trDate, sheet, sheetClose, go } from "./ui.js";
 import { parseUblInvoice, checkReadInvoice, matchInvoice } from "./invoice-import.js";
 import { uninvoicedWorks, workNet } from "./invoice-core.js";
 
@@ -60,7 +60,9 @@ export function openImport(ctx) {
     const custs = (d.customers || []).filter((c) => !c.deleted_at && !c.internal).sort((a, b) => a.name.localeCompare(b.name, "tr"));
     const cand = m.customer ? uninvoicedWorks(d, { customerId: m.customer.id }) : [];
     const vn = (id) => (d.vehicles || []).find((v) => v.id === id)?.name || "";
-    const dup = (d.documents || []).some((x) => !x.deleted_at && x.category === "Fatura" && x.doc_no === inv.invoice_no);
+    const ettn = String(inv.ettn || "").trim().toLowerCase();
+    const dup = (d.documents || []).find((x) => !x.deleted_at && x.category === "Fatura" &&
+      (x.doc_no === inv.invoice_no || (ettn && String(x.ettn || "").trim().toLowerCase() === ettn)));
     out.innerHTML = `
       <div class="card" style="margin:6px 0">
         <div class="row between"><b>${esc(inv.invoice_no || "no okunamadı")}</b><span class="small">${inv.date ? trDate(inv.date) : ""}</span></div>
@@ -69,7 +71,7 @@ export function openImport(ctx) {
         ${inv.ettn ? `<div class="tiny muted">ETTN ${esc(inv.ettn)}</div>` : ""}
       </div>
       ${archiveOnly ? notice("info", "Özgün XML/ZIP fatura kaynağı aynen saklanır; güvenlik için uygulamada açılmaz, .bin olarak indirilebilir.") : ""}
-      ${dup ? notice("warn", "Bu fatura numarası zaten kayıtlı.") : ""}
+      ${dup ? notice("warn", "Bu fatura zaten arşivde.") + '<button class="btn" type="button" data-existing-invoice>Arşivdeki faturayı aç</button>' : ""}
       ${(inv.issues || []).map((x) => notice("warn", x)).join("")}
       ${m.issues.map((x) => notice(m.exact ? "info" : "warn", x)).join("")}
       ${m.exact ? notice("ok", `Faturasız ${m.works.length} işin toplamı faturayla tutuyor.`) : ""}
@@ -82,6 +84,8 @@ export function openImport(ctx) {
     for (const x of qsa("[data-iw]", out)) x.addEventListener("change", upd);
     upd();
     qs("[data-cust]", out).addEventListener("change", (e) => render(out, d, inv, file, e.target.value || null, archiveOnly));
+    const openExisting = id => { sheetClose(); go("#/belgeler/" + encodeURIComponent(id)); };
+    qs("[data-existing-invoice]", out)?.addEventListener("click", () => openExisting(dup.id));
     qs("[data-isave]", out)?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
       const c = m.customer;
@@ -91,6 +95,7 @@ export function openImport(ctx) {
         const doc = { category: "Fatura", owner_type: "customer", owner_id: c.id, customer_id: c.id, date: inv.date || todayStr(), doc_no: inv.invoice_no, title: "Fatura", amount: inv.payable ?? inv.total ?? null, ettn: inv.ettn || null,
           note: `eLogo · KDV hariç ${tl(inv.net)} · KDV ${tl(inv.kdv)}${inv.withheld ? " · tevkifat " + tl(inv.withheld) : ""} · ${ids.length} iş` };
         const rec = file ? await (archiveOnly ? db.saveInvoiceSourceDocument(doc,file) : db.saveDocument(doc,file)) : await db.saveNew("documents", doc, "eLogo faturası");
+        if (rec._existing) { openExisting(rec.id); return; }
         for (const id of ids) { const w = await db.get("work_records", id); if (w) await db.saveExisting("work_records", w, { invoice_no: inv.invoice_no, invoice_date: doc.date, invoice_doc_id: rec?.id || null, invoice_ettn: inv.ettn || null }, "Faturalandı (eLogo)"); }
         if (inv.buyer_tax_no && !String(c.tax_no || "").replace(/\D/g, "")) await db.saveExisting("customers", c, { tax_no: inv.buyer_tax_no, ...(inv.buyer_name && !c.tax_title ? { tax_title: inv.buyer_name } : {}) }, "Faturadan vergi no");
         sheetClose(); toast(`Fatura ${inv.invoice_no} kaydedildi · ${ids.length} iş faturalandı`, "ok"); ctx.reload();

@@ -38,7 +38,9 @@ import {
   SCHEMA_VERSION,
   tankUnitCost,
   stableStringify,
+  sameDocument,
   todayStr,
+  trDate,
 } from "./core.js";
 
 const DB_NAME = "sahapro_cep_db"; // v1 ile AYNI isim — veri bu DB'de
@@ -936,7 +938,6 @@ export async function saveNew(store, fields, auditReason, { op = null, fuelRecei
     return get("fuel_tank_movements", fuel.tank_movement_id);
   }
   if (store === "hakedis") return createHakedis(fields);
-  if (store === "documents") await assertNotDuplicateDoc(fields);
   const rec = newRecord(fields);
   const connection=await openDB();
   await new Promise((resolve,reject)=>{
@@ -944,7 +945,14 @@ export async function saveNew(store, fields, auditReason, { op = null, fuelRecei
     const t=journalTransaction(connection.transaction([...new Set([store,'audit_log',...(receiptGuard?['work_records','fuel_records']:[])])],'readwrite'));let error;
     const write=()=>{try{t.objectStore(store).put(rec);t.objectStore('audit_log').put({id:uuid(),entity:store,entity_id:rec.id,action:'create',old:null,new:fields,reason:auditReason||'',at:nowISO()});}catch(e){error=e;t.abort();}};
     if(receiptGuard)readTransactionRows(t,['work_records','fuel_records','fuel_tank_movements'],data=>{try{assertCustomerFuelReceiptApproval(data,fields,fuelReceiptApproval);assertTankChange(data.fuel_tank_movements,[...data.fuel_tank_movements,rec]);write();}catch(e){error=e;t.abort();}});
-    else if(store==='fuel_tank_movements'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertTankChange(all.result,[...all.result,rec]);write();}catch(e){error=e;t.abort();}};}else write();
+    else if(store==='fuel_tank_movements'){const all=t.objectStore(store).getAll();all.onsuccess=()=>{try{assertTankChange(all.result,[...all.result,rec]);write();}catch(e){error=e;t.abort();}};}
+    else if (store === "documents") {
+      const all = t.objectStore(store).getAll();
+      all.onsuccess = () => {
+        try { checkDuplicateDocument(all.result, fields); write(); }
+        catch (e) { error = e; t.abort(); }
+      };
+    } else write();
     t.oncomplete=()=>{rememberWrites(rec,t);resolve();};t.onerror=t.onabort=event=>reject(error||transactionError(t,event));
   });
   recordsCommitted(connection.name,[store]);
@@ -2149,10 +2157,21 @@ export async function dedupeDocuments() {
   }
   return removed;
 }
-async function assertNotDuplicateDoc(f) {
-  const { sameDocument, trDate } = await import("./core.js");
-  const ex = (await listActive("documents")).find((d) => sameDocument(d, f));
-  if (ex) throw Error(`Bu belge zaten kayıtlı (${ex.category} · ${ex.doc_no || "no yok"}${ex.expiry_date ? " · bitiş " + trDate(ex.expiry_date) : ""}). Aynı belgeyi ikinci kez eklemeyin; gerekiyorsa kayıtlı belgeyi düzenleyin.`);
+function invoiceEttn(row) {
+  return row.category === "Fatura" ? String(row.ettn || "").trim().toLowerCase() : "";
+}
+
+function checkDuplicateDocument(rows, fields, reuseInvoice = false) {
+  const ettn = invoiceEttn(fields);
+  const active = rows.filter(isActive);
+  const incomingMatches = active.filter(row => (ettn && invoiceEttn(row) === ettn) || sameDocument(row, fields));
+  const existing = incomingMatches[0];
+  if (!existing) return null;
+  if (reuseInvoice && incomingMatches.length === 1 && ettn && invoiceEttn(existing) === ettn &&
+      sameDocument(existing, fields) && existing.date === fields.date &&
+      (existing.amount ?? null) === (fields.amount ?? null))
+    return existing;
+  throw Error(`Bu belge zaten kayıtlı (${existing.category} · ${existing.doc_no || "no yok"}${existing.expiry_date ? " · bitiş " + trDate(existing.expiry_date) : ""}). Mevcut belgeyi arşivden inceleyin.`);
 }
 const DOC_PREF = ["TÜVTÜRK / Periyodik Muayene", "Zorunlu Trafik Sigortası"];
 // Şirket evrakının sahibi: meta "company_profile" (ünvan, vergi no…). Yoksa varsayılan adla açılır.
@@ -2208,16 +2227,11 @@ export async function saveTicketEvent({document:input,work:nullOrWork=null,work_
 export async function saveInvoiceSourceDocument(fields,file) {
   if (fields.category !== 'Fatura') throw Error('Arşiv kaynağı yalnız e-fatura içindir.');
   file = await prepareInvoiceOriginal(file);
-  return persistDocument(fields,file);
+  return persistDocument(fields,file,true);
 }
-async function persistDocument(fields,file) {
-  const f = await validateFields("documents", fields),
-    owner = await get(
-      (await import("./business.js")).OWNER_STORES[f.owner_type],
-      f.owner_id,
-    );
-  if (!owner || owner.deleted_at) throw Error("Belge sahibi geçersiz");
-  await assertNotDuplicateDoc(f);
+async function persistDocument(fields,file,reuseInvoice = false) {
+  const f = await validateFields("documents", fields);
+  const ownerStore = (await import("./business.js")).OWNER_STORES[f.owner_type];
   file = await (await import("./image-shrink.js")).shrinkImage(file, { maxEdge: 2000, quality: 0.85 });
   const rec = newRecord(f),
     attachment = {
@@ -2233,14 +2247,26 @@ async function persistDocument(fields,file) {
       created_at: nowISO(),
     };
   const d = await openDB();
-  await new Promise((resolve, reject) => {
-    const t = journalTransaction(d.transaction(["documents", "attachments"], "readwrite"));
-    t.objectStore("documents").put(rec);
-    t.objectStore("attachments").put(attachment);
-    t.oncomplete = () => {rememberWrites(rec,t);resolve();};
-    t.onerror = t.onabort = (event) => reject(transactionError(t, event));
+  return new Promise((resolve, reject) => {
+    const t = journalTransaction(d.transaction(["documents", "attachments", ownerStore], "readwrite"));
+    let error, result = rec;
+    const owner = t.objectStore(ownerStore).get(f.owner_id);
+    const all = t.objectStore("documents").getAll();
+    all.onsuccess = () => {
+      try {
+        if (!owner.result || owner.result.deleted_at) throw Error("Belge sahibi geçersiz");
+        const existing = checkDuplicateDocument(all.result, f, reuseInvoice);
+        if (existing) {
+          result = {...existing, _existing:true};
+          return;
+        }
+        t.objectStore("documents").put(rec);
+        t.objectStore("attachments").put(attachment);
+      } catch (e) { error = e; t.abort(); }
+    };
+    t.oncomplete = () => resolve(rememberWrites(result, t));
+    t.onerror = t.onabort = event => reject(error || transactionError(t, event));
   });
-  return rec;
 }
 export async function signContract(id, blobs) {
   blobs = await Promise.all(blobs.map(blob => prepareAttachment(blob, { imageOnly:true })));

@@ -8,6 +8,7 @@ import {assertRecordEdit} from './db.js';
 import {validateDumpData} from "./dump-ledger-core.js";
 import { startActivity } from "./update-safety.js";
 import {validateCustomerFuelLinks} from './customer-fuel.js';
+import {hakedisLedgerAmounts} from './hakedis-finance.js';
 import { validateSmartData } from "./message-smart-core.js";
 import { validateSoloData, SOLO_STORES } from "./solo-core.js";
 import {
@@ -21,6 +22,7 @@ import {
   APP_VERSION,
   mergePreview,
   isValidBackup,
+  isActive,
   stableStringify,
 } from "./core.js";
 const SECRET_META = ["gemini_key", "backup_pw", "sec_lock", "sec_fail", "pin_hash", "remote_approved_authority"];
@@ -423,6 +425,34 @@ async function saveRecovery(db, obj, prefix = "before-restore") {
   }
 }
 
+function validateRestoredClaimDebts(local, merged, preview, replace) {
+  const changes = store => [...preview.stores[store].new, ...(replace ? preview.stores[store].conflict : [])];
+  const isClaimDebt = move => move?.type === 'Hakedis' && move.ref_store !== 'sites' &&
+    !['metraj', 'goturu'].includes(move.source);
+  const affected = new Set(changes('hakedis').map(claim => claim.id));
+  const oldMoves = new Map((local.cari_movements || []).map(move => [move.id, move]));
+  for (const move of changes('cari_movements')) {
+    if (isClaimDebt(move)) affected.add(move.ref_id);
+    const previous = oldMoves.get(move.id);
+    if (isClaimDebt(previous)) affected.add(previous.ref_id);
+  }
+  const byClaim = new Map();
+  for (const move of merged.cari_movements.values()) {
+    if (isClaimDebt(move) && isActive(move) && affected.has(move.ref_id)) {
+      const group = byClaim.get(move.ref_id) || [];
+      group.push(move);
+      byClaim.set(move.ref_id, group);
+    }
+  }
+  for (const id of affected) {
+    const claim = merged.hakedis.get(id);
+    if (!claim || !isActive(claim) || claim.status !== 'Kesinleşti') continue;
+    const moves = byClaim.get(id) || [];
+    if (moves.length !== 1 || !hakedisLedgerAmounts([claim], moves, moves[0]))
+      throw Error(`Yedekte hakediş #${claim.hakedis_no || id} için tek ve uyumlu cari borç bulunamadı.`);
+  }
+}
+
 export function validateRestoreLinks(local, obj, preview, replace = false) {
   const merged = {};
   for (const store of ENTITY_STORES) {
@@ -433,6 +463,7 @@ export function validateRestoreLinks(local, obj, preview, replace = false) {
     ];
     merged[store] = new Map(rows.map((r) => [r.id, r]));
   }
+  validateRestoredClaimDebts(local, merged, preview, replace);
   assertBillingRestore(local,{work_records:[...merged.work_records.values()]});
   for(const r of replace?preview.stores.pending_fuel_records?.conflict||[]:[]){const old=(local.pending_fuel_records||[]).find(x=>x.id===r.id);if(old&&JSON.stringify(old)!==JSON.stringify(r))throw Error('Geçmiş yakıt mutabakatı eski yedekle değiştirilemez; mevcut durum korunuyor.');}
   const ownStores = {
