@@ -28,8 +28,14 @@ export function prepareHybrid(text,opts){
  for(const block of blocks)for(const line of block.lines){
   if(!line.text.trim())continue;
   const covered=registry.filter(e=>!e.ambiguousRange&&e.block===block&&e.range[0]<=line.start&&e.range[1]>=line.end);
-  // Date-only/context lines remain visible, rather than being claimed as parsed work.
-  const state=covered.length?'parsed':/[\p{L}]/u.test(line.text)?'unresolved':'context';
+  const words=norm(line.text);
+  const dateContext=/^\d{1,2} (?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?: \d{4})?(?: (?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar))?$/.test(words);
+  const paymentContext=/^[\p{L}]+ (?:abi |bey )?gonderdi odeme onda$/u.test(words);
+  const clauses=line.text.split(/(?<=[\p{L}])\.\s+(?=[\p{L}\d])/u).map(norm).filter(Boolean);
+  const allClausesCovered=clauses.length>1&&clauses.every(clause=>registry.some(entry=>
+   entry.block===block&&norm(entry.row?.source_quote||entry.row?.quote)===clause));
+  const context=dateContext||paymentContext||!/[\p{L}]/u.test(line.text);
+  const state=covered.length||allClausesCovered?'parsed':context?'context':'unresolved';
   const lineCoverage={text:line.text,state,sender:block.sender,date:block.date};
   coverage.push(lineCoverage);
   if(state==='unresolved')registry.push({id:`wa:${nonce}:${block.index}:line:${line.start}`,range:[line.start,line.end],block,lineCoverage,kind:null,row:null,quote:text.slice(line.start,line.end),date:block.date,sender:block.sender});
@@ -67,6 +73,21 @@ export function completeHybrid(session,plan={}){
   const group=kind==='work'?'works':'fuel',validated=validatePlan({[group]:[strip(r,group)]},{...data.opts,message:entry.block.raw});
   const extras=validated[group].filter(x=>norm(x.source_quote||x.quote)===norm(entry.quote));
   if(extras.length!==1){issues.push('Ek kaynak adayı tek bir işe bağlanamadı.');continue;}
+  if(kind==='fuel'){
+   const liters=Number(extras[0].liters);
+   const amounts=[...entry.quote.matchAll(/(?<![\d.,])([0-9]+(?:[.,][0-9]+)?)\s*(?:litre|lt|l)\b/giu)]
+     .filter(match=>Number(match[1].replace(',','.'))===liters);
+   const citation=norm(entry.quote);
+   const existing=amounts.length===1&&session.v.fuel.some(row=>{
+    const quote=norm(row.source_quote||row.quote);
+    return offlineSourceFor(row)===entry.block.id&&row.date===entry.date&&Number(row.liters)===liters&&quote&&
+      (' '+citation+' ').includes(' '+quote+' ');
+   });
+   if(existing){
+    issues.push('Aynı kaynak satırındaki yakıt zaten yerel taslakta var.');
+    continue;
+   }
+  }
   if(rows(session.v).length>=100){issues.push('100 kart sınırı doldu; kalan kaynaklar ayrı inceleme bekliyor.');continue;}
   const extra=extras[0];extra.ok=false;extra.sourceNeedsReview=true;extra.issues.push('Yerel okuyucunun çözemediği ek model adayı; alanları doğrulayın.');session.v[group].push(extra);
   entry.lineCoverage.state='review';

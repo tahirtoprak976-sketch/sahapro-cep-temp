@@ -38,7 +38,8 @@ with sync_playwright() as w:
    p.wait_for_selector('[data-hybrid-coverage]');p.wait_for_function("()=>document.querySelector('[data-ask]')?.disabled===false")
    assert p.locator('[data-kind=work]').count()==33;assert p.locator('[data-kind=fuel]').count()==5
    assert p.locator('[data-coverage-state]').count()==34
-   assert p.locator('[data-coverage-state=unresolved]').count()>0
+   assert p.locator('[data-coverage-state=unresolved]').count()==0
+   assert p.locator('[data-coverage-state=context]').count()==3
    if scenario=='wrong_date_and_forged':assert not p.locator('[data-kind=work] [data-pick]').nth(2).is_checked()
    task=p.evaluate("async()=>await(await import('./js/db.js')).metaGet('assistant_active_task')")
    assert 'source_id' not in json.dumps(task) and 'source_range' not in json.dumps(task)
