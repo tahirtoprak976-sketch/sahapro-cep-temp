@@ -208,7 +208,9 @@ export function hakedisSpec(h, names, {unpriced=false,account=null,data=null}={}
 
         ],
       },
-      ...(account?[{layout:"notice",text:`Müşteri toplam tahsilatı (tüm zamanlar): ${tl(account.collected)}. Müşteri güncel cari bakiyesi: ${tl(account.balance)}. Bu ödemeler belirli hakedişe dağıtılmış sayılmaz.`}]:[]),
+      ...(account?[{
+        title: account.asOf ? 'Kesinleşme anındaki cari durum · ' + trDate(account.asOf) : undefined,
+        layout:"notice", text:`Müşteri toplam tahsilatı (tüm zamanlar): ${tl(account.collected)}. Müşteri güncel cari bakiyesi: ${tl(account.balance)}. Bu ödemeler belirli hakedişe dağıtılmış sayılmaz.`}]:[]),
     ],
     signatures: ["İşveren Kontrolü", "Yüklenici"],
     signatureLayout: "besideTotals",

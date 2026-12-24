@@ -27,6 +27,7 @@ export async function openClaimFinalReview(ctx, id, button) {
     <p>${esc(names.customers[h.customer_id] || 'Müşteri')} · ${trDate(h.date_from)} – ${trDate(h.date_to)}</p>
     <div class="card" data-claim-impact>
       ${kv('Hakediş net', money(h.subtotal))}${kv('Hakediş vergisi', 'KDV ' + money(h.kdv_total))}${kv('Cariye yazılacak hakediş', money(h.grand_total))}
+      ${kv('Müşteri toplam tahsilatı', money(review.account.collected))}
       ${kv('Mevcut cari bakiye', money(review.before))}${kv('Bakiyede zaten görünen seçili işler', money(review.pending))}
       ${kv('Net bakiye değişimi', signedMoney(review.change))}${kv('Kesinleşince cari bakiye', money(review.after))}
     </div>
@@ -58,7 +59,7 @@ export async function openClaimFinalReview(ctx, id, button) {
       cancelButton.disabled = true;
       try {
         const [{hakedisSpec}, {buildDocument}] = await Promise.all([import('./pdf.js'), import('./document-engine.js')]);
-        const spec = hakedisSpec({...h, status:'Kesinleşti'}, names, {data});
+        const spec = hakedisSpec({...h, status:'Kesinleşti'}, names, {data, account:review.account});
         const blob = await buildDocument(spec);
         if (!root.contains(button) || !sh.isConnected || location.hash !== pageHash) { close(); return; }
         await db.finalizeHakedis(id, {expected:review.stamp, pdf:new File([blob], spec.filename, {type:blob.type})});

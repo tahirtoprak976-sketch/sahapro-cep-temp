@@ -1,4 +1,4 @@
-import {calcHakedisLine, fromKurus, isActive, toKurus} from './core.js';
+import {calcHakedisLine, fromKurus, isActive, toKurus, todayStr} from './core.js';
 import {customerLedgerMovements} from './collect-core.js';
 import {hakedisLedgerAmounts} from './hakedis-finance.js';
 import {assertHakedisDocument, assertHakedisItems, assertHakedisSources, hakedisNumber} from './hakedis-validation.js';
@@ -22,12 +22,17 @@ export function claimFinalReview(h, data) {
   const movements = customerLedgerMovements(data, h.customer_id);
   const ids = new Set(h.items.map(item => item.work_record_id));
   const before = sum(movements);
+  // The archive and the final confirmation must use the same ledger snapshot.
+  // A receipt can change even if another movement offsets it in the balance.
+  const collected = -sum(movements.filter(m => m.type === 'Tahsilat')) || 0;
+  const asOf = todayStr();
   const pending = sum(movements.filter(m => m.type === 'Is' && ids.has(m.ref_id)));
   const change = toKurus(h.grand_total) - pending;
   const works = new Map(data.work_records.map(work => [work.id, work]));
   return {
     before: money(before), pending: money(pending), change: money(change), after: money(before + change),
-    stamp: JSON.stringify([h, before, pending, h.items.map(item => works.get(item.work_record_id)),
+    account: {collected: money(collected), balance: money(before + change), asOf},
+    stamp: JSON.stringify([h, before, pending, collected, asOf, h.items.map(item => works.get(item.work_record_id)),
       data.customers.find(customer => customer.id === h.customer_id)]),
   };
 }

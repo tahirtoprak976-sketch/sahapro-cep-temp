@@ -64,6 +64,18 @@ with sync_playwright() as playwright:
         items:t.lines,subtotal:t.subtotal,kdv_total:t.kdv,grand_total:t.grand});
     }""")
     assert [claim[k] for k in ('subtotal', 'kdv_total', 'grand_total')] == [87750,17550,105300]
+    # A concurrent receipt and an offsetting debit can leave the balance unchanged.
+    # The displayed total receipts must still be reviewed before archiving.
+    assert page.evaluate("""async id => {
+      const db=await import('./js/db.js'),{claimFinalReview}=await import('./js/hakedis-review.js');
+      const d=await db.dumpAll(), h=d.hakedis.find(x=>x.id===id), first=claimFinalReview(h,d);
+      const movement={customer_id:h.customer_id,date:h.created_date};
+      d.cari_movements.push({...movement,id:'TEST_IN',amount:-125.03,type:'Tahsilat'},
+                            {...movement,id:'TEST_OUT',amount:125.03,type:'Duzeltme'});
+      const second=claimFinalReview(h,d);
+      return first.after===second.after && first.stamp!==second.stamp &&
+        second.account.collected===first.account.collected+125.03;
+    }""",claim['id'])
     page.goto(app + '#/hakedis/' + claim['id'])
     page.click('[data-final]')
     review = page.locator('.sheet')
