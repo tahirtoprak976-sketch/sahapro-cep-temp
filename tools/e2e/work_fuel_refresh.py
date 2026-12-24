@@ -39,10 +39,16 @@ with sync_playwright() as p:
  assert state=={'liters':200,'amount':0,'works':1,'fuel':0,'cash':0,'photos':1},state
  assert e.locator('.sheet').count()==0
  print('PASS manual customer/rule -> live match and mismatch; rule change updates preview without losing form/photo; stale rule blocks save; ambiguous TL prices never prompt for fuel-only; one 200 L job, zero TL/fuel/cash; open account updates without reload',flush=True)
- v.goto(U+'index.html#/musteriler/'+ids['customer']);v.wait_for_selector('[data-customer-fuel-account]');v.click('[data-dper=all]')
+ v.goto(U+'index.html#/musteriler/'+ids['customer'])
+ # The fuel card is inserted during augment(), before the customer-period controls and the complete render.
+ v.wait_for_selector('#screen[data-view-ready="1"] [data-dper=all]');v.click('[data-dper=all]')
+ assert v.locator('[data-dper=all]').evaluate("b=>b.classList.contains('on')"),'TEST must select all periods before committing from another tab'
  rate(150)
  e.goto(U+'index.html#/isler/'+wid+'/edit');e.wait_for_selector('[data-fuel-status=preserved]');assert '100 L' in e.locator('[data-work-fuel-preview]').inner_text();e.fill('[name=quantity]','3');assert '300 L' in e.locator('[data-work-fuel-preview]').inner_text();e.click('[data-save]');e.wait_for_function("()=>!location.hash.endsWith('/edit')")
- v.bring_to_front();v.wait_for_function("()=>document.querySelector('[data-customer-fuel-account]')?.textContent.includes('300 L')")
+ v.bring_to_front()
+ # A new fuel card can show 300 L before renderCurrent() completes and record-refresh restores the prior period.
+ # Require the refreshed balance AND the restored selection in the fully mounted view; a lost filter still fails.
+ v.wait_for_function("""()=>{const root=document.querySelector('#screen[data-view-ready="1"]');return !!root?.querySelector('[data-customer-fuel-account]')?.textContent.includes('300 L')&&!!root.querySelector('[data-dper=all]')?.classList.contains('on')}""")
  assert e.evaluate("async id=>(await(await import('./js/db.js')).get('work_records',id)).customer_fuel_allowance_l",wid)==300
  assert 'on' in v.locator('[data-dper=all]').get_attribute('class')
  e.goto(U+'index.html#/isler/'+wid+'/edit');e.wait_for_selector('[data-fuel-status=preserved]');e.select_option('[name=customer_id]',ids['other']);assert e.locator('[data-work-fuel-preview]').is_hidden();e.click('[data-save]');e.wait_for_function("()=>!location.hash.endsWith('/edit')")
