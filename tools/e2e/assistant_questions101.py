@@ -1,13 +1,14 @@
-"""Pseudonymized owner corpus; fake provider only; no writes before Save."""
+"""Synthetic scenario corpus; fake provider only; no writes before Save."""
 import json,uuid,subprocess,sys
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[2];base=(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8841/').rstrip('/')+'/'
 assert urlparse(base).hostname in ('localhost','127.0.0.1')
-fixture=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {fixture} from './tests/assistant-gold/real-messages/fixture.mjs';console.log(JSON.stringify(fixture()))"],cwd=root))
-settings=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {fixtureSettings} from './tests/assistant-gold/real-messages/fixture.mjs';console.log(JSON.stringify(fixtureSettings()))"],cwd=root))
-source=json.loads((root/'tests/assistant-gold/real-messages/source.json').read_text());recorded=json.loads((root/'tests/assistant-gold/real-messages/recorded-v3.10.00.json').read_text())['responses']
+fixture=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {fixture} from './tests/assistant-gold/synthetic-messages/fixture.mjs';console.log(JSON.stringify(fixture()))"],cwd=root))
+settings=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {fixtureSettings} from './tests/assistant-gold/synthetic-messages/fixture.mjs';console.log(JSON.stringify(fixtureSettings()))"],cwd=root))
+corpus=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import{source,recordings}from'./tests/assistant-gold/synthetic-messages/corpus.mjs';console.log(JSON.stringify({source,recorded:recordings.responses}));"],cwd=root,text=True))
+source=corpus['source'];recorded=corpus['recorded']
 extra=[{'id':'invalid-date','header':'[04/11/2026 18:00] Sinan Abi','message':'31.02.2026 Lena 2 saat cam verildi'},{'id':'relative-day','header':'[04/11/2026 18:00] Sinan Abi','message':'Dün Lena 2 saat cam verildi'}]
 for case in extra:
  recorded[case['id']]={'works':[{'date':'2026-11-04','customer_id':next(c['id'] for c in fixture['customers'] if c['name']=='Lena'),'vehicle_id':next(v['id'] for v in fixture['vehicles'] if v['name']=='Manitou'),'quantity':2,'unit':'Saat','work_type':'Manitou Çalışması','quote':case['message']}],'fuel':[]}

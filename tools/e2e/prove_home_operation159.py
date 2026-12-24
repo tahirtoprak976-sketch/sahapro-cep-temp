@@ -5,7 +5,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 root=Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='TEST-assistant159-old-home-') as tmp:
  old=Path(tmp)
- with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['git','archive','38b6048a9b3527544206195b4d7f5a41563233fe'],cwd=root))) as archive:
+ with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['git','archive','38b6048a9b3527544206195b4d7f5a41563233fe','--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'],cwd=root))) as archive:
   for item in archive.getmembers():
    p=PurePosixPath(item.name)
    if p.is_absolute() or '..' in p.parts:raise ValueError('Unsafe archive')

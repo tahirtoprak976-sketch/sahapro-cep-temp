@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {fixture,cases,message,fixtureSettings,source} from './assistant-gold/real-messages/fixture.mjs';
+import {fixture,cases,message,fixtureSettings,source} from './assistant-gold/synthetic-messages/fixture.mjs';
 const root=process.env.TEST_SOURCE_ROOT||resolve('.');
 const {validatePlan}=await import(pathToFileURL(resolve(root,'js/assistant-core.js')));
 const {sourceCandidates,sourceProof,sourceContextHints}=await import(pathToFileURL(resolve(root,'js/assistant-source-context.js')));

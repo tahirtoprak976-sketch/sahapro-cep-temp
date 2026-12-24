@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 ap=argparse.ArgumentParser();ap.add_argument('--source-root',default='.');ap.add_argument('--baseline-ref',default='b8a49a2eb69e4d0175acde52097944762571ccf5');ap.add_argument('--baseline-version',default='SAHAPRO SOLO v3.10.60');ap.add_argument('--artifacts',default='/tmp/solo-batch-intelligence-upgrade161');a=ap.parse_args();root=Path(a.source_root).resolve();out=Path(a.artifacts);out.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='solo-homefinance-upgrade158-') as tmp:
- old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref],cwd=root)
+ old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref,'--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'],cwd=root)
  with tarfile.open(fileobj=io.BytesIO(archive)) as t:
   # Python3.11 in the existing CI image has no extractall(filter=...).
   # Materialize only regular repository files; reject traversal and archive links.

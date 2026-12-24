@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {align} from './assistant-gold/real-messages/measure.mjs';
-import {id} from './assistant-gold/real-messages/fixture.mjs';
+import {align} from './assistant-gold/synthetic-messages/measure.mjs';
+import {id} from './assistant-gold/synthetic-messages/fixture.mjs';
 const expected=[{kind:'work',quantity:1,material:'hafriyat',dump:'Depo'},{kind:'work',quantity:1,material:'hafriyat',dump:'DEST'}];
 const actual=[{kind:'work',quantity:1,material:'hafriyat',dump_site_id:id('DUMP','OWN'),ok:false},{kind:'work',quantity:1,material:'hafriyat',dump_site_id:id('dump_sites','DEST'),ok:true}];
 assert.deepEqual(align(expected,actual,{}),[0,1]);

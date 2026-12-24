@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 ap=argparse.ArgumentParser();ap.add_argument('--source-root',default='.');ap.add_argument('--baseline-ref',default='05925f80375b255437c4cc1d5e2416e47cf78a0d');ap.add_argument('--baseline-version',choices=['3.10.73','3.10.74'],default='3.10.73');ap.add_argument('--artifacts',default='/workspace/employee-food175-artifacts/upgrade');a=ap.parse_args();root=Path(a.source_root).resolve();out=Path(a.artifacts);out.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='solo-live-upgrade153-') as tmp:
- old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref],cwd=root)
+ old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref,'--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'],cwd=root)
  with tarfile.open(fileobj=io.BytesIO(archive)) as t:
   # Python3.11 in the existing CI image has no extractall(filter=...).
   # Materialize only regular repository files; reject traversal and archive links.

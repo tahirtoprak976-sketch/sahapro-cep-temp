@@ -1,5 +1,8 @@
 name: Central read-only copy validation
 on:
+  push:
+    branches:
+      - audit/solo-debug-20261224
   pull_request:
     paths:
       - '.github/workflows/central-shadow-validation.yml'
@@ -48,6 +51,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/transfers/
+            !/data/remote-inbox/
+            !/tests/assistant-gold/real-messages/
+            !/qa-v311-phone/
+      - name: Enforce synthetic-only checkout
+        shell: bash
+        run: |
+          test ! -e data/transfers
+          test ! -e data/remote-inbox
+          test ! -e tests/assistant-gold/real-messages
+          test ! -e qa-v311-phone
       - name: Trust only this checked-out repository inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Native backup and private operator tests

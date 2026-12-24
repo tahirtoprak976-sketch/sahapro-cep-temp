@@ -126,9 +126,27 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/transfers/
+            !/data/remote-inbox/
+            !/tests/assistant-gold/real-messages/
+            !/qa-v311-phone/tests/assistant-gold/real-messages/*.json
+            !/qa-v311-phone/app/tests/assistant-gold/real-messages/*.json
 
       - name: Trust only the checked-out repository inside the test container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Assert isolated source checkout and generate synthetic phone inputs
+        id: synthetic_scope
+        run: |
+          set -euo pipefail
+          test ! -e data/transfers
+          test ! -e data/remote-inbox
+          test ! -e tests/assistant-gold/real-messages
+          test -z "$(find qa-v311-phone -path '*/real-messages/*.json' -print -quit)"
+          node tools/test-support/synthetic-qa-inputs.mjs
 
       - name: Install the normal Linux browser test runtime
         id: runtime
@@ -174,7 +192,7 @@ jobs:
       - name: Prove unpriced PDF identity and customer mismatch on unchanged v3.10.60
         run: |
           baseline=$(mktemp -d)
-          git archive b8a49a2eb69e4d0175acde52097944762571ccf5 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive b8a49a2eb69e4d0175acde52097944762571ccf5 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           for test in unpriced-filename-regression164 unpriced-scope-regression164; do
             cp "tests/$test.test.mjs" "$baseline/tests/"
             if (cd "$baseline" && node "tests/$test.test.mjs") > "/tmp/$test-baseline.log" 2>&1; then
@@ -189,7 +207,7 @@ jobs:
       - name: Prove filtered fuel statement on unchanged v3.10.59
         run: |
           baseline=$(mktemp -d)
-          git archive ff9b588c9b3aa3d6c88cacaf407a69e174e617c0 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive ff9b588c9b3aa3d6c88cacaf407a69e174e617c0 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/fuel-statement-regression162.test.mjs "$baseline/tests/fuel-statement-regression162.test.mjs"
           if (cd "$baseline" && node tests/fuel-statement-regression162.test.mjs) > /tmp/fuel162-baseline.log 2>&1; then
             echo 'Expected mixed-period fuel statement was not reproduced'; exit 1
@@ -201,7 +219,7 @@ jobs:
       - name: Prove Istanbul midnight receipt rejection on unchanged a95da89
         run: |
           baseline=$(mktemp -d)
-          git archive a95da8952153dd7cc09ccb529395f1aa5bcf926c -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive a95da8952153dd7cc09ccb529395f1aa5bcf926c -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/fuel-final-acceptance163.test.mjs "$baseline/tests/"
           if (cd "$baseline" && FUEL_BOUNDARY_ONLY=1 node tests/fuel-final-acceptance163.test.mjs) > /tmp/fuel163-baseline.log 2>&1; then
             echo 'Expected local midnight rejection was not reproduced'; exit 1
@@ -212,7 +230,7 @@ jobs:
       - name: Prove manual unit restriction on unchanged v3.10.58 and verify installed upgrade
         run: |
           baseline=$(mktemp -d)
-          git archive 083d06c5fd2d6118e3bb3ed7ad5a459b016ea3f8 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 083d06c5fd2d6118e3bb3ed7ad5a459b016ea3f8 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/manual-work-units160.test.mjs "$baseline/tests/manual-work-units160.test.mjs"
           if (cd "$baseline" && node tests/manual-work-units160.test.mjs) > /tmp/manual160-baseline.log 2>&1; then
             echo 'Expected hidden manual units were not reproduced'; exit 1
@@ -224,7 +242,7 @@ jobs:
       - name: Assistant privacy failure on unchanged v3.10.56 and installed upgrade
         run: |
           baseline=$(mktemp -d)
-          git archive 38b6048a9b3527544206195b4d7f5a41563233fe -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 38b6048a9b3527544206195b4d7f5a41563233fe -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/assistant-economy159.test.mjs "$baseline/tests/assistant-economy159.test.mjs"
           if (cd "$baseline" && node tests/assistant-economy159.test.mjs) > /tmp/assistant159-baseline.log 2>&1; then
             echo 'Expected outbound privacy gap was not reproduced'; exit 1
@@ -250,7 +268,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-paid131-baseline-XXXXXX)
-          git archive ddba24f4656f2b0069451c0b90c6cb5757ee3f4b -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive ddba24f4656f2b0069451c0b90c6cb5757ee3f4b -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/paid-work-contract130.test.mjs "$baseline/tests/"
           if (cd "$baseline" && node tests/paid-work-contract130.test.mjs) > /tmp/solo-paid131-baseline.log 2>&1; then
             echo 'Baseline unexpectedly accepted paid-work review'
@@ -266,7 +284,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-list132-baseline-XXXXXX)
-          git archive 170edc4 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 170edc4 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-list132-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -285,7 +303,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-list133-baseline-XXXXXX)
-          git archive 5a0a17c -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 5a0a17c -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-list133-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -304,7 +322,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-customer134-baseline-XXXXXX)
-          git archive c5fbf12 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive c5fbf12 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-customer134-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -323,7 +341,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-fleet135-baseline-XXXXXX)
-          git archive 22ac691 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 22ac691 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-fleet135-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -342,7 +360,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-personnel136-baseline-XXXXXX)
-          git archive f82afc7 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive f82afc7 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-personnel136-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -361,7 +379,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-finance137-baseline-XXXXXX)
-          git archive ab3a75b -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive ab3a75b -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-finance137-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -381,7 +399,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-weekly140-baseline-XXXXXX)
-          git archive fe5cb6e -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive fe5cb6e -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --directory "$baseline" >/tmp/solo-weekly140-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -398,7 +416,7 @@ jobs:
 
       - name: Run every Node test file from the exact checkout
         id: node_validation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           files=0
@@ -423,7 +441,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-commercial130-baseline-XXXXXX)
-          git archive 10b2a28bbc497675f8509f18c99077737c1dbba5 | tar -x -C "$baseline"
+          git archive 10b2a28bbc497675f8509f18c99077737c1dbba5 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8899 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-commercial130-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -450,7 +468,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-fleet129-baseline-XXXXXX)
-          git archive 5f2bf5d9deccd1259750e20c5c8ad42d4c1dd270 | tar -x -C "$baseline"
+          git archive 5f2bf5d9deccd1259750e20c5c8ad42d4c1dd270 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8898 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-fleet129-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -477,7 +495,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-customer128-baseline-XXXXXX)
-          git archive 76ec86f33dcee0f6d56d87db3b8bb63ff1251231 | tar -x -C "$baseline"
+          git archive 76ec86f33dcee0f6d56d87db3b8bb63ff1251231 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8897 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-customer128-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -504,7 +522,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-daily126-baseline-XXXXXX)
-          git archive ceabe18 | tar -x -C "$baseline"
+          git archive ceabe18 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8895 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-daily126-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -538,7 +556,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-document124-baseline-XXXXXX)
-          git archive 427777c5589e5d07d8dec8b8570cb6908c1fd5c3 | tar -x -C "$baseline"
+          git archive 427777c5589e5d07d8dec8b8570cb6908c1fd5c3 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8896 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-document124-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -567,7 +585,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-onboarding116-baseline-XXXXXX)
-          git archive 475a2dce093bb2aef2b8ee5b1dfd920052d841ae | tar -x -C "$baseline"
+          git archive 475a2dce093bb2aef2b8ee5b1dfd920052d841ae -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8897 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-onboarding116-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -616,7 +634,7 @@ jobs:
           set -euo pipefail
           tank_baseline=$(mktemp -d /tmp/solo-tank118-baseline-XXXXXX)
           trap 'rm -rf "$tank_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 887d73e | tar -x -C "$tank_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 887d73e -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$tank_baseline"
           cp tests/tank-detail-report.test.mjs "$tank_baseline/tests/"
           if (cd "$tank_baseline" && node tests/tank-detail-report.test.mjs) > /tmp/solo-tank118-baseline.log 2>&1; then
             cat /tmp/solo-tank118-baseline.log
@@ -630,7 +648,7 @@ jobs:
           set -euo pipefail
           audit_baseline=$(mktemp -d /tmp/solo-audit123-baseline-XXXXXX)
           trap 'rm -rf "$audit_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive ce52cc252a7c3fd047d37d824993931362d601eb | tar -x -C "$audit_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive ce52cc252a7c3fd047d37d824993931362d601eb -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$audit_baseline"
           cp tests/assistant-audit123.test.mjs "$audit_baseline/tests/"
           if (cd "$audit_baseline" && node tests/assistant-audit123.test.mjs) > /tmp/solo-audit123-baseline.log 2>&1; then
             cat /tmp/solo-audit123-baseline.log
@@ -648,7 +666,7 @@ jobs:
           set -euo pipefail
           busy_baseline=$(mktemp -d /tmp/solo-busy122-baseline-XXXXXX)
           trap 'rm -rf "$busy_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 74b0ce16e65deba7ab003f7d26b2ff28dc606531 | tar -x -C "$busy_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 74b0ce16e65deba7ab003f7d26b2ff28dc606531 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$busy_baseline"
           cp tests/gemini-busy-recovery122.test.mjs "$busy_baseline/tests/"
           if (cd "$busy_baseline" && node tests/gemini-busy-recovery122.test.mjs) > /tmp/solo-busy122-baseline.log 2>&1; then
             cat /tmp/solo-busy122-baseline.log
@@ -665,7 +683,7 @@ jobs:
         run: |
           set -euo pipefail
           inspection_baseline=$(mktemp -d /tmp/solo-inspection121-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 421cebc356a14e042e44cba0058a9282932c1f98 | tar -x -C "$inspection_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 421cebc356a14e042e44cba0058a9282932c1f98 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$inspection_baseline"
           python3 -m http.server 8891 --bind 127.0.0.1 --directory "$inspection_baseline" > /tmp/solo-inspection121-http.log 2>&1 &
           inspection_pid=$!
           trap 'kill "$inspection_pid" 2>/dev/null || true; rm -rf "$inspection_baseline"' EXIT
@@ -713,7 +731,7 @@ jobs:
         run: |
           set -euo pipefail
           maintenance_baseline=$(mktemp -d /tmp/solo-maintenance115-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 87411c0642bab0ed3f3f1acbaf6f5d5865fc3567 | tar -x -C "$maintenance_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 87411c0642bab0ed3f3f1acbaf6f5d5865fc3567 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$maintenance_baseline"
           python3 -m http.server 8892 --bind 127.0.0.1 --directory "$maintenance_baseline" > /tmp/solo-maintenance115-http.log 2>&1 &
           maintenance_pid=$!
           trap 'kill "$maintenance_pid" 2>/dev/null || true; rm -rf "$maintenance_baseline"' EXIT
@@ -733,7 +751,7 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/maintenance_review116.py http://localhost:8892/ --baseline-proof --artifacts /tmp/solo-maintenance115-baseline
 
       - name: Reproduce finance safety failures with identical tests on unchanged live v3.9.98
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           node tests/assistant-gold/prove-baseline.mjs /tmp/solo-assistant99-baseline.json
@@ -781,7 +799,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-resilience113-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive e7d801137388926b4aa6ecfafa4b6cc1f909f57f | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive e7d801137388926b4aa6ecfafa4b6cc1f909f57f -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/assistant-resilience113.test.mjs "$baseline/tests/"
           if (cd "$baseline" && node tests/assistant-resilience113.test.mjs) > /tmp/solo-resilience113-baseline.log 2>&1; then
             echo 'Unchanged v112 unexpectedly provides the one-shot review'
@@ -799,7 +817,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-mobile112-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 465a6e70254b5e3f79acc1b141e096bc37a62695 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 465a6e70254b5e3f79acc1b141e096bc37a62695 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/assistant-mobile112.test.mjs "$baseline/tests/"
           if (cd "$baseline" && node tests/assistant-mobile112.test.mjs) > /tmp/solo-mobile112-baseline.log 2>&1; then
             echo 'Unchanged v111 unexpectedly provides independent card states'
@@ -816,7 +834,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-context111-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive e130fc24296704ec46cc1a6761ce3d7357cacbe3 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive e130fc24296704ec46cc1a6761ce3d7357cacbe3 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/assistant-context111.test.mjs "$baseline/tests/"
           if (cd "$baseline" && node tests/assistant-context111.test.mjs) > /tmp/solo-context111-baseline.log 2>&1; then
             echo 'Unchanged v110 unexpectedly preserves the source continuation'
@@ -833,7 +851,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-hub110-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive f54c0f5dd2c52978a3b01198684aecf4767f1591 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive f54c0f5dd2c52978a3b01198684aecf4767f1591 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8874 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-hub110-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -862,7 +880,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-workspace109-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive fc56ee340f497c32ff43d4c716b9f490f0789a68 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive fc56ee340f497c32ff43d4c716b9f490f0789a68 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8875 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-workspace109-baseline-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -896,7 +914,7 @@ jobs:
         run: |
           set -euo pipefail
           review_baseline=$(mktemp -d /tmp/solo-system108-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive dfe5341dbc27d463698027f4575c698a54722627 | tar -x -C "$review_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive dfe5341dbc27d463698027f4575c698a54722627 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$review_baseline"
           python3 -m http.server 8877 --bind 127.0.0.1 --directory "$review_baseline" > /tmp/solo-system108-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$review_baseline"' EXIT
@@ -941,7 +959,7 @@ jobs:
         run: |
           set -euo pipefail
           focus_baseline=$(mktemp -d /tmp/solo-focus108-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive ba6030dae24ba8a6953b06c82f7951bc58dd51d5 | tar -x -C "$focus_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive ba6030dae24ba8a6953b06c82f7951bc58dd51d5 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$focus_baseline"
           python3 -m http.server 8876 --bind 127.0.0.1 --directory "$focus_baseline" > /tmp/solo-focus108-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$focus_baseline"' EXIT
@@ -971,7 +989,7 @@ jobs:
         run: |
           set -euo pipefail
           executive_baseline=$(mktemp -d /tmp/solo-executive107-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive dbb743aafe67ca0a7e6715111ca5389b47be6964 | tar -x -C "$executive_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive dbb743aafe67ca0a7e6715111ca5389b47be6964 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$executive_baseline"
           python3 -m http.server 8878 --bind 127.0.0.1 --directory "$executive_baseline" > /tmp/solo-executive107-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$executive_baseline"' EXIT
@@ -1002,7 +1020,7 @@ jobs:
         run: |
           set -euo pipefail
           finance_baseline=$(mktemp -d /tmp/solo-finance106-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 00a14b71fe28a0acfee723e0f19b7131af4710fb | tar -x -C "$finance_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 00a14b71fe28a0acfee723e0f19b7131af4710fb -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$finance_baseline"
           python3 -m http.server 8879 --bind 127.0.0.1 --directory "$finance_baseline" > /tmp/solo-finance106-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$finance_baseline"' EXIT
@@ -1029,7 +1047,7 @@ jobs:
           set -euo pipefail
           vat_baseline=$(mktemp -d /tmp/solo-vat-policy-XXXXXX)
           trap 'rm -rf "$vat_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 42aaa42706ab23dcbb841c8d6807702557602aaf | tar -x -C "$vat_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 42aaa42706ab23dcbb841c8d6807702557602aaf -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$vat_baseline"
           cp tests/optional-vat-policy105.test.mjs "$vat_baseline/tests/"
           if node "$vat_baseline/tests/optional-vat-policy105.test.mjs" > /tmp/solo-vat-policy-baseline.log 2>&1; then
             echo 'Baseline unexpectedly passed the new net-before-claim policy'
@@ -1051,22 +1069,22 @@ jobs:
           set -euo pipefail
           offline_baseline=$(mktemp -d /tmp/solo-offline-date-XXXXXX)
           trap 'rm -rf "$offline_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive a1854bc507ef386efb29a723c5fffb84abb58635 | tar -x -C "$offline_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive a1854bc507ef386efb29a723c5fffb84abb58635 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$offline_baseline"
           cp tests/offline-whatsapp-dates.test.mjs "$offline_baseline/tests/"
           if node "$offline_baseline/tests/offline-whatsapp-dates.test.mjs" > /tmp/solo-offline-date-baseline.log 2>&1; then
             echo 'Baseline unexpectedly passed the offline date regression'
             exit 1
           fi
           grep -F 'An explicit date with a spaced year must override the message header' /tmp/solo-offline-date-baseline.log
-          node tests/assistant-gold/real-messages/measure.mjs --offline --today 2026-11-09 --report /tmp/solo-offline104.json
-          node tests/assistant-gold/real-messages/measure.mjs --offline --batch --today 2026-11-09 --report /tmp/solo-offline104-batch.json
+          node tests/assistant-gold/synthetic-messages/measure.mjs --offline --today 2026-11-09 --report /tmp/solo-offline104.json
+          node tests/assistant-gold/synthetic-messages/measure.mjs --offline --batch --today 2026-11-09 --report /tmp/solo-offline104-batch.json
 
       - name: Prove private bootstrap failure on unchanged v3.10.02
         run: |
           set -euo pipefail
           private_baseline=$(mktemp -d /tmp/solo-private-bootstrap-XXXXXX)
           trap 'rm -rf "$private_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 481d96489927abbbe6c88c890fc52a156f5744a2 | tar -x -C "$private_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 481d96489927abbbe6c88c890fc52a156f5744a2 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$private_baseline"
           python3 - "$private_baseline" <<'PYASSERT'
           import ast,pathlib,sys
           before=pathlib.Path(sys.argv[1])
@@ -1088,7 +1106,7 @@ jobs:
           set -euo pipefail
           source_baseline=$(mktemp -d /tmp/solo-source-date-baseline-XXXXXX)
           trap 'rm -rf "$source_baseline"' EXIT
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 89887787bdbbd2d61e440be2e8ed876de5dcbd34 | tar -x -C "$source_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 89887787bdbbd2d61e440be2e8ed876de5dcbd34 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$source_baseline"
           cp tests/assistant-photo-date-source-regression.test.mjs "$source_baseline/tests/"
           if node "$source_baseline/tests/assistant-photo-date-source-regression.test.mjs" > /tmp/solo-source-date-baseline.log 2>&1; then
             echo 'Baseline unexpectedly passed the registered-sender date regression'
@@ -1096,16 +1114,16 @@ jobs:
           fi
           grep -F 'Registered sender evidence must never override a conflicting receipt date' /tmp/solo-source-date-baseline.log
 
-      - name: Measure pseudonymized owner corpus separately from Gemini
+      - name: Measure synthetic scenario corpus separately from Gemini
         run: |
-          node tests/assistant-gold/real-messages/measure.mjs --report /tmp/solo-real101.json
-          node tests/assistant-gold/real-messages/measure.mjs --batch --report /tmp/solo-real101-batch.json
+          node tests/assistant-gold/synthetic-messages/measure.mjs --report /tmp/solo-real101.json
+          node tests/assistant-gold/synthetic-messages/measure.mjs --batch --report /tmp/solo-real101-batch.json
 
       - name: Prove delayed draft editing regression on unchanged 5840236
         run: |
           set -euo pipefail
           draft_baseline=$(mktemp -d /tmp/solo-draft-race-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 5840236204da8749f4faac143ca1e7b1dbbdfa63 | tar -x -C "$draft_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 5840236204da8749f4faac143ca1e7b1dbbdfa63 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$draft_baseline"
           python3 - "$draft_baseline/tools/e2e/assistant_startup.py" <<'PYASSERT'
           import ast,pathlib,sys
           before=ast.parse(pathlib.Path(sys.argv[1]).read_text())
@@ -1138,7 +1156,7 @@ jobs:
 
       - name: Run browser suites with only isolated synthetic data
         id: browser_validation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 -m http.server 8841 --bind 127.0.0.1 > /tmp/solo-http.log 2>&1 &
@@ -1186,31 +1204,31 @@ jobs:
           test "$failed" -eq 0
 
       - name: Verify installed current SOLO v3.10.37 survives live access update
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 8cb0f86a1c7f79a16767d229b42ed2b46b6cda2c --baseline-version 'SAHAPRO SOLO v3.10.37' --artifacts /tmp/solo-live138-current-upgrade
 
       - name: Verify installed SOLO v3.10.38 survives contract and expense review update
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 453c55e9411013d85a294abe327437338f1f9780 --baseline-version 'SAHAPRO SOLO v3.10.38' --artifacts /tmp/solo-operations139-current-upgrade
 
       - name: Verify installed weekly-finance SOLO v3.10.40 survives optional VAT update
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 3e29339a5aacff34bf45b26f9a0a40552b17322f --baseline-version 'SAHAPRO SOLO v3.10.40' --artifacts /tmp/solo-expense141-current-upgrade
 
       - name: Verify installed SOLO v3.10.41 survives internal receipt and actual-payment update
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 14e0742432a55ca807f64453659b872e46d44d74 --baseline-version 'SAHAPRO SOLO v3.10.41' --artifacts /tmp/solo-approved143-current-upgrade
 
       - name: Prove missing customer-site panel on unchanged v3.10.43
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/solo-sites144-baseline
-          git archive 44bcc4a72ed4e430b6343a5b764d8417ae9d8b84 | tar -x -C /tmp/solo-sites144-baseline
+          git archive 44bcc4a72ed4e430b6343a5b764d8417ae9d8b84 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C /tmp/solo-sites144-baseline
           python3 -m http.server 8858 --directory /tmp/solo-sites144-baseline >/tmp/solo-sites144-http.log 2>&1 &
           baseline_server=$!
           trap 'kill "$baseline_server" || true' EXIT
@@ -1222,25 +1240,25 @@ jobs:
           grep -q CUSTOMER_SITES_SECTION_MISSING /tmp/solo-sites144-baseline.log
 
       - name: Verify installed v3.10.43 customer-site upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 44bcc4a72ed4e430b6343a5b764d8417ae9d8b84 --baseline-version 'SAHAPRO SOLO v3.10.43' --artifacts /tmp/solo-sites144-current-upgrade
 
       - name: Verify installed SOLO v3.10.44 survives local cost review update
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 59b556f438925027b0fbc25dc8fb67c51975458f --baseline-version 'SAHAPRO SOLO v3.10.44' --artifacts /tmp/solo-cost145-current-upgrade
 
       - name: Verify installed SOLO v3.10.45 upgrade
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 9981c69cd3cf691c9919923e69cd811efe54ad6a --baseline-version 'SAHAPRO SOLO v3.10.45' --artifacts /tmp/solo-included146-upgrade
       - name: Prove all three statement findings on unchanged v3.10.45
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-report146-baseline-XXXXXX)
-          git archive 98d18e482be2aa56d213dabd45e00ecb83d84aa1 | tar -x -C "$baseline"
+          git archive 98d18e482be2aa56d213dabd45e00ecb83d84aa1 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           node tests/report142-baseline.mjs "$baseline"
           python3 -m http.server 8859 --directory "$baseline" >/tmp/solo-report146-http.log 2>&1 &
           baseline_server=$!
@@ -1253,21 +1271,21 @@ jobs:
           grep -F REPORT_CREDIT_ROLE_MISSING /tmp/solo-report146-baseline.log
 
       - name: Verify installed v3.10.45 report upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 98d18e482be2aa56d213dabd45e00ecb83d84aa1 --baseline-version 'SAHAPRO SOLO v3.10.45' --artifacts /tmp/solo-report146-current-upgrade
 
       - name: Verify installed SOLO v3.10.46 report release survives included activity upgrade
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref e6d94c911ea3e10fd4ef30abc39d7263333aaacd --baseline-version 'SAHAPRO SOLO v3.10.46' --artifacts /tmp/solo-included147-upgrade
 
       - name: Prove missing site-scoped customer follow-up on unchanged v3.10.47
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-followup148-baseline-XXXXXX)
-          git archive c7e91dcde6d71d5410f292c2849da1b40ec4f72d | tar -x -C "$baseline"
+          git archive c7e91dcde6d71d5410f292c2849da1b40ec4f72d -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8862 --directory "$baseline" >/tmp/solo-followup148-http.log 2>&1 &
           baseline_server=$!
           trap 'kill "$baseline_server" || true' EXIT
@@ -1279,16 +1297,16 @@ jobs:
           grep -F CUSTOMER_FOLLOWUP_MISSING /tmp/solo-followup148-baseline.log
 
       - name: Verify installed v3.10.47 customer follow-up upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref c7e91dcde6d71d5410f292c2849da1b40ec4f72d --baseline-version 'SAHAPRO SOLO v3.10.47' --artifacts /tmp/solo-followup148-current-upgrade
 
       - name: Prove missing direct vehicle pricing on unchanged v3.10.53
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-vehicle156-baseline-XXXXXX)
-          git archive 0fc117107be94ba32334faef26559187f2735999 -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive 0fc117107be94ba32334faef26559187f2735999 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           if node tests/bulk-vehicle156.test.mjs "$baseline" >/tmp/solo-vehicle156-node-baseline.log 2>&1; then exit 1; fi
           grep -F BULK_VEHICLE_SCOPE_MISSING /tmp/solo-vehicle156-node-baseline.log
           python3 -m http.server 8873 --directory "$baseline" >/tmp/solo-vehicle156-http.log 2>&1 &
@@ -1307,16 +1325,16 @@ jobs:
           grep -F BULK_VEHICLE_SCOPE_MISSING /tmp/solo-vehicle156-baseline.log
 
       - name: Verify installed v3.10.53 vehicle pricing upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref 0fc117107be94ba32334faef26559187f2735999 --baseline-version 'SAHAPRO SOLO v3.10.53' --artifacts /tmp/solo-vehicle156-current-upgrade
 
       - name: Prove missing bulk pricing on unchanged v3.10.52
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-bulk153-baseline-XXXXXX)
-          git archive f98346e -- . ':!data/transfers/**' ':!data/remote-inbox/**' | tar -x -C "$baseline"
+          git archive f98346e -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           if node tests/bulk-pricing153.test.mjs "$baseline" >/tmp/solo-bulk153-node-baseline.log 2>&1; then exit 1; fi
           grep -F BULK_PRICING_SCREEN_MISSING /tmp/solo-bulk153-node-baseline.log
           python3 -m http.server 8871 --directory "$baseline" >/tmp/solo-bulk153-http.log 2>&1 &
@@ -1335,16 +1353,16 @@ jobs:
           grep -F BULK_PRICING_SCREEN_MISSING /tmp/solo-bulk153-baseline.log
 
       - name: Verify installed v3.10.52 bulk pricing upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref f98346e --baseline-version 'SAHAPRO SOLO v3.10.52' --artifacts /tmp/solo-bulk153-current-upgrade
 
       - name: Prove two-read date selection defect on unchanged v3.10.48
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-assistant149-baseline-XXXXXX)
-          git archive a5bc45d497daa5c0f027e07bdf8bfb9cf9c513c1 | tar -x -C "$baseline"
+          git archive a5bc45d497daa5c0f027e07bdf8bfb9cf9c513c1 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           if node tests/assistant-integrity149.test.mjs "$baseline" >/tmp/solo-assistant149-node-baseline.log 2>&1; then
             exit 1
           fi
@@ -1361,17 +1379,17 @@ jobs:
           grep -F ASSISTANT_REREAD_HOLD_LOST /tmp/solo-assistant149-baseline.log
 
       - name: Verify installed v3.10.48 assistant integrity upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref a5bc45d497daa5c0f027e07bdf8bfb9cf9c513c1 --baseline-version 'SAHAPRO SOLO v3.10.48' --artifacts /tmp/solo-assistant149-current-upgrade
 
       - name: Verify installed v3.10.49 approved ledger upgrade preserves all data
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref b2300df59d7bcd901a8d9938df0cf725a09d435b --baseline-version 'SAHAPRO SOLO v3.10.49' --artifacts /tmp/solo-approved150-current-upgrade
 
       - name: Retain assistant-turn standalone logs and timeout diagnostics
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: assistant-turn-diagnostics-${{ github.sha }}
@@ -1380,7 +1398,7 @@ jobs:
           retention-days: 7
 
       - name: Verify missing-price guards with real UI and IndexedDB
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 -m http.server 8843 --bind 127.0.0.1 > /tmp/solo-price-http.log 2>&1 &
@@ -1402,11 +1420,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/hakedis_price_probe.py http://localhost:8843/ --require-fixed
 
       - name: Check synchronized history assertions against the unchanged baseline
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 89ed872f1543f4240db8ea4e8e2fd4806e0d6422 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 89ed872f1543f4240db8ea4e8e2fd4806e0d6422 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           BASELINE_DIR="$baseline" python3 - <<'PYCODE'
           import ast, os
           from pathlib import Path
@@ -1435,251 +1453,251 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/operation_history.py
 
       - name: Verify installed live v3.9.98 to finance-safe v3.9.99 preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 20612ee8af15ca8823bca705df8acf7c1f56b063
 
       - name: Verify real installed-baseline to release service-worker upgrade
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_review_notes.py --source-root . --baseline-ref 89ed872f1543f4240db8ea4e8e2fd4806e0d6422
 
       - name: Verify installed v3.9.70 to candidate upgrade preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_review_notes.py --source-root . --baseline-ref 1098cf571c800f4f3109f00179adc5aa78efecc0
 
       - name: Verify installed v3.9.71 to candidate upgrade preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_review_notes.py --source-root . --baseline-ref 32e42155bc58c7a52daa152f66acb04e2ae7f110
 
       - name: Verify installed v3.9.72 to dump-cost candidate upgrade preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_review_notes.py --source-root . --baseline-ref fbfb32c9ea3c6faffa439e210918f0384a167e41
 
       - name: Verify installed v3.9.73 schema6 to historical-review schema7 preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_review_notes.py --source-root . --baseline-ref 79b60e5111bbf9807e8e8f3618ff2e4f4ca8dccd
 
       - name: Verify installed v3.9.74 schema7 to candidate preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 57da7b2a0a5372f74cbb486ffc88eb2a2ea76fcc
 
       - name: Verify installed live v3.9.75 to workflow release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref e8dd2c019d99b3d7b213e2e51d4de457b2300bca
 
       - name: Verify installed live v3.9.77 to principal-VAT release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 243e3050e09aff33d6e2b030d31b8bf13403effd
 
       - name: Verify installed live v3.9.78 to finance audit release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 6c75c4e5e99b2c75cd71653e01a6a0d7e88fa8c3
 
       - name: Verify installed live v3.9.79 to assistant audit preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref c060530996e5162a07ed268944f30ab51df57ebc
 
       - name: Verify installed live v3.9.80 to assistant files release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 13179ed5c8ea89b6680337cf23559e20a3e98bfb
 
       - name: Verify installed live v3.9.81 to assistant review release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref a9b2ce55b4286e24ab8d7035ea7dcc2f9c939551
 
       - name: Verify installed live v3.9.82 to preparation release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref f6c060ae2868d97bddc30ec2ac990f317aee1849
 
       - name: Verify installed live v3.9.83 to integrity release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref a68a655a668f397c55000235e45b23e31cff1b75
 
       - name: Verify installed live v3.9.84 to digital-slip work release preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref e964e2af2ca88a091bd4a605f57f230a825035e6
 
       - name: Verify installed live v3.9.85 to dump-card merge preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 91c3aa666923da9a1f4f77601a28de4b983852a9
 
       - name: Verify installed live v3.9.86 to work-day review preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 08885e449df2f7e038f27f169e9403bb2e5a41aa
 
       - name: Verify installed live v3.9.87 to integrity review preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 66da1caaed0437c1e0673ac96c17b5b00efbaaf8
 
       - name: Verify installed live v3.9.88 to fleet document countdown preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref ad6e5b47dee4fa6aff9bc0006d22ae75664de86c
 
       - name: Verify installed live v3.9.89 to maintenance history preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref e583a2f75fb3795af0a414bb204df77926213612
 
       - name: Verify installed live v3.9.90 to purchased parts preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 522b58f4932b0e68246cba87a7e50529eb3b4a8e
 
       - name: Verify installed live v3.9.91 to conversation workspace preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 8f266a2039f83c6acabe15c6ab71d83fdf5862d1
 
       - name: Verify installed live v3.9.92 to scoped tariff preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 392e18c288bc9e5f850e86962a8187babf6f20b6
 
       - name: Verify installed live v3.9.93 to task capacity preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref b7def098d54a3fb74a3470e267f836f75bc24977
 
       - name: Verify installed live v3.9.97 to large assistant batch preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref d5bfe21d19202bbe22db5e74fc27d699655e1683
 
       - name: Reproduce 20-work stop with photos on unchanged v3.9.97
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           large_baseline=$(mktemp -d /tmp/solo-large97-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive d5bfe21d19202bbe22db5e74fc27d699655e1683 | tar -x -C "$large_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive d5bfe21d19202bbe22db5e74fc27d699655e1683 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$large_baseline"
           python3 -m http.server 8876 --bind 127.0.0.1 --directory "$large_baseline" > /tmp/solo-large97-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$large_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_large_batch.py http://localhost:8876/ --baseline-proof --artifacts /tmp/solo-large97-baseline
 
       - name: Verify installed live v3.9.96 to shared vehicle taxonomy preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref a771f0b6f39b4c3c1b44e44c1e2d5c752ccd2bf3
 
       - name: Reproduce vehicle taxonomy faults on unchanged v3.9.96
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           vehicle_baseline=$(mktemp -d /tmp/solo-taxonomy96-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive a771f0b6f39b4c3c1b44e44c1e2d5c752ccd2bf3 | tar -x -C "$vehicle_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive a771f0b6f39b4c3c1b44e44c1e2d5c752ccd2bf3 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$vehicle_baseline"
           python3 -m http.server 8872 --bind 127.0.0.1 --directory "$vehicle_baseline" > /tmp/solo-taxonomy96-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$vehicle_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/vehicle_type_audit.py http://localhost:8872/ --baseline-proof --artifacts /tmp/solo-taxonomy96-baseline
 
       - name: Verify installed live v3.9.95 to vehicle-price compatibility preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref d0d9518855746420f24a54231d1ba5b9f358c387
 
       - name: Reproduce generic Kamyonet rejection on unchanged v3.9.95
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           vehicle_baseline=$(mktemp -d /tmp/solo-vehicle95-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive d0d9518855746420f24a54231d1ba5b9f358c387 | tar -x -C "$vehicle_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive d0d9518855746420f24a54231d1ba5b9f358c387 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$vehicle_baseline"
           python3 -m http.server 8865 --bind 127.0.0.1 --directory "$vehicle_baseline" > /tmp/solo-vehicle95-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$vehicle_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/price_vehicle_type.py http://localhost:8865/ --baseline-proof --artifacts /tmp/solo-vehicle95-baseline
 
       - name: Verify installed live v3.9.94 to actual price application and finance preservation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_schema7.py --source-root . --baseline-ref 5844a191ad11ce7ed5e0de03c1ba89b6f921beb4
 
       - name: Reproduce unmodified existing prices and November zero dashboard on v3.9.94
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           application_baseline=$(mktemp -d /tmp/solo-application94-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 5844a191ad11ce7ed5e0de03c1ba89b6f921beb4 | tar -x -C "$application_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 5844a191ad11ce7ed5e0de03c1ba89b6f921beb4 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$application_baseline"
           python3 -m http.server 8864 --bind 127.0.0.1 --directory "$application_baseline" > /tmp/solo-application94-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$application_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/price_application_finance.py http://localhost:8864/ --baseline-proof --artifacts /tmp/solo-application94-baseline
 
       - name: Reproduce full-task block and duplicate warning on unchanged v3.9.93
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           task_baseline=$(mktemp -d /tmp/solo-task93-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive b7def098d54a3fb74a3470e267f836f75bc24977 | tar -x -C "$task_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive b7def098d54a3fb74a3470e267f836f75bc24977 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$task_baseline"
           python3 -m http.server 8862 --bind 127.0.0.1 --directory "$task_baseline" > /tmp/solo-task93-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$task_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_capacity.py http://localhost:8862/ --baseline-proof --artifacts /tmp/solo-task93-baseline
 
       - name: Reproduce unscoped tariff on unchanged v3.9.92
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           price_baseline=$(mktemp -d /tmp/solo-price92-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 392e18c288bc9e5f850e86962a8187babf6f20b6 | tar -x -C "$price_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 392e18c288bc9e5f850e86962a8187babf6f20b6 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$price_baseline"
           python3 -m http.server 8860 --bind 127.0.0.1 --directory "$price_baseline" > /tmp/solo-price92-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$price_baseline"' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/price_scope.py http://localhost:8860/ --baseline-proof --artifacts /tmp/solo-price92-baseline
 
       - name: Reproduce purchased parts visibility and invalid warranty on unchanged v3.9.90
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           parts_baseline=$(mktemp -d /tmp/solo-parts90-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 522b58f4932b0e68246cba87a7e50529eb3b4a8e | tar -x -C "$parts_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 522b58f4932b0e68246cba87a7e50529eb3b4a8e -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$parts_baseline"
           python3 -m http.server 8858 --bind 127.0.0.1 --directory "$parts_baseline" > /tmp/solo-parts90-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$parts_baseline"' EXIT
@@ -1699,11 +1717,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/parts_purchase_history.py http://localhost:8858/ --baseline-proof --artifacts /tmp/solo-parts90-baseline
 
       - name: Reproduce maintenance visibility, source photo and servicing clock defects on unchanged v3.9.89
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           maintenance_baseline=$(mktemp -d /tmp/solo-maintenance89-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive e583a2f75fb3795af0a414bb204df77926213612 | tar -x -C "$maintenance_baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive e583a2f75fb3795af0a414bb204df77926213612 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$maintenance_baseline"
           python3 -m http.server 8857 --bind 127.0.0.1 --directory "$maintenance_baseline" > /tmp/solo-maintenance89-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$maintenance_baseline"' EXIT
@@ -1723,11 +1741,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/maintenance_expense_history.py http://localhost:8857/ --baseline-proof --artifacts /tmp/solo-maintenance89-baseline
 
       - name: Reproduce eight write-boundary findings on unchanged live v3.9.87
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-integrity87-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 66da1caaed0437c1e0673ac96c17b5b00efbaaf8 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 66da1caaed0437c1e0673ac96c17b5b00efbaaf8 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8856 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-integrity87-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1747,11 +1765,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/integrity_review88.py http://localhost:8856/ --baseline-proof --artifacts /tmp/solo-integrity88-baseline
 
       - name: Reproduce standalone signed slip missing from customer jobs on unchanged v3.9.84
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-digital-slip84-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive e964e2af2ca88a091bd4a605f57f230a825035e6 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive e964e2af2ca88a091bd4a605f57f230a825035e6 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8855 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-digital-slip84-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1771,11 +1789,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/digital_slip_work.py http://localhost:8855/ --baseline-proof --artifacts /tmp/solo-digital-slip85-baseline
 
       - name: Reproduce the integrity findings on unchanged live v3.9.83
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-integrity83-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive a68a655a668f397c55000235e45b23e31cff1b75 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive a68a655a668f397c55000235e45b23e31cff1b75 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8854 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-integrity83-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1797,11 +1815,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/tank_atomic84.py http://localhost:8854/ --baseline-proof --artifacts /tmp/solo-tank84-baseline
 
       - name: Reproduce assistant defects on unchanged live v3.9.79
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-assistant-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive c060530996e5162a07ed268944f30ab51df57ebc | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive c060530996e5162a07ed268944f30ab51df57ebc -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8851 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-assistant-baseline-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1821,11 +1839,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_audit80.py http://localhost:8851/ --baseline-proof --artifacts /tmp/solo-assistant-audit80-baseline
 
       - name: Reproduce financial identity and race defects on unchanged v3.9.78
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-finance79-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 6c75c4e5e99b2c75cd71653e01a6a0d7e88fa8c3 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 6c75c4e5e99b2c75cd71653e01a6a0d7e88fa8c3 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8850 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-finance79-baseline-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1845,11 +1863,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/finance_audit79.py http://localhost:8850/ --baseline-proof --artifacts /tmp/solo-finance79-baseline
 
       - name: Reproduce all three redteam findings on unchanged v3.9.74
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-redteam-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 57da7b2a0a5372f74cbb486ffc88eb2a2ea76fcc | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 57da7b2a0a5372f74cbb486ffc88eb2a2ea76fcc -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/tonnage-scope.test.mjs tests/redteam-incomplete-cost.test.mjs "$baseline/tests/"
           BASELINE_PROOF=1 node "$baseline/tests/tonnage-scope.test.mjs"
           BASELINE_PROOF=1 node "$baseline/tests/redteam-incomplete-cost.test.mjs"
@@ -1873,11 +1891,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/redteam_finance.py http://localhost:8846/ --baseline-proof --artifacts /tmp/solo-redteam-baseline
 
       - name: Reproduce dump-cost defects on unchanged v3.9.72
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-dump-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive fbfb32c9ea3c6faffa439e210918f0384a167e41 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive fbfb32c9ea3c6faffa439e210918f0384a167e41 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           cp tests/dump-cost-reliability.test.mjs "$baseline/tests/"
           BASELINE_PROOF=1 node "$baseline/tests/dump-cost-reliability.test.mjs"
           python3 -m http.server 8845 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-dump-baseline-http.log 2>&1 &
@@ -1899,11 +1917,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/dump_cost_reliability.py http://localhost:8845/ --baseline-proof
 
       - name: Reproduce finance and contract defects on unchanged v3.9.71
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-finance-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 32e42155bc58c7a52daa152f66acb04e2ae7f110 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 32e42155bc58c7a52daa152f66acb04e2ae7f110 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8844 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-finance-baseline-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1925,11 +1943,11 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/contract_extra_rates.py http://localhost:8844/ --baseline-proof
 
       - name: Reproduce old draft collision and diagnose missing-price risk on unchanged v3.9.70 only
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline=$(mktemp -d /tmp/solo-clarity-baseline-XXXXXX)
-          git -c safe.directory="$GITHUB_WORKSPACE" archive 1098cf571c800f4f3109f00179adc5aa78efecc0 | tar -x -C "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive 1098cf571c800f4f3109f00179adc5aa78efecc0 -- . ':!data/transfers/**' ':!data/remote-inbox/**' ':!tests/assistant-gold/real-messages/**' ':!qa-v311-phone/**' | tar -x -C "$baseline"
           python3 -m http.server 8842 --bind 127.0.0.1 --directory "$baseline" > /tmp/solo-clarity-baseline-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline"' EXIT
@@ -1951,7 +1969,7 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/hakedis_price_probe.py http://localhost:8842/
 
       - name: Verify the test files stayed unchanged
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         run: |
           set -euo pipefail
           sha256sum --check /tmp/solo-tests.sha256
@@ -1959,7 +1977,7 @@ jobs:
           git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code -- tests tools/e2e
 
       - name: Retain synthetic visual evidence for review
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.synthetic_scope.outcome == 'success' && steps.browser_validation.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2, official tag verified
         with:
           name: solo-synthetic-visual-evidence-${{ github.sha }}

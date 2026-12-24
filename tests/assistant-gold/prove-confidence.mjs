@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {measure,gate} from './replay.mjs';
 const base=mkdtempSync(join(tmpdir(),'assistant100-baseline-'));
 try{
- const archive=join(base,'baseline.tar');execFileSync('git',['-c','safe.directory='+process.cwd(),'archive','--output',archive,'18e78cda6ecdfea6e149772c380037bbae8c6fba']);
+ const archive=join(base,'baseline.tar');execFileSync('git',['-c','safe.directory='+process.cwd(),'archive','--output',archive,'18e78cda6ecdfea6e149772c380037bbae8c6fba','--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**']);
  assert.equal(spawnSync('tar',['-xf',archive,'-C',base]).status,0);
  assert.match(readFileSync(join(base,'js/core.js'),'utf8'),/v3\.9\.99/);
  cpSync('tests/assistant-gold',join(base,'tests/assistant-gold'),{recursive:true});

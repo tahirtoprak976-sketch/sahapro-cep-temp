@@ -84,7 +84,7 @@ def constant(root, file, name):
 
 def archive_baseline(root, ref, destination):
     result = subprocess.run(
-        ['git', '-c', f'safe.directory={root}', 'archive', '--format=tar', ref],
+        ['git', '-c', f'safe.directory={root}', 'archive', '--format=tar', ref,'--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'],
         cwd=root, check=True, capture_output=True,
     )
     # Materialize only regular files/directories; do not follow archive links.

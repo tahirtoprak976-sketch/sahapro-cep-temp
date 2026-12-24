@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {measureReal} from './assistant-gold/real-messages/measure.mjs';
+import {measureReal} from './assistant-gold/synthetic-messages/measure.mjs';
 for(const batch of [false,true]){
  const report=measureReal({mode:'offline-review',batch,today:'2026-11-09'}),t=report.totals;
  assert.equal(t.expectedCards,38);assert.equal(t.actualCards,38);assert.equal(t.missingCards,0);assert.equal(t.extraCards,0);

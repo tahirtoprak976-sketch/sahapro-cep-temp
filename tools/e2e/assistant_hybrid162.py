@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 U=(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8895/').rstrip('/')+'/'
 root=Path(__file__).resolve().parents[2]
-f=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import{source,fixture,fixtureSettings,message}from'./tests/assistant-gold/real-messages/fixture.mjs';console.log(JSON.stringify({d:fixture(),rules:fixtureSettings().assistant_rules,text:message(source.cases.find(c=>c.id==='r00_tumu'))}));"],cwd=root,text=True))
+f=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import{source,fixture,fixtureSettings,message}from'./tests/assistant-gold/synthetic-messages/fixture.mjs';console.log(JSON.stringify({d:fixture(),rules:fixtureSettings().assistant_rules,text:message(source.cases.find(c=>c.id==='r00_tumu'))}));"],cwd=root,text=True))
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  for scenario in ['correct','wrong_date_and_forged','empty','reused','api_error','cancel']:
@@ -23,7 +23,7 @@ with sync_playwright() as w:
     if scenario=='wrong_date_and_forged':plan['works'][0]['date']='2020-01-01';plan['works'][1]['source_id']='forged'
     if scenario=='reused':plan['works'].append(dict(plan['works'][0]))
    route.fulfill(status=200,content_type='application/json',body=json.dumps({'candidates':[{'content':{'parts':[{'text':json.dumps(plan)}]},'finishReason':'STOP'}]}))
-  c.route('https://generativelanguage.googleapis.com/**',mock);c.route('https://oumoklilsujvjikjvtwu.supabase.co/**',lambda r:r.abort())
+  c.route('**/*',lambda r:r.continue_() if __import__('urllib.parse',fromlist=['urlparse']).urlparse(r.request.url).hostname in ('127.0.0.1','localhost') else r.abort());c.route('https://generativelanguage.googleapis.com/**',mock)
   url=U+'index.html?db=TEST_hybrid162_'+uuid.uuid4().hex;p.goto(url+'#/daha');p.wait_for_selector('#screen[data-view-ready="1"]')
   p.evaluate('''async f=>{const db=await import('./js/db.js');for(const[k,rows]of Object.entries(f.d))for(const row of rows)await db.put(k,row);for(const[k,v]of Object.entries({assistant_rules:f.rules,gemini_key:'TEST',gemini_model:'TEST-model',gemini_consent:true,gemini_daily_limit:20}))await db.metaSet(k,v);}''',f)
   snap="async()=>JSON.stringify(await(await import('./js/db.js')).dumpAll())";before=p.evaluate(snap)
@@ -40,7 +40,7 @@ with sync_playwright() as w:
    assert p.locator('[data-coverage-state]').count()==34
    assert p.locator('[data-coverage-state=unresolved]').count()==0
    assert p.locator('[data-coverage-state=context]').count()==3
-   if scenario=='wrong_date_and_forged':assert not p.locator('[data-kind=work] [data-pick]').nth(2).is_checked()
+   if scenario=='wrong_date_and_forged':assert not p.locator('[data-kind=work] [data-pick]').nth(3).is_checked()
    task=p.evaluate("async()=>await(await import('./js/db.js')).metaGet('assistant_active_task')")
    assert 'source_id' not in json.dumps(task) and 'source_range' not in json.dumps(task)
   assert len(calls)==1,(scenario,len(calls));assert p.evaluate(snap)==before;assert not errors,errors

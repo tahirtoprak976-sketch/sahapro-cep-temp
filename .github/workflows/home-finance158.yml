@@ -1,5 +1,8 @@
 name: Home and finance integrity
 on:
+  push:
+    branches:
+      - audit/solo-debug-20261224
   pull_request:
     paths:
       - 'js/**'
@@ -19,6 +22,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/transfers/
+            !/data/remote-inbox/
+            !/tests/assistant-gold/real-messages/
+            !/qa-v311-phone/tests/assistant-gold/real-messages/*.json
+            !/qa-v311-phone/app/tests/assistant-gold/real-messages/*.json
+      - name: Enforce synthetic-only checkout
+        shell: bash
+        run: |
+          test ! -e data/transfers
+          test ! -e data/remote-inbox
+          test ! -e tests/assistant-gold/real-messages
+          test -z "$(find qa-v311-phone -path '*/real-messages/*.json' -print -quit)"
+          node tools/test-support/synthetic-qa-inputs.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

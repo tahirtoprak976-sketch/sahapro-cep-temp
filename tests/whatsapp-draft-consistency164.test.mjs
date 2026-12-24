@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { completeHybrid, prepareHybrid } from '../js/assistant-hybrid.js';
 import { markDone, parseChat, planDays } from '../js/wa-bulk-core.js';
-import { cases, fixture, fixtureSettings, message, source } from './assistant-gold/real-messages/fixture.mjs';
+import { cases, fixture, fixtureSettings, message, source } from './assistant-gold/synthetic-messages/fixture.mjs';
 
 const options = () => ({ d: fixture(), today: source.today_for_test, rules: fixtureSettings().assistant_rules });
 const analyze = (text, opts = options()) => completeHybrid(prepareHybrid(text, opts));

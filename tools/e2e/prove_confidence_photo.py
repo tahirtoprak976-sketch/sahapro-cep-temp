@@ -6,7 +6,7 @@ root=Path.cwd();out=Path('/tmp/solo-confidence100');out.mkdir(exist_ok=True)
 results=[]
 for label,ref,expected in [('live99','18e78cda6ecdfea6e149772c380037bbae8c6fba',0),('before224','6faebb16aacabc2f166a57221755a261cdd478d6',1)]:
  with tempfile.TemporaryDirectory(prefix='confidence-photo-') as temp:
-  temp=Path(temp);archive=temp/'source.tar';subprocess.run(['git','-c','safe.directory='+str(root),'archive','--output',str(archive),ref],check=True);subprocess.run(['tar','-xf',str(archive),'-C',str(temp)],check=True)
+  temp=Path(temp);archive=temp/'source.tar';subprocess.run(['git','-c','safe.directory='+str(root),'archive','--output',str(archive),ref,'--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'],check=True);subprocess.run(['tar','-xf',str(archive),'-C',str(temp)],check=True)
   test='tools/e2e/assistant_large_batch.py';assert (temp/test).read_bytes()==(root/test).read_bytes(),'The original mixed25 assertions must stay unchanged'
   with open(out/(label+'-http.log'),'w') as http:
    server=subprocess.Popen([sys.executable,'-m','http.server','8859','--bind','127.0.0.1','--directory',str(temp)],stdout=http,stderr=subprocess.STDOUT)

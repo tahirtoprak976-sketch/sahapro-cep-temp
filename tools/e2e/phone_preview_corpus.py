@@ -32,13 +32,13 @@ with sync_playwright()as w:
  assert len(calls)==100,'1 model list + 3 × (20 single + 1 batch + 12 safety)'
  assert all('PRIVATE_SENTINEL'not in call['body']and key not in call['body']and'"expectedCards"'not in call['body']and'"recordedResponse"'not in call['body']for call in calls)
  assert p.locator('#result table tbody tr').count()==6
- assert p.locator('#result').inner_text().count('25/38')==6,'The unchanged phone validator resolves 25 cards even for empty model proposals; this is not 38/38 model success'
+ assert p.locator('#result').inner_text().count('31/38')==3 and p.locator('#result').inner_text().count('25/38')==3,'Synthetic oracle: 31 individually, 25 in combined input; empty model is not full success'
  with p.expect_download()as download:p.click('#download')
  path='/tmp/SAHAPRO_phone245_canned_only.json';download.value.save_as(path);text=open(path).read();report=json.loads(text)
  assert key not in text and report['completed']and len(report['runs'])==6
  assert report['safety']['measured']is True and report['savedBusinessRecords']==0
  for run in report['runs']:
-  t=run['measurement']['totals'];assert t['readyCorrect']==25 and t['unnecessaryQuestions']==3 and t['missedQuestions']==0 and t['silentWrong']==0 and t['wrongFields']==(4 if run['mode']=='single'else 3),t
+  t=run['measurement']['totals'];assert t['expectedCards']==38 and t['actualCards']==38 and t['missingCards']==0 and t['extraCards']==0 and t['readyCorrect']==(31 if run['mode']=='single'else 25) and t['unnecessaryQuestions']==1 and t['missedQuestions']==0 and t['silentWrong']==0 and t['wrongFields']==3,t
  assert len(report['safety']['runs'])==3 and report['safety']['cardCountErrors']>0,'Empty model cannot satisfy financial case coverage'
  assert p.evaluate("async()=>{const d=await import('./../../js/db.js');return Object.values(await d.dumpAll()).every(rows=>rows.length===0)}")
  assert p.evaluate("()=>window.__opened.every(n=>n.startsWith('sahapro_cep_db_TEST_V311_'))")

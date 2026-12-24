@@ -3,7 +3,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {hybridEligible,hybridKnownSenders,prepareHybrid,hybridRequest,completeHybrid,runHybrid} from '../js/assistant-hybrid.js';
 import {assistantSchema,validatePlan} from '../js/assistant-core.js';
 import {sourceContextHints} from '../js/assistant-source-context.js';
-import {source,cases,fixture,fixtureSettings,message} from './assistant-gold/real-messages/fixture.mjs';
+import {source,cases,fixture,fixtureSettings,message} from './assistant-gold/synthetic-messages/fixture.mjs';
 const opts=()=>({d:fixture(),today:source.today_for_test,rules:fixtureSettings().assistant_rules});
 const batch=message(source.cases.find(c=>c.id==='r00_tumu'));
 const additionalLine='TEST Bu satırın hangi işle ilgili olduğu belirsiz';
@@ -39,7 +39,7 @@ test('extra model source cannot forge signed-driver or phone-confidence authorit
 test('online automatic hybrid route requires registered phone sender evidence',()=>{assert(hybridKnownSenders(batch,fixture()));assert(!hybridKnownSenders('[1/11 18:00] Unknown: TEST work\n[1/11 18:01] Unknown: TEST fuel',fixture()));});
 
 test('model cannot add fuel already parsed from a clause of its source line',()=>{
- const text=batch.replace('3lt mazot alındı şantiyeden','3lt mazot alındı şantiyeden. TEST açıklaması bekleniyor');
+ const text=batch.replace('çalışma\n1tonluk makine 3lt mazot alındı şantiyeden','çalışma 1tonluk makine 3lt mazot alındı şantiyeden. Manitou TEST açıklaması bekleniyor');
  const s=prepareHybrid(text,opts());
  const entry=hybridRequest(s).entries.find(row=>!row.kind&&row.quote.includes('3lt'));
  assert(entry);

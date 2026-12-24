@@ -1,5 +1,8 @@
 name: Claim PDF detail integrity
 on:
+  push:
+    branches:
+      - audit/solo-debug-20261224
   pull_request:
     paths:
       - 'js/**'
@@ -19,6 +22,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/transfers/
+            !/data/remote-inbox/
+            !/tests/assistant-gold/real-messages/
+            !/qa-v311-phone/
+      - name: Enforce synthetic-only checkout
+        shell: bash
+        run: |
+          test ! -e data/transfers
+          test ! -e data/remote-inbox
+          test ! -e tests/assistant-gold/real-messages
+          test ! -e qa-v311-phone
       - name: Synthetic unit cases
         run: node --test tests/hakedis-pdf-details169.test.mjs
       - name: Browser runtime

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validatePlan,assistantSystem} from '../js/assistant-core.js';
-import {measureReal} from './assistant-gold/real-messages/measure.mjs';
-import {source,cases,fixture,message,fixtureSettings} from './assistant-gold/real-messages/fixture.mjs';
+import {measureReal} from './assistant-gold/synthetic-messages/measure.mjs';
+import {source,cases,fixture,message,fixtureSettings} from './assistant-gold/synthetic-messages/fixture.mjs';
 import {assistantQuestions} from '../js/assistant-questions.js';
 assert.equal(cases.length,20);assert.equal(source.business_rules.length,11);
 assert.ok(assistantSystem(fixtureSettings().assistant_rules).includes(fixtureSettings().assistant_rules));
@@ -20,7 +20,7 @@ const a={kind:'work',index:0,key:'work:0',missing:['customer'],fields:{customer:
 const questions=assistantQuestions([a,b]);assert.equal(questions.length,1);assert.equal(questions[0].targets.length,2);
 assert.equal(assistantQuestions([a,{...b,r:{unknownCustomerLabel:'Başka yer'}}]).length,2);
 assert.equal(assistantQuestions([{...a,saved:true}]).length,0);
-console.log('20 real pseudonymized messages + combined: no silent error, no invented money, no missing/extra cards; field-scoped questions PASS');
+console.log('20 synthetic messages + combined: no silent error, no invented money, no missing/extra cards; field-scoped questions PASS');
 
 // Source-context evidence must never turn invalid/relative dates into a checked today card.
 for(const kind of ['work','fuel']){

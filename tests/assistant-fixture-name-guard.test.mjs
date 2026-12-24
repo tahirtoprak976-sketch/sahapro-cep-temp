@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {source,records} from './assistant-gold/real-messages/fixture.mjs';
+import {source,records} from './assistant-gold/synthetic-messages/fixture.mjs';
 import {foldTr} from '../js/parser.js';
 const names=new Set(records.pseudonyms_extra);
 for(const person of source.fixture.personnel)for(const name of person.name.split('=')){

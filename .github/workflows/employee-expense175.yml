@@ -1,5 +1,8 @@
 name: Employee-paid food expense integrity
 on:
+  push:
+    branches:
+      - audit/solo-debug-20261224
   pull_request:
     paths:
       - 'js/**'
@@ -21,6 +24,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/transfers/
+            !/data/remote-inbox/
+            !/tests/assistant-gold/real-messages/
+            !/qa-v311-phone/tests/assistant-gold/real-messages/*.json
+            !/qa-v311-phone/app/tests/assistant-gold/real-messages/*.json
+      - name: Enforce synthetic-only checkout
+        shell: bash
+        run: |
+          test ! -e data/transfers
+          test ! -e data/remote-inbox
+          test ! -e tests/assistant-gold/real-messages
+          test -z "$(find qa-v311-phone -path '*/real-messages/*.json' -print -quit)"
+          node tools/test-support/synthetic-qa-inputs.mjs
       - name: Trust checked-out repository
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Complete Node regression suite

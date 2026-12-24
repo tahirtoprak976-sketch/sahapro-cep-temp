@@ -19,7 +19,7 @@ def put_new():
 def put_old():
     if os.path.exists(APP): shutil.rmtree(APP)
     os.makedirs(APP)
-    tar = subprocess.run(["git", "archive", OLD_REF], cwd=ROOT, capture_output=True, check=True).stdout
+    tar = subprocess.run(["git", "archive", OLD_REF,'--','.',':!data/transfers/**',':!data/remote-inbox/**',':!tests/assistant-gold/real-messages/**',':!qa-v311-phone/**'], cwd=ROOT, capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t: t.extractall(APP, members=(m for m in t if not m.name.startswith(('data/transfers/', 'data/remote-inbox/'))), filter='data')
     now = time.time()
     for dp, _, fs in os.walk(APP):

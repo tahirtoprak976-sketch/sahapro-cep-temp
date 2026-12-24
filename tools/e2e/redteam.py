@@ -87,7 +87,8 @@ with sync_playwright() as p:
  pg.evaluate('(id)=>location.hash="#/isler/"+id',offline)
  expect(pg.locator('#screen[data-view-ready="1"] .kv').filter(has_text='Müşteri').filter(has_text='<img src=x onerror="window.__xss=1">')).to_have_count(1)
  assert pg.evaluate('window.__xss||0')==0
- assert pg.locator('#screen img[onerror]').count()==0
+ assert pg.locator('#screen').inner_text().find('<img')>=0
+ expect(pg.locator('#screen img[onerror]')).to_have_count(0)
  assert not errors,errors
  print('PASS offline save/read and escaped hostile customer label; no page errors')
  # A waiting update must not cover a real form's Save button on a narrow phone.

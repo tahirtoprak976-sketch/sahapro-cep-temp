@@ -1,8 +1,19 @@
 // Privacy guard: accidentally committed source packages/keys must never be served as transfer files.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { TRANSFER_FORMAT, MAX_TRANSFER_FILE } from "../js/secure-transfer.js";
-const dir = new URL("../data/transfers/", import.meta.url);
+import { readdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { TRANSFER_FORMAT, MAX_TRANSFER_FILE, createRecipient, recipientCode, sealTransfer, openTransfer } from "../js/secure-transfer.js";
+const root = mkdtempSync(join(tmpdir(), 'TEST-transfer-publication-'));
+const dir = pathToFileURL(root + '/');
+try {
+const now = Date.parse('2026-11-04T12:00:00Z');
+const recipient = await createRecipient();
+const pkg = {format:'SAHAPRO_HISTORY_V1',title:'TEST publication',rows:[{row_id:'TEST-publish',kind:'work',date:'2026-11-04',customer:'TEST customer',vehicle:'TEST vehicle',work_type:'Moloz Nakliye',quantity:2,unit:'Sefer',unit_price:100,settlement_status:'unbilled_unpaid'}]};
+const sealed=await sealTransfer(pkg,recipientCode(recipient),{now});
+writeFileSync(new URL(sealed.id+'.json',dir),sealed.bytes);
+assert.equal((await openTransfer(sealed.bytes,recipient,{now})).pkg.rows[0].row_id,'TEST-publish');
 let files = 0;
 for (const name of readdirSync(dir)) {
   if (name === "README.md") continue;
@@ -19,4 +30,6 @@ for (const name of readdirSync(dir)) {
   assert.equal(p.suite, "ECDH-P256-HKDF-SHA256-AES256GCM");
   files++;
 }
-console.log(`secure-transfer-publication OK (${files} şifreli teslim dosyası; düz kaynak/anahtar dosyası yok)`);
+assert.equal(files,1,'Nonempty synthetic publication must be validated');
+console.log(`secure-transfer-publication TEST OK (${files} freshly generated encrypted envelope; real publication not read)`);
+} finally { rmSync(root,{recursive:true,force:true}); }
