@@ -45,15 +45,15 @@ export function prepareHybrid(text,opts){
  const session={v,coverage};sessions.set(session,{text,opts,registry,blocks});return session;
 }
 const eligibleEntry=e=>!e.ambiguousRange&&(!e.row||Object.values(validationResult(e.row,e.kind)).some(s=>[FIELD_STATE.UNKNOWN,FIELD_STATE.CONFLICT,FIELD_STATE.REVIEW].includes(s.state)));
-export function hybridRequest(session){
+export function hybridRequest(session,{unresolvedOnly=false}={}){
  const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');
- const entries=data.registry.filter(eligibleEntry);
+ const entries=data.registry.filter(e=>eligibleEntry(e)&&(!unresolvedOnly||e.lineCoverage?.state==='unresolved'));
  const schema={...assistantSchema(),properties:Object.fromEntries(['works','fuel'].map(k=>[k,assistantSchema().properties[k]]))};
  for(const [group,kind]of [['works','work'],['fuel','fuel']])schema.properties[group].items.properties.source_id={type:['string','null'],enum:[...entries.filter(e=>!e.kind||e.kind===kind).map(e=>e.id),null]};
  return {entries:entries.map(e=>({source_id:e.id,source_range:e.range,kind:e.kind,quote:e.quote,reporter:e.sender,date:e.date,work_type:e.work_type,verified:e.row?Object.fromEntries(Object.entries(e.row.fieldConfidence||{}).filter(([,s])=>[FIELD_STATE.CERTAIN,FIELD_STATE.INFERRED].includes(s.level))):{}})),schema};
 }
 const strip=(r,group)=>{const allowed=assistantSchema().properties[group].items.properties;return Object.fromEntries(Object.entries(r).filter(([key])=>Object.hasOwn(allowed,key)&&!['source_id','source_range'].includes(key)));};
-export function completeHybrid(session,plan={}){
+export function completeHybrid(session,plan={},sentSourceIds){
  const data=sessions.get(session);if(!data)throw Error('Yerel okuma oturumu yok.');assertAssistantPlan(plan);
  const used=new Set(),proposals=[...(plan.works||[]).map(r=>({kind:'work',r})),...(plan.fuel||[]).map(r=>({kind:'fuel',r}))];
  const counts=new Map();for(const {r}of proposals)counts.set(r.source_id,(counts.get(r.source_id)||0)+1);
@@ -63,6 +63,7 @@ export function completeHybrid(session,plan={}){
   const reasons=[];
   if(!entry)reasons.push(r.source_id?'kaynak kimliği eşleşmedi':'kaynak kimliği eksik');
   else{
+   if(sentSourceIds&&!sentSourceIds.has(entry.id))reasons.push('kaynak Gemini’ye gönderilmedi');
    if(!eligibleEntry(entry))reasons.push('kaynak model desteğine uygun değil');
    if(counts.get(entry.id)!==1||used.has(entry.id))reasons.push('aynı kaynak kimliği tekrarlandı');
    if(entry.kind&&entry.kind!==kind)reasons.push('kart türü farklı');
@@ -118,9 +119,9 @@ export function completeHybrid(session,plan={}){
  return session.v;
 }
 export async function runHybrid(session,{assist,signal}={}){
- const request=hybridRequest(session);if(signal?.aborted)throw new DOMException('Okuma iptal edildi','AbortError');
+ const request=hybridRequest(session,{unresolvedOnly:true});if(signal?.aborted)throw new DOMException('Okuma iptal edildi','AbortError');
  if(!request.entries.length||!assist)return completeHybrid(session);
- try{const plan=await assist(request);if(signal?.aborted)throw new DOMException('Okuma iptal edildi','AbortError');return completeHybrid(session,plan);}
+ try{const plan=await assist(request);if(signal?.aborted)throw new DOMException('Okuma iptal edildi','AbortError');return completeHybrid(session,plan,new Set(request.entries.map(entry=>entry.source_id)));}
  catch(error){if(signal?.aborted||error.name==='AbortError'||error.code==='ASSISTANT_ABORT')throw error;session.v._offlineNotices.push('Model desteği tamamlanamadı; yerel kartlar ve okunmamış kaynaklar korundu.');return completeHybrid(session);}
 }
 

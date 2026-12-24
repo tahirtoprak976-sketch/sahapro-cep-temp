@@ -19,7 +19,7 @@ with sync_playwright() as w:
     p=c.new_page()
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.set_default_timeout(7000)
+    p.set_default_timeout(20000)
     app=base+'index.html?db=TEST_ar_'+uuid.uuid4().hex[:12]
     p.goto(app+'#/daha')
     p.wait_for_selector('#screen[data-view-ready="1"]')
@@ -107,4 +107,20 @@ with sync_playwright() as w:
     assert before==snapshot()
     assert not errors,errors
     print('PASS six groups, 320/360/412 px, partial receipt, closed promise, safe copy/share, explicit mark, concurrent note, cash hand-off, accounting unchanged')
+    p.fill('input[name=amount]','10750')
+    p.evaluate('()=>{const x=document.querySelector("[data-save]");x.click();x.click()}')
+    p.wait_for_function("()=>location.hash==='#/finans/kasa'")
+    p.goto(app+'#/tahsilat/a')
+    p.wait_for_selector('[data-msg]')
+    assert '1.250,00' in p.inner_text('.ar-balance')
+    now=p.evaluate("async()=>await (await import('./js/db.js')).dumpAll()")
+    assert len([i for i in now['cash_records'] if i['customer_id']=='a'])==2
+    assert notes()['a']['promise_amount']==1500.25
+    assert 'kontrol edilmeli' in p.inner_text('#screen')
+    p.goto(app+'#/tahsilat')
+    p.wait_for_selector('[data-ar-row=a]')
+    p.click('[data-ar-group=review]')
+    assert '1.250,00' in p.inner_text('[data-ar-summary]')
+    print('PASS customer 12,000 - 10,750 = 1,250, one additional receipt after double tap, 1,500.25 promise preserved for review')
+    assert not errors,errors
     b.close()

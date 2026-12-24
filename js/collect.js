@@ -66,7 +66,7 @@ export async function screen(ctx) {
       <button class="btn sm" data-iban-save>Kaydet</button></div>
     ${notice("info", "Alacak = kesinleşen hakedişler + hakedişe girmemiş fiyatlı işler − tahsilatlar. Tahsilat en eski borçtan düşülür. Fiyatı girilmemiş ya da mazotla ödenen işler alacağa sayılmaz.")}`;
   qs('[data-refresh]',root).onclick=()=>ctx.reload();
-  if (res.rows.length) bindFilters(root,res,today);
+  if (res.rows.length) bindFilters(root,res,today,core);
   qs("[data-iban-save]", root).addEventListener("click", async () => {
     await db.metaSet("collect_iban", qs("[data-iban]", root).value.trim().toUpperCase());
     toast("Kaydedildi", "ok");
@@ -74,7 +74,7 @@ export async function screen(ctx) {
   return true;
 }
 
-function bindFilters(root,res,today) {
+function bindFilters(root,res,today,core) {
   const search=qs('[data-ar-search]',root), order=qs('[data-ar-order]',root);
   let group='all';
   const draw=()=>{

@@ -18,7 +18,7 @@ test('correct source ID/range/quote/sender/date cannot rewrite independently pro
 for(const mutation of ['forged','range','sender','quote','otherBlock','reuse','kind'])test('negative source contract '+mutation,()=>{const s=session(),entries=hybridRequest(s).entries,e=entries.find(e=>e.kind==='work'),p=proposal(e);if(mutation==='forged')p.source_id='forged';if(mutation==='range')p.source_range=[0,1];if(mutation==='sender')p.reporter='someone else';if(mutation==='quote')p.quote+=' changed';if(mutation==='otherBlock')p.source_id=entries.find(x=>x.source_id!==e.source_id).source_id;const v=completeHybrid(s,mutation==='kind'?{fuel:[p]}:{works:mutation==='reuse'?[p,p]:[p]});assert.equal(v.works.length+v.fuel.length,38);assert(v._offlineNotices.some(x=>x.includes('doğrulanamadı')));});
 test('real date conflict with verified ID remains held; old model date conflict remains unchanged',()=>{const s=session(),e=hybridRequest(s).entries.find(e=>e.kind==='work');const v=completeHybrid(s,{works:[{...proposal(e),date:'2020-01-01'}]});assert(v.works.some(r=>r.calendarConflict&&r.dateUnsure&&!r.ok));const c=cases[0],out=validatePlan({works:[{date:'2020-01-01',quote:message(c),quantity:1,unit:'Saat'}]},{...opts(),message:message(c)});assert(out.works.some(r=>r.calendarConflict&&!r.ok));});
 test('empty answer and API failure preserve all cards and unresolved source lines',async()=>{for(const assist of [async()=>({}),async()=>{throw Error('network')}]){const s=withUnresolved(),v=await runHybrid(s,{assist});assert.equal(v.works.length+v.fuel.length,38);assert(v._hybridCoverage.some(x=>x.state==='unresolved'));}});
-test('cancellation cannot publish a completed draft or produce business writes',async()=>{const s=session(),c=new AbortController();await assert.rejects(()=>runHybrid(s,{signal:c.signal,assist:async()=>{c.abort();return {};}}),{name:'AbortError'});});
+test('cancellation cannot publish a completed draft or produce business writes',async()=>{const s=withUnresolved(),c=new AbortController();await assert.rejects(()=>runHybrid(s,{signal:c.signal,assist:async()=>{c.abort();return {};}}),{name:'AbortError'});});
 
 test('legacy prepare_plan validates supplied source refs; forged refs cannot borrow phone readiness',()=>{const c=cases[0],text=message(c),o=opts(),h=sourceContextHints(text,o.d,o.today,o.rules)[0];const row={...Object.fromEntries(Object.entries(h.fields).map(([k,v])=>[k,v.value])),date:h.date,quote:h.quote,reporter:h.reporter,source_id:h.source_id,source_range:h.source_range};const good=validatePlan({works:[row]},{...o,message:text});assert(!good.works[0].sourceNeedsReview);for(const altered of [{...row,source_id:'forged'},{...row,source_range:[0,1]}]){const bad=validatePlan({works:[altered]},{...o,message:text});assert(bad.works[0].sourceNeedsReview);assert(!bad.works[0].ok);}});
 
@@ -75,4 +75,23 @@ test('model proposal diagnostics identify conflicts and rejection reasons withou
  ]);
  assert.equal(v.works[2].quantity,1);
  assert(!JSON.stringify(v._hybridProposalDiagnostics).includes(first.source_id));
+});
+
+test('complete WhatsApp source coverage skips Gemini even with an available model',async()=>{
+ const v=await runHybrid(session(),{assist:()=>assert.fail('Gemini must not be requested')});
+ assert.equal(v.works.length,33);
+ assert.equal(v.fuel.length,5);
+ assert.equal(v._hybridCoverage.filter(row=>row.state==='unresolved').length,0);
+});
+
+test('Gemini receives only unresolved source IDs and cannot edit an unsent local card',async()=>{
+ const s=withUnresolved(),unsent=hybridRequest(s).entries.find(entry=>entry.kind==='work');
+ const v=await runHybrid(s,{assist:({entries,schema})=>{
+  assert.deepEqual(entries.map(entry=>entry.quote),[additionalLine]);
+  for(const group of ['works','fuel'])assert.deepEqual(schema.properties[group].items.properties.source_id.enum,[entries[0].source_id,null]);
+  return {works:[{...proposal(unsent),quantity:99}]};
+ }});
+ assert.equal(v.works[2].quantity,1);
+ assert.equal(v.works.length+v.fuel.length,38);
+ assert.deepEqual(v._hybridProposalDiagnostics,[{card:3,reasons:['kaynak Gemini’ye gönderilmedi']}]);
 });
