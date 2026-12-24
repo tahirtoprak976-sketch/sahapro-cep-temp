@@ -1415,3 +1415,33 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
 .field-inbox [data-directory] small:not([hidden]){display:block;margin-top:3px;color:#415d74;font-weight:400}
 .field-inbox [data-directory] [data-needs]:not([hidden]){color:#884411}
 .field-inbox [data-all-sites]{margin-bottom:8px}
+
+/* Gün sonu incelemesi */
+.close-link,.dc-panel header,.dc-item,.dc-panel summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.close-link{padding:9px 12px;border-radius:12px;background:#fff3d8;color:#493208;text-decoration:none;font-size:14px;min-height:44px}
+.close-link span{font-weight:700;white-space:nowrap}
+.dc-panel{border-radius:20px;background:#122e46;padding:16px 14px 12px;color:white;margin:14px 0;overflow-wrap:anywhere}
+.dc-panel header b{font-size:19px}
+.dc-panel small{display:block;font-size:13px;line-height:1.4;font-weight:450;margin-top:3px;color:#52667a}
+.dc-panel header small{color:#c6d8e5}
+.dc-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.dc-stats a{background:#214360;border-radius:13px;padding:10px 14px;color:white;text-decoration:none;font-size:14px}
+.dc-stats strong{display:block;font-size:26px;line-height:1.3;color:#ffd077}
+.dc-panel strong{font-variant-numeric:tabular-nums}
+.dc-rows{background:#fff;color:#142e45;border-radius:14px}
+.dc-rows h3{font-size:13px;background:#e9eff5;color:#42586a;padding:9px 13px;margin:0}
+.dc-panel details{padding:0 12px}
+.dc-panel details+details{border-top:1px solid #dfe6ec}
+.dc-panel summary{min-height:66px;cursor:pointer;font-weight:700;padding:12px 0;font-size:15px;line-height:1.25}
+.dc-panel summary::-webkit-details-marker{display:none}
+.dc-panel summary span{flex:1}
+.dc-panel summary strong{max-width:45%;text-align:right}
+.dc-panel summary:after{content:"›";font-size:20px;color:#657b8d}
+.dc-panel details[open]>summary:after{transform:rotate(90deg)}
+.dc-warn>summary strong{color:#954400;background:#fff2d7;border-radius:8px;padding:5px 7px}
+.dc-content{font-size:14px;padding:0 0 9px}
+.dc-content b{display:block;padding:8px;color:#854000}
+.dc-item{min-height:46px;background:#f0f5fa;border-radius:10px;padding:10px;color:#103853;text-decoration:none;font-weight:650;margin-bottom:6px}
+[data-close-group] summary{cursor:pointer;font-weight:700;min-height:36px}
+[data-close-group][open] summary{margin-bottom:10px}
+.dc-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:16px}.dc-actions .btn{white-space:normal;min-width:0;padding:10px 4px;font-size:14px}

@@ -60,7 +60,7 @@ export function watchRecords(fn) {
 export function fuelReadView(parts) {
   return (
     (!parts[0]) ||
-    (['isler','yakit','bakim','fisler'].includes(parts[0]) && !parts[1]) ||
+    (['isler','yakit','bakim','fisler','gunsonu'].includes(parts[0]) && !parts[1]) ||
     (parts[0]==='isler'&&parts[1]==='kontrol') ||
     (parts[0] === "musteriler" &&
       !parts.includes("new") &&
