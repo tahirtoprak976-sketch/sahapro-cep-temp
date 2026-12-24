@@ -2,10 +2,12 @@ from support.browser_runtime import launch_chromium, open_assistant
 from support.synthetic_catalog import install_catalog
 # SAHAPRO işletme simülasyonu: 3 şoför telefonu + patron telefonu, birkaç gün; gerçek ekranlar üzerinden.
 # Sonunda: Veri Sağlığı = 0 hata, sayılar tutarlı, yedek → başka telefona geri yükleme birebir.
-import json, base64, os, sys, random
+import datetime, json, base64, os, sys, random
 from playwright.sync_api import sync_playwright
 U = "http://localhost:8841/"
 PIN = "482917"
+# The approved leave calendar covers 2026. All TEST devices use the same date.
+SIMULATION_TIME = datetime.datetime(2026, 12, 14, 12, tzinfo=datetime.timezone.utc)
 OUT = os.environ.get("SIM_OUT", "/tmp/sahapro_sim") + "/tohum-" + (sys.argv[1] if len(sys.argv) > 1 else "7"); os.makedirs(OUT, exist_ok=True)  # paralel koşular birbirinin dosyasını ezmesin
 random.seed(int(sys.argv[1]) if len(sys.argv) > 1 else 7)
 FAIL = []
@@ -39,12 +41,13 @@ with sync_playwright() as p:
         plan = PLANS.pop(0) if PLANS else {}
         route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(plan, ensure_ascii=False)}]}, "finishReason": "STOP"}]}, ensure_ascii=False))
     pg = boss.new_page(); pg.on("pageerror", lambda e: errs.append("BOSS " + str(e)))
+    pg.clock.set_fixed_time(SIMULATION_TIME)
     pg.route("https://generativelanguage.googleapis.com/**", gem)
     install_catalog(pg, U)
     pg.goto(U + "index.html"); pg.wait_for_timeout(5000)
     TODAY = pg.evaluate("(async()=>(await import('./js/ui.js')).todayStr())()")
     def day(n):
-        import datetime; return (datetime.date.fromisoformat(TODAY) - datetime.timedelta(days=n)).isoformat()
+        return (datetime.date.fromisoformat(TODAY) - datetime.timedelta(days=n)).isoformat()
     ids = pg.evaluate("""async()=>{const db=await import('./js/db.js');const c=await import('./js/security-core.js');
       await db.metaSet('gemini_key','K');await db.metaSet('gemini_model','gemini-2.5-flash');await db.metaSet('gemini_consent',true);
       await db.metaSet('sec_lock',{...(await c.hashSecret('482917')),idle_min:30,away_min:15});
@@ -73,6 +76,7 @@ with sync_playwright() as p:
         url = mklink(pid)
         c = b.new_context(viewport={'width': 390, 'height': 844}); c.add_init_script(SHARE_MOCK)
         dp = c.new_page(); dp.on("pageerror", lambda e, n=name: errs.append(n + " " + str(e)))
+        dp.clock.set_fixed_time(SIMULATION_TIME)
         dp.goto(url); dp.wait_for_timeout(3500)
         check("şoför ekranı" in dp.inner_text("#screen"), f"{name}: şoför uygulaması açıldı")
         phones[name] = dp
@@ -180,7 +184,6 @@ with sync_playwright() as p:
             pg.wait_for_selector('.sheet');pg.click('.sheet [data-x="1"]')
         pg.wait_for_timeout(800)
         return pg.evaluate("""async pid=>(await(await import('./js/db.js')).listActive('izin_kayitlari')).filter(x=>x.personelId===pid)""",pid)
-    import datetime
     nx = lambda n: (datetime.date.fromisoformat(TODAY) + datetime.timedelta(days=n)).isoformat()
     t=leave(ids["drivers"][1][0],nx(10),nx(14),True)
     check(len(t)==1 and t[0]['planDurumu']=='onayli' and t[0]['belgeDurumu']!='imzali_arsiv','TEST annual plan explicitly approved; no unsigned signed archive')
@@ -340,7 +343,9 @@ with sync_playwright() as p:
     before = pg.evaluate(snap)
     bk = pg.evaluate("async()=>{const db=await import('./js/db.js');const b=await import('./js/backup.js');const e=await import('./js/backup-crypt.js');const o=await b.fullBackup(db);const by=await e.encodeBackup(o,'yedekSifre1');let s='';for(let i=0;i<by.length;i+=0x8000)s+=String.fromCharCode(...by.subarray(i,i+0x8000));return btoa(s)}")
     new = b.new_context(); new.add_init_script("try{localStorage.setItem('sp_role','boss')}catch(e){}")
-    np = new.new_page(); np.on("pageerror", lambda e: errs.append("NEW " + str(e))); np.goto(U + "index.html"); np.wait_for_timeout(4000)
+    np = new.new_page(); np.on("pageerror", lambda e: errs.append("NEW " + str(e)))
+    np.clock.set_fixed_time(SIMULATION_TIME)
+    np.goto(U + "index.html"); np.wait_for_timeout(4000)
     res = np.evaluate("""async(b64)=>{const db=await import('./js/db.js');const b=await import('./js/backup.js');const e=await import('./js/backup-crypt.js');
       const by=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const o=await e.decodeBackup(by,async()=>'yedekSifre1');try{await b.restoreBackup(db,o,true);return 'ok'}catch(x){return 'ERR '+x.message}}""", bk)
     check(res == "ok", f"şifreli yedek yeni telefona geri yüklendi ({res})")
