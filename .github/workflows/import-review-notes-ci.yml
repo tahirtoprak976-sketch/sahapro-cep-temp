@@ -4,6 +4,7 @@ name: SOLO data preservation validation
 on:
   push:
     branches:
+      - fix/solo-whatsapp-review
       - fix/manual-unit-integrity167
       - fix/personnel-access166
       - feat/personnel-centre165
@@ -152,6 +153,8 @@ jobs:
           trap 'kill "$hybrid_pid" || true' EXIT
           /tmp/solo-e2e-venv/bin/python tools/e2e/assistant_hybrid162.py http://127.0.0.1:8895/
           /tmp/solo-e2e-venv/bin/python tools/e2e/whatsapp_partial164.py http://127.0.0.1:8895/
+          /tmp/solo-e2e-venv/bin/python tools/e2e/whatsapp_save_guards181.py http://127.0.0.1:8895/
+          /tmp/solo-e2e-venv/bin/python tools/e2e/share_target_auth169.py
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_hybrid162.py --source-root . --artifacts /tmp/hybrid162-upgrade
 
       - name: Fetch the pinned read-only QA source for exact byte comparisons
@@ -394,6 +397,8 @@ jobs:
           /tmp/solo-e2e-venv/bin/python tools/e2e/upgrade_maintenance116.py --source-root . --baseline-ref fe5cb6e --baseline-version 'SAHAPRO SOLO v3.10.39' --artifacts /tmp/solo-weekly140-upgrade
 
       - name: Run every Node test file from the exact checkout
+        id: node_validation
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         run: |
           set -euo pipefail
           files=0
@@ -598,7 +603,7 @@ jobs:
           node tests/personnel-legal-decision.test.mjs
 
       - name: Retain complete Node diagnostics before browser validation
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.node_validation.outcome == 'success' || steps.node_validation.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: solo-node-diagnostics-${{ github.sha }}

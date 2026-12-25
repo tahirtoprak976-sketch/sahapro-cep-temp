@@ -1,11 +1,13 @@
 """Actual schema8 -> schema8 installed SW upgrade, synthetic records and bytes."""
 import argparse,functools,hashlib,io,json,shutil,subprocess,tarfile,tempfile,threading,uuid
 from pathlib import Path,PurePosixPath
+from support.release_assets import release_assets
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 from PIL import Image
 ap=argparse.ArgumentParser();ap.add_argument('--source-root',default='.');ap.add_argument('--baseline-ref',default='887d73ee140924a2adcea23553d4e9245169e7cf');ap.add_argument('--artifacts',default='/tmp/solo-maintenance-upgrade118');a=ap.parse_args();root=Path(a.source_root).resolve();out=Path(a.artifacts);out.mkdir(parents=True,exist_ok=True)
+expected_version, expected_cache = release_assets(root)
 with tempfile.TemporaryDirectory(prefix='solo-maintenance-upgrade118-') as tmp:
  old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref],cwd=root)
  with tarfile.open(fileobj=io.BytesIO(archive)) as t:
@@ -48,9 +50,9 @@ with tempfile.TemporaryDirectory(prefix='solo-maintenance-upgrade118-') as tmp:
   assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")==old_version
   p.wait_for_selector('#update-bar [data-upd]')
   with p.expect_navigation(wait_until='domcontentloaded'):p.click('#update-bar [data-upd]')
-  p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")=='SAHAPRO SOLO v3.10.83';assert p.evaluate(snap)==before
+  p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")==expected_version;assert p.evaluate(snap)==before
   assert p.evaluate("async()=>(await import('./js/core.js')).SCHEMA_VERSION")==8
-  cached=p.evaluate("async()=>{const names=await caches.keys(),name=names.find(x=>x==='sahapro-solo-v3-20261225-site-profit186'),c=await caches.open(name);return {name,files:await Promise.all(['remote-approved-core.js','remote-approved-crypto.js','remote-approved-db.js','remote-approved-runner.js','remote-approved-ui.js'].map(async f=>{const r=await c.match('./js/'+f);return {f,text:r?await r.text():null};}))};}")
+  cached=p.evaluate("async expectedCache=>{const names=await caches.keys(),name=names.find(x=>x===expectedCache),c=await caches.open(name);return {name,files:await Promise.all(['remote-approved-core.js','remote-approved-crypto.js','remote-approved-db.js','remote-approved-runner.js','remote-approved-ui.js'].map(async f=>{const r=await c.match('./js/'+f);return {f,text:r?await r.text():null};}))};}",expected_cache)
   for item in cached['files']:assert item['text']==(root/'js'/item['f']).read_text()
-  c.set_offline(True);p.reload();p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate(snap)==before;assert not errors,errors;p.screenshot(path=str(out/'offline-upgraded.png'),full_page=True);(out/'result.json').write_text(json.dumps({'old_version':old_version,'new_version':'SAHAPRO SOLO v3.10.83','schema':8,'exact_preservation':True,'offline':True,'worker':cached['name'],'errors':errors},indent=2));print('upgrade remote118 PASS: installed schema8 preserved exactly; original records/meta/drafts/attachments untouched; new worker and all5 modules exact; offline reopen',flush=True);b.close()
+  c.set_offline(True);p.reload();p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate(snap)==before;assert not errors,errors;p.screenshot(path=str(out/'offline-upgraded.png'),full_page=True);(out/'result.json').write_text(json.dumps({'old_version':old_version,'new_version':expected_version,'schema':8,'exact_preservation':True,'offline':True,'worker':cached['name'],'errors':errors},indent=2));print('upgrade remote118 PASS: installed schema8 preserved exactly; original records/meta/drafts/attachments untouched; new worker and all5 modules exact; offline reopen',flush=True);b.close()
  server.shutdown()

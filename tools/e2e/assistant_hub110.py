@@ -25,7 +25,16 @@ with sync_playwright()as w:
  before=business();full=snapshot()
  p.click('[data-hub-task=today]');p.wait_for_selector('.assistant-hub-answer');assert '1 iş' in p.locator('[data-hub-output]').inner_text() and '3 Saat' in p.locator('[data-hub-output]').inner_text();assert snapshot()==full
  assert not p.evaluate("(async()=>{const r=await import('./js/update-safety.js');return r.updateRisk(document.querySelector('#screen')).unsaved})()")
- p.fill('[data-msg]','TEST korunacak mesaj');p.wait_for_function("async()=>await(await import('./js/db.js')).metaGet('assistant_draft')==='TEST korunacak mesaj'");full=snapshot()
+ p.fill('[data-msg]','TEST korunacak mesaj')
+ p.evaluate("""async()=>{
+  const db=await import('./js/db.js'), deadline=performance.now()+5000;
+  while(performance.now()<deadline){
+   if(await db.metaGet('assistant_draft')==='TEST korunacak mesaj')return;
+   await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw Error('Assistant draft was not committed before the read-only check');
+ }""")
+ full=snapshot()
  p.click('[data-hub-task=payments]');p.wait_for_selector('.assistant-hub-answer');assert 'Kayıtlı' in p.locator('[data-hub-title]').inner_text() or 'ödeme' in p.locator('[data-hub-title]').inner_text().lower();assert p.input_value('[data-msg]')=='TEST korunacak mesaj' and snapshot()==full
  p.click('[data-hub-close]');p.fill('[data-msg]','');p.click('[data-hub-group=records]');p.click('[data-hub-task=sites]');p.wait_for_selector('[data-hub-record-list]');p.fill('[data-hub-record-query]','Doğu TEST');p.locator('[data-hub-record]').wait_for();assert p.locator('[data-hub-record]').count()==1;p.click('[data-hub-record]');p.wait_for_selector('[data-hub-customer-work]');assert 'Çatı TEST (Akarsu TEST)' in p.locator('[data-hub-output]').inner_text();p.evaluate('()=>{TEST_customer_gate=new Promise(r=>globalThis.TEST_customer_release=r);}');p.click('[data-hub-customer-work]');p.wait_for_function('()=>globalThis.TEST_customer_waiting===true');p.wait_for_selector('[data-review-overview]');p.locator('[data-kind=work] [data-record-details]').evaluate('e=>e.open=true');p.select_option('[data-kind=work] [name=customer]','P');p.evaluate('TEST_customer_release()');p.wait_for_function("()=>document.querySelector('[data-hub-customer-work]')&&!document.querySelector('[data-assistant-hub]').hasAttribute('aria-busy')&&!document.querySelector('[data-ask]').disabled");assert p.input_value('[data-kind=work] [name=customer]')=='P','Delayed source read must not overwrite a manual customer selection'
  p.click('[data-hub-customer-work]');p.wait_for_selector('.sheet');p.click('.sheet [data-x="1"]');p.wait_for_selector('[data-review-overview]');p.wait_for_function("()=>document.querySelector('[data-kind=work] [name=customer]')?.value==='C'&&!document.querySelector('[data-ask]').disabled")

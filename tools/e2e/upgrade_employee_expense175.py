@@ -1,11 +1,13 @@
 """Actual schema8 -> schema8 installed SW upgrade, synthetic records and bytes."""
 import argparse,functools,hashlib,io,json,shutil,subprocess,tarfile,tempfile,threading,uuid
 from pathlib import Path,PurePosixPath
+from support.release_assets import release_assets
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 from PIL import Image
 ap=argparse.ArgumentParser();ap.add_argument('--source-root',default='.');ap.add_argument('--baseline-ref',default='05925f80375b255437c4cc1d5e2416e47cf78a0d');ap.add_argument('--baseline-version',choices=['3.10.73','3.10.74'],default='3.10.73');ap.add_argument('--artifacts',default='/workspace/employee-food175-artifacts/upgrade');a=ap.parse_args();root=Path(a.source_root).resolve();out=Path(a.artifacts);out.mkdir(parents=True,exist_ok=True)
+expected_version, expected_cache = release_assets(root)
 with tempfile.TemporaryDirectory(prefix='solo-live-upgrade153-') as tmp:
  old=Path(tmp)/'old';old.mkdir();archive=subprocess.check_output(['git','archive',a.baseline_ref],cwd=root)
  with tarfile.open(fileobj=io.BytesIO(archive)) as t:
@@ -53,13 +55,13 @@ with tempfile.TemporaryDirectory(prefix='solo-live-upgrade153-') as tmp:
   assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")==old_version
   p.wait_for_selector('#update-bar [data-upd]')
   with p.expect_navigation(wait_until='domcontentloaded'):p.click('#update-bar [data-upd]')
-  p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")=='SAHAPRO SOLO v3.10.83';assert p.evaluate(snap)==before
+  p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate("async()=>(await import('./js/core.js')).APP_VERSION")==expected_version;assert p.evaluate(snap)==before
   assert p.evaluate("async()=>(await import('./js/core.js')).SCHEMA_VERSION")==8
   if prior_claim:
    proof=p.evaluate("""async prior=>{const r=await import('./js/remote-approved-db.js'),d=await import('./js/db.js');if(await r.remoteAuthority())throw Error('TEST upgrade unexpectedly enabled a transport');const result=await r.commitApprovedPacket(prior.packet,prior.channel),all=await d.dumpAll(),meal=all.expense_records.find(x=>x.id===prior.expense);return {replayed:result.replayed,one:all.expense_records.filter(x=>x.history_source?.row_id==='TEST upgrade prior meal').length===1,unpaid:meal?.reimbursement_status==='Bekliyor'&&meal.amount===135.25,noCash:all.cash_records.length===0&&all.bank_movements.length===0};}""",prior_claim)
    assert proof=={'replayed':True,'one':True,'unpaid':True,'noCash':True},proof
    assert p.evaluate(snap)==before
-  cached=p.evaluate("async()=>{const names=await caches.keys(),name=names.find(x=>x==='sahapro-solo-v3-20261225-site-profit186'),c=await caches.open(name);return {name,files:await Promise.all(['central-mirror-core.js','central-mirror-runner.js','fuel-barter-core.js','fuel-barter-db.js','remote-approved-core.js','remote-approved-db.js','db.js','backup.js','employee-expense-core.js','employee-expense-db.js','field-whatsapp-share.js','wa-bulk-core.js','assistant-safety.js'].map(async f=>{const r=await c.match('./js/'+f);return {f,text:r?await r.text():null};}))};}")
+  cached=p.evaluate("async expectedCache=>{const names=await caches.keys(),name=names.find(x=>x===expectedCache),c=await caches.open(name);return {name,files:await Promise.all(['central-mirror-core.js','central-mirror-runner.js','fuel-barter-core.js','fuel-barter-db.js','remote-approved-core.js','remote-approved-db.js','db.js','backup.js','employee-expense-core.js','employee-expense-db.js','field-whatsapp-share.js','wa-bulk-core.js','assistant-safety.js'].map(async f=>{const r=await c.match('./js/'+f);return {f,text:r?await r.text():null};}))};}",expected_cache)
   for item in cached['files']:assert item['text']==(root/'js'/item['f']).read_text()
-  c.set_offline(True);p.reload();p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate(snap)==before;assert not errors,errors;p.screenshot(path=str(out/'offline-upgraded.png'),full_page=True);(out/'result.json').write_text(json.dumps({'old_version':old_version,'new_version':'SAHAPRO SOLO v3.10.83','schema':8,'prior_employee_claim_replay_verified':prior_claim is not None,'exact_preservation':True,'offline':True,'worker':cached['name'],'errors':errors},indent=2));print('upgrade employee expense175 PASS: installed schema8 preserved exactly; original records/meta/drafts/attachments untouched; new worker and all tested modules exact; offline reopen',flush=True);b.close()
+  c.set_offline(True);p.reload();p.wait_for_selector('#screen[data-view-ready="1"]');assert p.evaluate(snap)==before;assert not errors,errors;p.screenshot(path=str(out/'offline-upgraded.png'),full_page=True);(out/'result.json').write_text(json.dumps({'old_version':old_version,'new_version':expected_version,'schema':8,'prior_employee_claim_replay_verified':prior_claim is not None,'exact_preservation':True,'offline':True,'worker':cached['name'],'errors':errors},indent=2));print('upgrade employee expense175 PASS: installed schema8 preserved exactly; original records/meta/drafts/attachments untouched; new worker and all tested modules exact; offline reopen',flush=True);b.close()
  server.shutdown()
