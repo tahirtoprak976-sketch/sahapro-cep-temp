@@ -78,7 +78,8 @@ with sync_playwright() as p:
  # Offline local data and escaping of a hostile source/customer label.
  c.set_offline(True)
  offline=pg.evaluate("""async()=>{const db=await import('./js/db.js');const v=(await db.listActive('vehicles'))[0];const name='<img src=x onerror="window.__xss=1">';const c=await db.saveNew('customers',{name},'TEST');const w=await db.saveNew('work_records',{date:'2026-05-11',customer_id:c.id,vehicle_id:v.id,work_type:'Kazı',unit:'Saat',quantity:1},'TEST');return w.id}""")
- pg.evaluate('(id)=>location.hash="#/isler/"+id',offline);pg.wait_for_timeout(700)
+ pg.evaluate('(id)=>location.hash="#/isler/"+id',offline)
+ pg.wait_for_function("()=>document.querySelector('#screen[data-view-ready=\"1\"]')?.innerText.includes('<img')")
  assert pg.evaluate('window.__xss||0')==0
  assert pg.locator('#screen').inner_text().find('<img')>=0
  assert not errors,errors
