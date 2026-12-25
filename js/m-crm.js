@@ -88,6 +88,7 @@ async function customers(ctx) {
     ${searchBar('Müşteri, ana firma, yetkili veya telefon ara…',q)}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0" aria-label="Müşteri filtreleri">${Object.entries(CUSTOMER_VIEWS).map(([key,label])=>`<button class="chip" data-customer-view="${key}">${esc(label)}</button>`).join('')}</div>
     <div class="field customer-list-sort"><label for="customer-directory-sort">Sıralama</label><select id="customer-directory-sort" data-customer-sort>${Object.entries(CUSTOMER_SORTS).map(([key,label])=>`<option value="${key}">${esc(label)}</option>`).join('')}</select></div>
+    <a class="ar-entry" href="#/santiye-kar"><strong>Şantiye ve Müşteri Kârlılığı</strong><b aria-hidden="true">›</b></a>
     <div data-customer-totals></div><p class="tiny muted">TL ve mazot ayrıdır. Taşeronların hesabı ana firmaya eklenmez; fiyatı eksik işler TL alacağına katılmaz.</p>
     <p class="small" role="status" data-customer-count></p><div data-list></div></section>
     `;

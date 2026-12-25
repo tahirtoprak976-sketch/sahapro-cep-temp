@@ -29,7 +29,7 @@ export function profitPeriod(period,today=todayStr()){
   return {from:period==='rolling'?addDays(today,-29):first,to:today};
 }
 
-function workValue(d,w){
+export function workValue(d,w){
   const p=w.price_snapshot;
   if(isFreeWork(w))return {label:'Bedelsiz',amount:0};
   if(positive(w.customer_fuel_allowance_l)||w.fuel_rule_id||p?.price_source==='Mazot karşılığı')
