@@ -1,5 +1,5 @@
 import {whatsappSourceBlocks,whatsappHeaderText} from './whatsapp-source-blocks.js';
-import {sourceProof,carrySourceProof,statedTripDistribution} from './assistant-source-context.js';
+import {sourceProof,carrySourceProof,statedTripDistribution,ignoredFieldActivity,isNonVehicleFuel} from './assistant-source-context.js';
 // Offline review adapter. Existing evidence/validation engines stay unchanged.
 import {assertNotFieldShare} from './field-whatsapp-share.js';
 import {validatePlan,validateExtras} from './assistant-core.js';
@@ -113,8 +113,13 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
    r.issues??=[];r.raw_message=block.raw;
    if(knownSender&&!r.personnel_id){r.personnel_id=knownSender.id;r.fieldConfidence.personnel_id={value:knownSender.id,level:'KESIN',reason:'Kayıtlı gönderen veya onaylı kişi diğer adı',source:'offline_sender'};r.issues=r.issues.filter(x=>!/^Personel .*mesajda yazmıyor/.test(x));}
    const scope=r.source_quote||block.body,n=norm(scope);
+   const fieldContext=contextFor(r,block,contexts);
+   if(ignoredFieldActivity(scope,kind)||ignoredFieldActivity(fieldContext?.text,kind)){
+    result._offlineNotices.push('Olumsuz bildirilen iş veya yakıt hareketi taslağa alınmadı.');
+    continue;
+   }
    if(/\b(?:teklif|yapilacak|planlandi)\b/.test(n)&&!/\b(?:yapti|yapildi|calisti|tamamlandi)\b/.test(n)){result._offlineNotices.push('Teklif veya iş planı, yapılmış iş / alınmış para olarak kaydedilmedi.');continue;}
-   const field=policy.date?{date:policy.date,level:'KESIN',reason:'Mesajdaki açık toplu iş tarihi'}:policy.dateIssue?{date:r.date,level:'BILINMIYOR',reason:policy.dateIssue,conflict:true}:contextFor(r,block,contexts);
+   const field=policy.date?{date:policy.date,level:'KESIN',reason:'Mesajdaki açık toplu iş tarihi'}:policy.dateIssue?{date:r.date,level:'BILINMIYOR',reason:policy.dateIssue,conflict:true}:fieldContext;
    if(field?.level==='BILINMIYOR'||!field?.date||!validDate(field.date)||field.date>today){
     if(field?.date==null&&field?.conflict){r.date='';r.dateConflict=true;}
     r.ok=false;r.okData=false;r.dateUnsure=true;
@@ -139,7 +144,7 @@ export function offlinePlan(raw,{d,today,rules='',negatives=[]}){
      if(!r.issues.includes(conflict))r.issues.push(conflict);
     }
    }
-   if(kind==='fuel'&&/\b(?:depoya|tanka|musteriye|musterinin|biz verdik)\b/.test(norm(r.source_quote||block.body))){result._offlineNotices.push('Depo girişi veya müşteriye mazot teslimi yakıt tüketimi olarak yazılmadı; ilgili depo / müşteri mazot ekranında inceleyin.');continue;}
+   if(kind==='fuel'&&isNonVehicleFuel(scope)){result._offlineNotices.push('Depo girişi veya müşteriye mazot teslimi yakıt tüketimi olarak yazılmadı; ilgili depo / müşteri mazot ekranında inceleyin.');continue;}
    if(block.sender&&!r.reporter)r.reporter=block.sender;
    if(!knownSender&&block.sender)r.offlineSenderNote='Gönderen kayıtlı değil; zimmetli araç varsayılmadı.';
    result[kind==='work'?'works':'fuel'].push(r);

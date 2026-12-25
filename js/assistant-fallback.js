@@ -4,6 +4,7 @@
 import { analyzeMessage } from "./message-engine.js";
 import {offlineBlocks,offlineLineContexts} from './offline-whatsapp.js';
 import {foldTr} from './parser.js';
+import {ignoredFieldActivity,isNonVehicleFuel} from './assistant-source-context.js';
 
 const FUEL = /(\d+(?:[.,]\d+)?)\s*(?:lt|litre|l)\b[^\n.]*?(?:mazot|motorin|yakıt|yakit)|(?:mazot|motorin|yakıt|yakit)[^\n.]*?(\d+(?:[.,]\d+)?)\s*(?:lt|litre|l)\b/giu;
 const RECEIVED = /(alındı|alindi|aldık|aldik|aldım|aldim|verdi|getirdi|gönderdi|gonderdi)/i;
@@ -18,6 +19,7 @@ export function localCandidates(message, d, today) {
   for (const r of rows) {
     if (r.kind && r.kind !== "work") continue;
     if (!(r.customer_id || r.work_type || r.quantity)) continue;
+    if (ignoredFieldActivity(r.raw_message || r.description,'work')) continue;
     const missing = [];
     if (!r.customer_id) missing.push("müşteri");
     if (!r.work_type) missing.push("iş türü");
@@ -37,6 +39,7 @@ export function localCandidates(message, d, today) {
       // Only a standalone source continuation belongs to this line; never append the next fuel/job.
       const continuation=/^\s*(?:şantiyeden|santiyeden|müşteriden|musteriden|depodan|istasyondan|petrolden)\s*[.!]?\s*$/i.test(next)?' '+next:'';
       const ln=current.text+continuation;
+      if(ignoredFieldActivity(ln,'fuel')||isNonVehicleFuel(ln))continue;
       for(const m of ln.matchAll(FUEL)){
         const L=Number(String(m[1]||m[2]).replace(',','.'));
         if(!(L>0)||out.fuel.some(f=>f.line===line&&f.liters===L))continue;

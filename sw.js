@@ -1,5 +1,5 @@
 // Versioned atomic app shell. Existing cached assets are never mixed with a new release.
-const CACHE = "sahapro-solo-v3-20261225-fleet-profit185";
+const CACHE = "sahapro-solo-v3-20261225-fleet-profit185-local-assistant";
 const CDN_CACHE = "sahapro-solo-cdn-v1";
 const ASSETS = [
   "./js/fleet-profit-core.js","./js/fleet-profit-ui.js",
