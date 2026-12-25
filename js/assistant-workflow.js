@@ -28,6 +28,23 @@ export function startDraftPlan(message){
  }
  return null;
 }
+
+export function parseLocalCollection(message){
+ if(String(message||'').length>160||/\n/.test(message))return null;
+ const match=/^(.+?)\s+icin\s+(?:(nakit|havale|eft)\s+)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(tl|lira|₺)(?:\s+(nakit|havale|eft))?\s+tahsilat(?: kaydi)? (?:hazirla|olustur|ekle|gir|kaydet)[.!]?$/.exec(text(message));
+ if(!match||match[2]&&match[5])return null;
+ const value=parseTrNumber(match[3]);
+ if(!(value>0&&value<=1e12))return null;
+ const method=match[2]||match[5];
+ return {customer:key(match[1]),amount:value,method:!method?null:method==='nakit'?'Nakit':'Havale',quote:String(message).trim()};
+}
+
+export function localCollectionPlan(request,d,today){
+ const aliases=(d.aliases||[]).filter(row=>row.target_type==='customer'&&!row.deleted_at&&row.active!==false);
+ const customers=(d.customers||[]).filter(row=>!row.deleted_at&&row.active!==false&&!row.internal&&
+  (key(row.name)===request.customer||aliases.some(alias=>alias.target_id===row.id&&key(alias.alias)===request.customer)));
+ return {collections:[{date:today,customer_id:customers.length===1?customers[0].id:null,amount:request.amount,method:request.method,quote:request.quote}]};
+}
 export function draftMissing(row){
  const required=[...(DRAFT_KINDS[row.kind]?.required||[])];
  if(row.kind==='collection'&&row.fields.method==='Havale')required.push('bank');

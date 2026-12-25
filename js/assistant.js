@@ -29,7 +29,7 @@ import {assistantTurn} from './assistant-turn.js';
 import {directoryCreateRequest,showDirectoryCreate} from './assistant-directory.js';
 import {siteCreateRequest,showSiteCreate} from './assistant-site.js';
 import {customerCreateRequest,CUSTOMER_CREATE_INTENT,showCustomerCreate} from './assistant-customer.js';
-import {startDraftPlan,bindDraftWorkflow,draftPreflight,applyDraftPlan,DRAFT_FIELDS} from './assistant-workflow.js';
+import {startDraftPlan,parseLocalCollection,localCollectionPlan,bindDraftWorkflow,draftPreflight,applyDraftPlan,DRAFT_FIELDS} from './assistant-workflow.js';
 import {readTask,taskOpen,taskContext,saveTaskProposal,transitionTask,hasTaskProposal} from './assistant-task.js';
 import {openConversation,CONVERSATION_SYSTEM,safeAssistantReply,resultReply,conversationCommand,CAPABILITIES_REPLY,clarificationField,smallTalkReply} from './assistant-conversation.js';
 import {customerFuelDraft, customerFuelFields} from './customer-fuel.js';
@@ -360,7 +360,11 @@ export async function screen(ctx) {
       const d=await db.dumpAll(),{offlinePlan}=await import('./offline-whatsapp.js'),{effectiveRules}=await import('./assistant-rules.js');
       const v=offlinePlan(source,{d,today:todayStr(),rules:effectiveRules(await db.metaGet('assistant_rules')),negatives:(await db.metaGet('ai_negative_aliases'))||[]});
       if(!root.isConnected)return;
-      if(!v||!(v.works.length+v.fuel.length)){showAssistantRequestError(qs('[data-out]',root),'Yerel okuyucu bu metinde iş / araç yakıtı taslağı bulamadı. Para hareketi veya belge okunmuş sayılmadı; mesaj ve mevcut kartlar korunuyor.');return;}
+      if(!v||!(v.works.length+v.fuel.length)){
+        const details=(v?._offlineNotices||[]).join(' ');
+        showAssistantRequestError(qs('[data-out]',root),[details,'Yerel okuyucu bu metinde iş / araç yakıtı taslağı bulamadı. Para hareketi veya belge okunmuş sayılmadı; mesaj ve mevcut kartlar korunuyor.'].filter(Boolean).join(' '));
+        return;
+      }
       const previous=await readTask(db);if(resume&&(previous?.id!==resume.id||previous?.rev!==resume.rev||!taskOpen(previous)))throw Error('Görev değişti; güncel isteği açın.');turn=await conversation.begin('Yerel okuma: '+source);
       const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
       const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||r.description||''}))]));
@@ -562,7 +566,9 @@ export async function screen(ctx) {
     if (!message && !files.length) return toast("Mesaj yazın, fotoğraf veya ses ekleyin", "err");
     const localFuelPlan = !refine && !files.length && /forklift/i.test(message) ? customerFuelDraft(message, await db.dumpAll()) : null;
     const localStarter=!files.length?startDraftPlan(typed):null;
-    const localPlan=localFuelPlan?{customer_fuel:[localFuelPlan]}:localStarter;
+    const localCollection=!files.length&&!refine?parseLocalCollection(typed):null;
+    const localPlan=localFuelPlan?{customer_fuel:[localFuelPlan]}:localStarter||
+      (localCollection?localCollectionPlan(localCollection,await db.dumpAll(),todayStr()):null);
     const hybridMode=!localPlan&&hybridEligible(message,{files:files.length,refine:!!refine});
     // Gemini anahtarı yoksa: yerel komutlar (yukarıda) çalıştı; kayıt okuma için anahtar gerekir
     if (!localPlan && !hybridMode && !g.ready && !/SP1:[A-Za-z0-9_-]{8,}/.test(message)) {
@@ -600,6 +606,14 @@ export async function screen(ctx) {
         const {withAssistantModelFallback}=await import('./ai-gemini.js');
         const v=await runHybrid(session,{signal:requestScope.signal,assist:g.ready&&navigator.onLine&&hybridKnownSenders(message,d)?async request=>withAssistantModelFallback(db,o=>geminiJson([{text:'Yalnız çözülemeyen WhatsApp kaynakları. Doğrulanmış alanları yeniden tahmin etme. Kaynak kimliği/aralığı/alıntı/gönderen aynen; yeni kaynak veya kayıt yetkisi üretme. Çözülemeyen alanı boş bırak. Her source_id için en fazla bir öneri gönder. Aynı alıntıda farklı source_id varsa kayıtları birleştirme ve miktarlarını toplama. Yalnız yeni kanıtın varsa öner; verified içindeki alanları yanıtta tekrarlama.\n'+JSON.stringify(request.entries)}],{...o,system:assistantSystem(rules),schema:request.schema}),{scope:requestScope}):null});
         requestScope.check();if(!msgEl.isConnected)return;
+        if(!v.works.length&&!v.fuel.length&&v._offlineNotices.length&&v._hybridCoverage.every(line=>line.state==='context')){
+          const reply=v._offlineNotices.join(' ');
+          if(await finishChat({status:'answer',reply})){
+            out.innerHTML=notice('info',esc(reply));
+            msgEl.value='';await db.metaSet('assistant_draft','');turnPreview();
+          }
+          return;
+        }
         const keys=['date','customer_id','new_customer','site_id','new_site','vehicle_id','personnel_id','work_type','quantity','unit','material','dump_site_id','quarry_id','liters','source','description','note'];
         const plan=Object.fromEntries(['works','fuel'].map(group=>[group,v[group].map(r=>({...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),quote:r.source_quote||r.quote||''}))]));
         const previous=await readTask(db);
@@ -716,7 +730,7 @@ export async function screen(ctx) {
         if (restSkipped) v.restSkipped = true;
       }
       if (drvSecWarn.length) v.driverSecWarn = [...new Set(drvSecWarn.map((x) => `${x.p.n || "Şoför"}: ${x.warn}`))];
-      Object.assign(v, validateExtras(plan, { message: vmsg, d, today, photoTexts: v.photoTexts,photoCount:images.length,rules:savedRules }));
+      Object.assign(v, validateExtras(plan, { message: vmsg, d, today, photoTexts: v.photoTexts,photoCount:images.length,rules:savedRules,requireCollectionMethod:!!localCollection }));
       if(localStarter)for(const group of Object.keys(localStarter))for(const row of v[group]||[]){row.date='';row.ok=false;}
       if (drvPlan) {
         const seen = drv.seenDriverIds(d);
@@ -1179,7 +1193,7 @@ function render(ctx, out, v, d, { message, files, ms, review }) {
           <div class="field"><label>${r.driver_entry_id ? "Nakdin alındığı tarih" : "Tarih"}</label><input type="date" name="date" value="${esc(r.date)}"></div>
           <div class="field"><label>Müşteri</label><select name="customer">${opt([...customers, ...(r.new_customer ? [["new:" + r.new_customer, "➕ Yeni: " + r.new_customer + (r.new_customer_parent_id ? " (" + nameOf("customers", r.new_customer_parent_id) + " taşeronu)" : "")]] : [])], r.customer_id || (r.new_customer ? "new:" + r.new_customer : ""))}</select></div>
           <div class="field"><label>Tutar (₺)</label><input type="number" step="any" name="amount" value="${r.amount ?? ""}"></div>
-          <div class="field"><label>Şekil</label><select name="method">${opt(r.driver_entry_id ? [["Nakit", "Nakit"]] : [["Nakit", "Nakit"], ["Havale", "Havale / EFT"]], r.method, "Nakit")}</select></div>
+          <div class="field"><label>Şekil</label><select name="method">${opt(r.driver_entry_id ? [["Nakit", "Nakit"]] : [["Nakit", "Nakit"], ["Havale", "Havale / EFT"]], r.method, r.method ? "Nakit" : "— ödeme şekli seçin —")}</select></div>
           <div class="field"><label>Banka hesabı (havale)</label><select name="bank">${opt(banks, r.bank_account_id, "— yok —")}</select></div>
           <div class="field"><label>Parayı alan personel</label><select name="personnel" ${r.driver_entry_id ? "disabled" : ""}>${opt(personnel, r.personnel_id, "— kasaya —")}</select></div>
         </div>${issues(r)}</div>`)
@@ -1443,7 +1457,7 @@ async function save(ctx, out, v, d, { message, files }) {
       : k === "fuelout" ? v.fuelOut[Number(c.dataset.i)].blocked || !val(c,'customer') || !val(c,'machine').trim() || !val(c,'date') || !(Number(val(c,'liters')) > 0) || !(Number(val(c,'unit_price')) > 0)
       : k === "fuel" ? !val(c, "date") || !val(c, "vehicle") || !(Number(val(c, "liters")) > 0) || !val(c, "source") || (val(c, "source") === "Müşteri Verdi" && !val(c, "fuel_customer"))
       : k === "tank" ? !val(c, "date") || !(Number(val(c, "liters")) > 0) || (val(c, "supplier") && !(Number(val(c, "total")) > 0 || Number(val(c, "unit_price")) > 0))
-      : k === "collection" ? v.collections[Number(c.dataset.i)]?.notPayment || !val(c, "date") || !val(c, "customer") || !(Number(val(c, "amount")) > 0) || (val(c, "method") === "Havale" && !val(c, "bank"))
+      : k === "collection" ? v.collections[Number(c.dataset.i)]?.notPayment || !val(c, "date") || !val(c, "customer") || !(Number(val(c, "amount")) > 0) || (!val(c, "method") && !v.collections[Number(c.dataset.i)]?.method) || (val(c, "method") === "Havale" && !val(c, "bank"))
       : k === "maintenance" ? !val(c, "date") || !val(c, "vehicle") || !val(c, "description") || (val(c, "supplier") && !(Number(val(c, "cost")) > 0))
       : k === "personnel" ? !val(c, "date") || !val(c, "personnel")
       : k === "ticket" ? !val(c, "ticket_no").trim() || !val(c, "date") || !val(c, "vehicle") || !val(c, "link") || (val(c, "link") === "new" && (!val(c, "customer") || !val(c, "work_type")))

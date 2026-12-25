@@ -1,6 +1,6 @@
 import {receiptEvidence} from './collection-receipt-core.js';
 import {businessRuleGuidance,businessRules,bossDispatch} from './assistant-business-rules.js';
-import {prepareSourcePlan,sourceProof,carrySourceProof,registeredMatches,OPERATIONAL_GUIDANCE} from './assistant-source-context.js';
+import {prepareSourcePlan,sourceProof,carrySourceProof,registeredMatches,isDepotFuelSource,OPERATIONAL_GUIDANCE} from './assistant-source-context.js';
 import {fillWorkEvidence,annotateConfidence,workSelectionReady} from './assistant-confidence.js';
 import {isMachineKind,canonicalVehicleType,vehicleTypeRequested} from "./vehicle-type-core.js";
 import {assertAssistantPlan,rowEvidence,PLAN_LIMITS} from './assistant-safety.js';
@@ -883,7 +883,7 @@ export function validatePlan(plan, { message: wholeMessage = "", d, today = toda
     const rulePrefs=businessRules(rules),fuelScope=r.source_quote||message;
     const explicitOwn=registeredMatches(d,'dump_sites',fuelScope.replace(/şant[ıi]ye(?:den|ye)?/giu,'')).some(site=>site.own_yard);
     const fuelWords=norm(fuelScope);
-    const explicitDepot=explicitOwn||/\b(?:depodan|tanktan)\b/.test(fuelWords);
+    const explicitDepot=explicitOwn||isDepotFuelSource(fuelScope);
     const fromSite=/\bsantiyeden\b/.test(fuelWords);
     const siteWithoutDepot=fromSite&&!rulePrefs.yardIsOwn&&r.source==='Depo Tankı'&&!explicitDepot;
     const lacksSource=localRead&&f.source!=='Müşteri Verdi'&&!explicitDepot&&!STATION.test(fuelScope)&&!(fromSite&&rulePrefs.yardIsOwn);
@@ -1023,7 +1023,7 @@ const EDITABLE = {
   fuel_records: ["liters", "total", "date", "vehicle_id"],
   cash_records: ["amount", "date"],
 };
-export function validateExtras(plan, { message = "", d, today = todayStr(), photoTexts = [], photoCount = photoTexts.length, rules = "" } = {}) {
+export function validateExtras(plan, { message = "", d, today = todayStr(), photoTexts = [], photoCount = photoTexts.length, rules = "", requireCollectionMethod = false } = {}) {
   assertAssistantPlan(plan ?? {});
   const out = { collections: [], maintenance: [], personnel: [], edits: [] };
   const byId = (s, id) => (id ? live(d, s).find((x) => x.id === id) || null : null);
@@ -1035,8 +1035,9 @@ export function validateExtras(plan, { message = "", d, today = todayStr(), phot
     if(c.quote&&quoteFound(c.quote,message)&&bossDispatch(c.quote,d,rules))continue;
     const issues = [];
     const receipt=receiptEvidence(c,{photoTexts,photoCount,banks:live(d,'bank_accounts')});
+    const method = c.method === "Havale" ? "Havale" : c.method === "Nakit" || !requireCollectionMethod ? "Nakit" : null;
     const r = { photo:receipt.photo, receipt_iban:receipt.iban, source_quote: String(c.quote || "").slice(0, 8000), date: proposalDate(c.date, today, issues), customer_id: byId("customers", c.customer_id)?.id || null, new_customer: null,
-      amount: null, method: c.method === "Havale" ? "Havale" : "Nakit", bank_account_id: receipt.bank_id || byId("bank_accounts", c.bank_account_id)?.id || null,
+      amount: null, method, bank_account_id: receipt.bank_id || byId("bank_accounts", c.bank_account_id)?.id || null,
       personnel_id: byId("personnel", c.personnel_id)?.id || null, note: String(c.note || "").slice(0, 200) };
     if (!r.customer_id && c.new_customer) {
       const twin = similarCard(c.new_customer, customers) || customers.find((x) => x.id === hintCustomer(c.new_customer, customerHints(d))) || null;
@@ -1071,9 +1072,10 @@ export function validateExtras(plan, { message = "", d, today = todayStr(), phot
     if(receipt.bank_id)r._fieldEvidence={bank_account_id:{value:receipt.bank_id,level:'KESIN',reason:'Dekonttaki alıcı IBAN ile tek kayıtlı hesap eşleşti',source:'receipt_iban'}};
     r.needsApproval = true;
     if (!r.customer_id && !r.new_customer) issues.push("Müşteri seçilmeli");
+    if (!r.method) issues.push("Ödeme şeklini seçin.");
     if (r.method === "Havale" && !r.bank_account_id) issues.push("Havale için banka hesabı seçilmeli");
     r.issues = issues;
-    r.okData = !!(r.date && r.amount && (r.customer_id || r.new_customer) && (r.method !== "Havale" || r.bank_account_id) && !r.notPayment && !r.ownerMismatch);
+    r.okData = !!(r.date && r.amount && (r.customer_id || r.new_customer) && r.method && (r.method !== "Havale" || r.bank_account_id) && !r.notPayment && !r.ownerMismatch);
     r.ok = false; // tahsilat kartı her zaman işaretsiz gelir: kullanıcı kontrol edip işaretler
     if (r.okData) issues.push("Tahsilat: tutarı ve müşteriyi kontrol edip işaretleyin");
     out.collections.push(r);

@@ -94,6 +94,27 @@ function splitMachines(line,d){
 }
 const WORK_QUANTITY=/(\d+(?:[.,]\d+)?\s*(?:buçuk|bucuk)?|bir|iki\s*buçuk|iki|üç|uc|dört|dort|beş|bes)\s*(sefer|saat|yevmiye|gün|gun)(?![\p{L}])/giu;
 const FUEL_QUANTITY=/(\d+(?:[.,]\d+)?)\s*(litre|lt|l)(?![\p{L}])/giu;
+const WORK_NEGATION=/\b(?:(?:yap|yapil|yapa|calis|calisil|calisa|tasi|tasin|tasiya|yukle|yuklen|indir|indiril|kaz|dok|dokul|bitir|tamamla|tamamlan|gercekles)(?:ma|me)(?:di\w*|mis\w*|yor\w*|yacak\w*|yecek\w*)|(?:is|sefer|calisma) yok)\b/;
+const FUEL_NEGATION=/\b(?:(?:al|alin|ala|ver|veril|vere|doldur|doldurul|kullan|kullanil|tuket|tuketil)(?:ma|me)(?:di\w*|mis\w*|yor\w*|yacak\w*|yecek\w*)|(?:mazot|yakit|motorin) yok)\b/;
+const FUEL_WORD=/\b(?:mazot\w*|yakit\w*|motorin\w*|litre|lt)\b/;
+const WORK_WORD=/\b(?:sefer|saat|ton|yevmiye|adet|kaz[iı]|hafriyat|moloz|is)\b/;
+
+export function ignoredFieldActivity(value,kind){
+ const clauses=quoteBody(value).split(/[.!?;](?=\s|$)|\n|\b(?:ama|ancak|fakat)\b/iu).map(norm);
+ return clauses.some(clause=>kind==='fuel'
+  ? FUEL_WORD.test(clause)&&FUEL_NEGATION.test(clause)
+  : WORK_NEGATION.test(clause)&&(!FUEL_WORD.test(clause)||WORK_WORD.test(clause)));
+}
+
+export function isDepotFuelSource(value){
+ return /\b(?:depodan|tanktan|depo tankindan|yakit tankindan|mazot tankindan|yakit deposundan|mazot deposundan)\b/.test(norm(value));
+}
+
+export function isNonVehicleFuel(value){
+ const n=norm(value);
+ return /\b(?:depoya|tanka|musteriye|musterisine|musterinin|biz verdik)\b/.test(n);
+}
+
 const MATERIALS=[['hafriyat',/hafriyat|harfiyat/],['moloz',/moloz/],['çöp',/cop/],['mıcır',/micir/],['kum',/(?:^| )kum(?: |dan|u|$)/],['gravak',/gravak/],['toprak',/toprak/],['taş',/(?:^| )tas(?: |$)/]];
 function materialIn(text){const n=norm(text);return MATERIALS.find(([,re])=>re.test(n))?.[0]||null;}
 function workType(unit,vehicle,material){
@@ -142,8 +163,16 @@ export function sourceCandidates(message,d,today,rulesText=''){
    const yardMention=value=>{const scope=rules.yardIsOwn?value:String(value).replace(/şant[ıi]ye(?:den|ye)?/giu,'');return !!own&&(match('dump_sites',scope).some(x=>x.id===own.id)||rules.yardIsOwn&&/(?:^| )santiye(?:den|ye)?(?: |$)/.test(norm(scope)));};
    const allowedDumps=dumps.filter(x=>!x.own_yard||yardMention(text)),dump=allowedDumps.length===1?allowedDumps[0]:yardMention(text)?own:null;
    const fuels=[...text.matchAll(FUEL_QUANTITY)];
-   if(fuels.length&&/mazot|yakit|motorin/.test(n)&&/alindi|aldim|aldi|doldur/.test(n))for(const q of fuels){
-    const row={date:line.date,vehicle_id:vehicle?.id||null,liters:Number(q[1].replace(',','.')),source:yardMention(text)?'Depo Tankı':undefined,quote:text};
+   let giver=null;
+   if(fuels.length&&cs.length===1&&/\b(?:mazot|yakit|motorin) (?:verdi|verildi)\b/.test(n)){
+    const lead=norm(text.slice(0,fuels[0].index).split(',')[0]).replace(/\s+(?:musterisi|bey|abi)$/,'');
+    const aliases=live(d,'aliases').filter(a=>a.target_type==='customer'&&a.target_id===cs[0].id);
+    if([cs[0].name,...aliases.map(a=>a.alias)].some(name=>norm(name)===lead))giver=cs[0];
+   }
+   const gaveFuel=!!giver;
+   if(fuels.length&&/mazot|yakit|motorin/.test(n)&&!ignoredFieldActivity(text,'fuel')&&!isNonVehicleFuel(text)&&(/alindi|aldim|aldi|doldur/.test(n)||gaveFuel))for(const q of fuels){
+    const source=gaveFuel?'Müşteri Verdi':isDepotFuelSource(text)||yardMention(text)?'Depo Tankı':undefined;
+    const row={date:line.date,vehicle_id:vehicle?.id||null,liters:Number(q[1].replace(',','.')),source,customer_id:gaveFuel?giver.id:null,quote:text};
     row[PROOF]={blockText:line.blockText,scope:{...line.scope,customer:customer?.id||null,site:site?.id||context.site_id||null},sender:line.sender,dateIssue:line.dateIssue,weekdayConflict:line.weekdayConflict,unknownVehicle:unknownVehicle?unknownVehicleLabel:null,fields:{date:INFERRED(line.date,'WhatsApp satırının tarihi'),...(vehicle?{vehicle_id:explicitVehicles.length?CERTAIN(vehicle.id,'Satırdaki kayıtlı araç'):INFERRED(vehicle.id,'Aynı gönderenin araç bağlamı / zimmeti')}:{}),liters:CERTAIN(row.liters,'Satırdaki açık litre')}};row[PROOF].candidateId=line.scope.sourceId+':fuel:'+line.scope.lineStart+':'+q.index;fuel.push(row);
    }
    let quantities=[...text.matchAll(WORK_QUANTITY)].map(q=>({quantity:num(q[1]),unit:/sefer/i.test(q[2])?'Sefer':/saat/i.test(q[2])?'Saat':'Yevmiye',at:q.index,end:q.index+q[0].length}));
@@ -151,6 +180,7 @@ export function sourceCandidates(message,d,today,rulesText=''){
    if(!quantities.length&&/yukle|calis|tasindi|tasima|verildi|indirildi/.test(n)&&!/^\s*pazar/.test(n)&&!fuels.length)quantities=[{quantity:null,unit:'Saat',at:0,end:0}];
    // Loading without duration is still a work card when fuel is reported in the same line.
    if(!quantities.length&&fuels.length&&/hafriyat yukleme/.test(n))quantities=[{quantity:null,unit:'Saat',at:0,end:0}];
+   if(ignoredFieldActivity(text,'work'))quantities=[];
    const distribution=[...text.matchAll(/(\d+)\s*(?:tanesi|tanesi)\s+([^\n]+?)(?=\d+\s*tanesi|$)/giu)];
    if(!distribution.length)for(const m of text.matchAll(/(?:biri|birisi)\s+([^\n]+?)(?=(?:biri|birisi)\s+|$)/giu)){const entry=[m[0],'1',m[1]];entry.index=m.index;distribution.push(entry);}
    const total=quantities[0];
@@ -206,7 +236,7 @@ export function prepareSourcePlan(plan,{message,d,today,rules=''}){
    const ranked=(sameQuote.length?sameQuote:candidatesOld.filter(x=>!x.r.quote&&norm(x.r.reporter)===norm(c.reporter)&&Number(x.r.quantity??x.r.liters)===Number(c.quantity??c.liters))).map(x=>({...x,score:(x.r.date===c.date?2:0)+(x.r.customer_id&&x.r.customer_id===c.customer_id?4:0)+(x.r.vehicle_id&&x.r.vehicle_id===c.vehicle_id?3:0)+(Number(x.r.quantity??x.r.liters)===Number(c.quantity??c.liters)?20:0)+(x.r.unit&&x.r.unit===c.unit?2:0)})).sort((a,b)=>b.score-a.score);
    const match=ranked[0]&&(!ranked[1]||ranked[0].score>ranked[1].score)&&(sameQuote.length||ranked[0].score>=5)?ranked[0]:null;
    if(match){used.add(match.i);const original=match.r,proof=c[PROOF],merged={...c,...original};delete merged.source_id;delete merged.source_range;
-    if(group==='fuel'&&c.source==='Depo Tankı'){merged.source='Depo Tankı';merged.customer_id=null;}
+    if(group==='fuel'&&c.source){merged.source=c.source;merged.customer_id=c.customer_id;}
     merged.reporter=c.reporter;merged.personnel_id=c.personnel_id;
     if(proof.bossCustomerIds?.includes(merged.customer_id))merged.customer_id=c.customer_id||null;
     if(proof.bossNames?.some(name=>norm(name)===norm(merged.new_customer)))merged.new_customer=null;

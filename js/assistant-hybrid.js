@@ -7,6 +7,7 @@ import {validatePlan,assistantSchema} from './assistant-core.js';
 import {fieldPresent,validationResult,FIELD_STATE} from './assistant-field-validation.js';
 import {senderPersonnel} from './assistant-rules.js';
 import {foldTr} from './parser.js';
+import {ignoredFieldActivity,isNonVehicleFuel} from './assistant-source-context.js';
 // Request-local registry. Neither model references nor coverage IDs are persisted.
 const sessions=new WeakMap(),norm=s=>foldTr(String(s||'')).replace(/[^\p{L}\d]+/gu,' ').trim();
 const rows=v=>[...v.works.map(r=>({kind:'work',r})),...v.fuel.map(r=>({kind:'fuel',r}))];
@@ -36,7 +37,8 @@ export function prepareHybrid(text,opts){
   const clauses=line.text.split(/(?<=[\p{L}])\.\s+(?=[\p{L}\d])/u).map(norm).filter(Boolean);
   const allClausesCovered=clauses.length>1&&clauses.every(clause=>registry.some(entry=>
    entry.block===block&&norm(entry.row?.source_quote||entry.row?.quote)===clause));
-  const context=dateContext||paymentContext||!/[\p{L}]/u.test(line.text);
+  const excluded=ignoredFieldActivity(line.text,'work')||ignoredFieldActivity(line.text,'fuel')||/\b(?:mazot\w*|yakit\w*|motorin\w*)\b/.test(words)&&isNonVehicleFuel(line.text);
+  const context=dateContext||paymentContext||excluded||!/[\p{L}]/u.test(line.text);
   const state=covered.length||allClausesCovered?'parsed':context?'context':'unresolved';
   const lineCoverage={text:line.text,state,sender:block.sender,date:block.date};
   coverage.push(lineCoverage);
@@ -91,6 +93,10 @@ export function completeHybrid(session,plan={},sentSourceIds){
    continue;
   }
   if(r.date!==entry.date||!fieldPresent(kind==='work'?'quantity':'liters',r[kind==='work'?'quantity':'liters'])){issues.push('Ek adayın tarihi veya miktarı doğrulanamadı.');continue;}
+  if(ignoredFieldActivity(entry.quote,kind)||kind==='fuel'&&isNonVehicleFuel(entry.quote)){
+   issues.push('Olumsuz bildirim veya araç tüketimi olmayan yakıt hareketi taslağa alınmadı.');
+   continue;
+  }
   const group=kind==='work'?'works':'fuel',validated=validatePlan({[group]:[strip(r,group)]},{...data.opts,message:entry.block.raw});
   const extras=validated[group].filter(x=>norm(x.source_quote||x.quote)===norm(entry.quote));
   if(extras.length!==1){issues.push('Ek kaynak adayı tek bir işe bağlanamadı.');continue;}
