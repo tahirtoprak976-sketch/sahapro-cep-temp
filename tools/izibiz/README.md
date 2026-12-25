@@ -1,43 +1,53 @@
-# SOLO • İZİBİZ test entegrasyonu, aşama 2
+# SOLO · İZİBİZ · Aşama 3
 
-25 Aralık 2026 · Temel sürüm f9b095357b7a22a37cff140ff6eb88fcb167b665
+25 Aralık 2026 · Sentetik test · 719d6f523f349f8aba196eda24fbe1b1fdf61efa tabanı
 
-## Test kapsamı
+## Sonuçlar
 
-Yerel test kopyasında Faturalanacaklar → İZİBİZ test belgeleri. Doğrudan yol `#/fatura/izibiz-test`. Arayüz doğrulanmış sonuçları okur. Gerçek iş verileri ve telefon veritabanı kullanılmaz. İZİBİZ bağlantısı ve test carisi yerel araçta çalışır. Parola yalnız terminalde sorulur.
+Önceki beş denemeye yedi ayrı test satışı ve iki tam iade eklendi. Belgeler İZİBİZ test sisteminden XML ve PDF olarak alındı. Test hesabında e-Fatura göndericisi ve alıcısı aynı test VKN'sini kullandı. Tutarlar gerçek işletme kayıtlarına yazılmadı.
 
-| Bağımsız deneme | KDV dahil TL | Tevkifat TL | Test alacağı TL | Son doğrulanan durum |
-|---|---:|---:|---:|---|
-| EF · 2 sefer + 1,5 saat | 29.400 | 0 | 29.400 | SEND - SUCCEED |
-| EA · 2 sefer + 1,5 saat | 29.400 | 0 | 29.400 | 130 RAPORLANDI |
-| EF3 · 3 sefer + 1,5 saat | 41.400 | 0 | 41.400 | SEND - SUCCEED |
-| EFT · yük taşıma e-Fatura | 24.000 | 800 | 23.200 | SEND - SUCCEED |
-| EAT · yük taşıma e-Arşiv | 24.000 | 800 | 23.200 | 120 RAPORLANACAK |
-| **Test toplamı** | **148.200** | **1.600** | **146.600** | **5 belge** |
+| İşlem | Belge no | Cari etkisi |
+|---|---|---|
+| e-Arşiv iptali | SAT2026475119702 | 201 İPTAL. 1.600 TL tevkifat düzeltmesi geri alındı. Hakediş 24.000 TL olarak kaldı. |
+| Tam iade | SFT2026443278638 | SFT2026444771525 için 29.400 TL alacak sıfırlandı. |
+| Tevkifatlı tam iade | SFT2026559829998 | SFT2026554543175 için 23.200 TL alacak sıfırlandı. |
 
-EFT ve EAT yeni testlerdir. Diğer üçü önceki denemenin ETTN'leriyle sorgulandı. EAT için 120, test raporu bekliyor anlamındadır. Hiçbir resmî rapor gönderilmedi. EF ilk örneğinin PDF uyarısında karakter sorunu vardı. Sonraki örneklerde sade karakterler kullanıldı.
+İptal hakedişin silindiği anlamına gelmez. Test hareketleri ters kayıtla düzeltilir, önceki belgeler korunur. Kasa veya tahsilat üretilmez. Düzeltilmiş faturanın yeniden kesilmesi, kısmi iade ve müşteriye para gönderimi bu deneme kapsamında yoktur.
 
-624 kodu ve 2/10 yalnız sentetik yük taşıma örneğinde kullanıldı. 20.000 TL matrah üzerinden hesaplanan 4.000 TL KDV'nin 800 TL'si ayrıldı. 2/10, 4/10, 5/10, 7/10 ve 9/10 hesapları kuruş cinsinden sınandı. Belge gönderiminde sadece 624 ve 2/10 profili açıldı. Sistem gerçek iş için vergi kapsamı belirlemez.
+## Tevkifat
 
-## Cari ve mükerrer koruması
+601–627 ve 801–825 için oranlar test profillerine tanımlandı. 52 kod × 2 kanal × satış ve tam iade ile 208 yerel XML ve XSLT kontrolü yapıldı. 601, 602, 603, 614, 625 ve 823 e-Fatura ve ayrıca 601 e-Arşiv test servisinde doğrulandı. Önceki aşamada 624 her iki kanalda doğrulandı. Yerel kontrol tam GİB şematron onayı değildir. Otomatik vergi sınıflandırması yapılmaz.
 
-- SQLite test defteri aynı işletim sistemi kullanıcısının farklı proje klasörleri arasında paylaşılır. Konum `~/.sahapro-solo/izibiz-sandbox/registry.db`. Cihazlar arası ortak sunucu kilidi yoktur.
-- Gönderim öncesi hakediş, iş kimlikleri, ETTN ve numara tek işlemde ayrılır. Zaman aşımı otomatik yeni gönderime yol açmaz. Sonuç belirsizken aynı ETTN sorgulanır.
-- Kaydedilmiş beş denemenin kimlikleri fixtures.json içindedir. Yeni kurulumda bile bu beş örnek yalnız sorgulanır. Gönderim yolunun yarış ve hata testleri geçici veritabanında çalışır.
-- Doğrulanan XML, PDF ve servis durumu sonrasında SOLO müşteri bakiyesi fonksiyonu kullanılır. Fatura ve iş bağlantıları ile gerekiyorsa negatif tevkifat düzeltmesi aynı işlemde kaydedilir. Hakediş ikinci kez borç olmaz. Kasa hareketi yaratılmaz.
-- 32 eşzamanlı rezervasyonda tek gönderim hakkı, 16 eşzamanlı kayıtta tek düzeltme. Yazma kesintisinde işlem geri alındı. İki klasörden çevrimdışı tekrarda 5 belge, 8 iş ve 7 hareket korundu.
+## Ortak merkez
 
-## Tekrar doğrulama
+center.py içindeki Center, cihaz başına farklı erişim anahtarıyla tek bir sunucudaki SQLite kayıtlarını kullanır. Anahtarlar ve TLS sertifikası çalıştıran ortamdan sağlanır. İstemci yalnız test profili seçer. Sunucu tutarı ve iş kimliklerini tekrar hesaplar. Merkez ulaşılamadığında cihaz kendi başına gönderime geçmez. Sunucudaki ilk rezervasyon, bağlantı kaybolsa bile korunur. Üretimde birden fazla bağımsız merkez kullanılmamalıdır.
 
-Node 24, Python 3.11+, Playwright ve Chromium. Proje kökünden çalıştırın.
+İki ayrı istemci kimliği ve TLS üzerinden 32 eşzamanlı başvuru aynı test kaydı için tek gönderim oluşturdu. Servis yeniden başlatma, bağlantı kaybı, yanlış anahtar ve merkez çevrimdışıyken işlem testleri yerel sunucu ve taklit gönderim servisiyle yapıldı. Hazır örnekler gönderilmiş belge numaralarına sabitlendi. Tekrar çalıştırma yeni belge oluşturmaz. Merkez dış ağa açılmadı. Telefon uygulamasına canlı bağlantı tanımlanmadı.
+
+## İptal ve iade sınırları
+
+cancel.py yalnızca EA601 test belgesi için kullanılabilir. ETTN ve belge numarası ile talep yapıldı. İlk kuyruk yanıtı son onay olarak kullanılmadı. İZİBİZ durum sorgusunda 201 İPTAL doğrulandı. Gönderilmiş temel e-Fatura iptali için harici onay gerekir. Taslak iptali veya ticari ret bu işlem yerine kullanılmadı. Harici onay ve bekleme davranışı sentetik olaylarla sınandı. GİB'e giriş yapılmadı.
+
+İade belgesinin referans numarası, tarihi, türü ve tutarı doğrulanır. İade ve iptal anahtarları kalıcı kayıtla korunur. İki tam iade senaryosu test hesabında doğrulandı. İade sürecini gerçek alıcılarla kullanma yetkisi verilmedi.
+
+## Tekrar çalıştırma
+
+Node 24, Python 3.12, OpenSSL, Playwright ve Chromium ile denendi. Test kanıt paketindeki solo-test-state dizinini bu README ile aynı dizine koyunca aşağıdaki kontroller çevrimdışı yapılabilir. TLS testi yalnız geri döngü adresinde geçici sunucu açar.
 
 ```sh
 python -m pip install -r tools/izibiz/requirements.txt playwright
 node --test tools/izibiz/test-*.mjs
 python -m unittest discover -s tools/izibiz -p 'test_*.py'
-python tools/izibiz/run.py
 python tools/izibiz/replay.py
+python tools/izibiz/phase3.py
 python tools/izibiz/test_ui.py
 ```
 
-Son iki komut doğrulanmış test dosyalarını tools/izibiz/solo-test-state içinde bekler. Tarayıcı yolu gerekirse SOLO_CHROMIUM ile ayarlanır. İki ekran genişliği 360 ve 1280 pikseldir. Fiziksel telefon, gerçek şirket verileri, üretim yetkileri, hukuki raporlama, iptal ve iade kapsam dışıdır. Birleşim ve yayın yapılmadı.
+SOLO_CHROMIUM ile tarayıcı yolu verilebilir. Aşama 3 sonuçları test ekranında yerel #/fatura/izibiz-test yolunda gösterilir. phase3.py --refresh yalnız test servisini sorgular. Kullanılan belgeler sandbox hesabında sonradan değişirse sonuç yeniden incelenmelidir.
+
+## Kaynaklar
+
+- https://dev.izibiz.com.tr/soap/soap-ws2/earchivews/e-arsiv-fatura-i-ptal-cancelearchiveinvoice
+- https://izibiz.com.tr/e-belge-onemli-baglantilar/
+- https://kodveoran.com/tevkifat-kodlari/
+- https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv%2Fyardim-kaynaklar%2Fyararli-bilgiler%2Fkdvde-kismi-tevkifat-uygulamasinda-tevkifat-oranlari.pdf

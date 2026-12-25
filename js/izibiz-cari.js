@@ -44,3 +44,43 @@ export function applyVerified(source,claimId,receipt) {
   if(after!==before-cut)throw Error('Cari farkı');
   return {data:d,before,after};
 }
+
+// Events come only from the trusted sandbox reconciliation process.
+// Cancelling a document does not cancel the underlying claim.
+export function reverseVerified(source,event) {
+  const d=structuredClone(source);
+  const doc=d.documents.find(x=>x.ettn===event.original);
+  if(!doc || event.customer!==doc.customer_id || doc.doc_no!==event.originalNo ||
+     !['CANCEL','RETURN'].includes(event.type) || !event.day || !event.id)
+    throw Error('Kaynak belge uyumsuz');
+  d.invoice_events??=[];
+  const old=d.invoice_events.find(e=>e.id===event.id);
+  if(old){
+    if(JSON.stringify(old)!==JSON.stringify(event))throw Error('Çakışan işlem');
+    return d;
+  }
+  if(doc.reversal)throw Error('Belge kapalı');
+  const cancel=event.type==='CANCEL';
+  if(cancel){
+    if(event.state!==(doc.doc_no.startsWith('SAT')?'ARCHIVE_CONFIRMED':'EXTERNAL_CONFIRMED'))
+      throw Error('İptal onayı bekliyor');
+  }else if(event.state!=='RETURN_VERIFIED'||event.payable!==toKurus(doc.amount)||
+      event.invoiceType!==(doc.withheld?'TEVKIFATIADE':'IADE') ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(event.id) ||
+      !/^SFT\d{13}$/.test(event.no)||d.documents.some(x=>x.ettn===event.id||x.doc_no===event.no))
+    throw Error('İade doğrulanmadı');
+  const delta=cancel?toKurus(doc.withheld):-event.payable;
+  const before=toKurus(customerBalances(d).bal[doc.customer_id]);
+  doc.reversal=event.id;
+  doc.invoice_status=cancel?'İptal edildi':'Tam iade';
+  if(!cancel)d.documents.push({id:'sandbox:'+event.id,category:'Fatura',owner_type:'customer',
+    owner_id:doc.customer_id,customer_id:doc.customer_id,ettn:event.id,doc_no:event.no,
+    title:'İade',date:event.day,original_ettn:doc.ettn,amount:delta/100});
+  if(delta)d.cari_movements.push({id:'reverse:'+event.id,type:'Duzeltme',amount:delta/100,
+    customer_id:doc.customer_id,date:event.day,ref_id:doc.hakedis_id,ettn:doc.ettn,note:doc.invoice_status});
+  for(const row of [...d.hakedis,...d.work_records])if(row.ettn===doc.ettn)
+    row.invoice_status=doc.invoice_status;
+  d.invoice_events.push(event);
+  if(toKurus(customerBalances(d).bal[doc.customer_id])!==before+delta)throw Error('Ters kayıt farkı');
+  return d;
+}

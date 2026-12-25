@@ -147,7 +147,7 @@ def post(home, kind, data, receipt):
                 (encoded, json.dumps(snapshot), key),
             )
         rows = db.execute(
-            "SELECT kind,amount,customer FROM journal WHERE claim=? ORDER BY kind",
+            "SELECT kind,amount,customer FROM journal WHERE claim=? AND kind IN ('Hakedis','Duzeltme') ORDER BY kind",
             (key,),
         ).fetchall()
         expected = sorted(

@@ -119,3 +119,30 @@ class Registry(unittest.TestCase):
             ]:
                 with self.assertRaises(ValueError):
                     verify_xml(xml.replace(a, b), "uid", "no", kind)
+
+
+class ReceiptTransitions(unittest.TestCase):
+    def test_reported_no_second_charge(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            data = example("EAT")
+            u, n, day, _ = reserve(root, "EAT", data, True)
+            r = dict(
+                claim=data["id"],
+                customer="demo-EAT",
+                uid=u,
+                no=n,
+                day=day,
+                xmlVerified=True,
+                pdfVerified=True,
+                gross=2400000,
+                withheld=80000,
+                payable=2320000,
+                state="120 RAPORLANACAK",
+            )
+            before = post(root, "EAT", data, r)
+            self.assertEqual(
+                post(root, "EAT", data, dict(r, state="130 RAPORLANDI")), before
+            )
+            with self.assertRaises(ValueError):
+                post(root, "EAT", data, r)

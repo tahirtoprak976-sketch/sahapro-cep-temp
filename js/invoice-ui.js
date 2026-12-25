@@ -10,7 +10,7 @@ export async function screen(ctx) {
   const localTest = ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname);
   if (localTest && ctx.parts[1] === "izibiz-test") {
     const {showTest} = await import("./izibiz-test.js");
-    showTest(root,appbar("İZİBİZ · TEST","Yalnız sentetik hakedişler"));
+    await showTest(root,appbar("İZİBİZ · TEST","Yalnız sentetik hakedişler"));
     return true;
   }
   const today = todayStr();

@@ -23,14 +23,18 @@ def main():
             await screen({root:document.querySelector('main'),parts:['fatura','izibiz-test'],
               db:{dumpAll(){throw Error('Forbidden')}}});}""")
             cards = page.locator("[data-claims] section")
-            assert cards.count() == 5
+            assert cards.count() == 12
             for card in cards.all():
                 card.locator("button").click()
                 card.locator("a").first.wait_for(timeout=2500)
-                assert card.locator("a").count() == 2
-                assert "Test cari alacağı" in card.inner_text()
-                if "Tevkifat" in card.inner_text():
-                    assert "23.200" in card.locator("[role=status]").inner_text()
+                text = card.inner_text()
+                assert "Test cari alacağı" in text
+                assert card.locator("a").count() == (4 if "iade" in text else 2)
+                if "İptal" in text:
+                    assert "24.000" in card.locator("[role=status]").inner_text()
+                if "tam iade" in text.lower():
+                    assert "0,00" in card.locator("[role=status]").inner_text()
+            assert page.get_by_text("İptal · hakediş", exact=False).count() == 1
             print(width, "OK")
         b.close()
     server.shutdown()
