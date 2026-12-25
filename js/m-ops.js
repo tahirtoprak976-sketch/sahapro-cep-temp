@@ -64,6 +64,7 @@ export async function screen(ctx) {
   const sub = ctx.parts[0];
   if (sub === "yakit") return fuel(ctx);
   if (sub === "depo") return tank(ctx);
+  if (sub === "filo-kar") return (await import("./fleet-profit-ui.js")).profitScreen(ctx);
   if (sub === "filo") return fleet(ctx);
   if (sub === "bakim") return maint(ctx);
   if (sub === "personel") return personnel(ctx);
@@ -429,6 +430,7 @@ async function fleet(ctx) {
     appbar("Filo", "Araçlar / makineler ve belge süreleri") +
     `
     <div style="height:10px"></div>
+    <a class="ar-entry" data-profit-entry href="#/filo-kar"><strong>Araç ve Makine Kârlılığı</strong><b aria-hidden="true">›</b></a>
     <a class="btn block" href="#/arac-turleri">Araç türlerini kontrol et</a><div data-fleet-summary></div>
     <div data-list data-fleet-list></div>
     <div class="actionbar"><button class="btn primary" data-vadd>+ Araç/Makine</button></div>`;

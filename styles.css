@@ -1523,3 +1523,30 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
 .cp-held a {display:block;margin-top:9px;font-size:14px}
 .cp-held .cp-line {margin:4px 0;font-size:14px}
 .cp-red {color:var(--danger)}
+
+/* Filo katkı görünümü */
+.fp {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fp>.cp-split {margin:10px 0 14px;font-weight:650;font-size:14px}
+.fp input {width:100%;min-width:0;max-width:100%;min-height:46px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;color:inherit;padding:8px;font:inherit}
+.fp input[type=search] {margin:0 0 11px;font-size:16px;padding:10px 14px}
+.fp .cp-hero p {margin:7px 0 0}
+.fp .fp-help summary {padding:13px 1px;min-height:46px;font-weight:650;cursor:pointer}
+.fp .fp-help,.fp-detail {font-size:14px;line-height:1.45}
+.fp .fp-row {padding:0;margin:0 0 12px;border-left:4px solid #188775}
+.fp-row[data-state=negative] {border-left-color:#ce4747}
+.fp-row[data-state=check] {border-left-color:#ee9c17}
+.fp-row[data-state=idle] {border-left-color:var(--border)}
+.fp-row>summary {cursor:pointer;list-style:none;padding:14px}
+.fp-row>summary::-webkit-details-marker {display:none}
+.fp-row>summary p,.fp-more,.fp-row .cp-split span {font-size:13px;color:var(--muted);margin:6px 0}
+.fp-row .cp-split b {display:block;font-size:15px;color:var(--text);margin-top:3px}
+.fp-more.cp-line {font-size:12px;margin:6px 0 0}
+.fp-more b::after {content:'Ayrıntı ↓'}
+.fp-row[open] .fp-more b::after {content:'Kapat ↑'}
+.fp-detail {border-top:1px solid var(--border);padding:14px}
+.fp-detail .cp-line {margin:8px 0}
+.fp-detail h3 {font-size:16px;margin:12px 0}
+.fp-detail progress {width:100%;display:block;height:7px;accent-color:#268573}
+.fp-detail .cp-split {margin-top:10px}
+.fp-detail a.fp-issue {display:block;background:#fff1d1;color:#644308;border-radius:10px;padding:12px;margin-bottom:7px}
+@media(min-width:820px){.fp [data-results]{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
