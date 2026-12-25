@@ -1,11 +1,9 @@
-import {pendingFuelSummary} from './historical-fuel.js';
+import {fleetProfit} from './fleet-profit-core.js';
 // Yönetim uzmanı: hafriyat / nakliye / iş makinesi kiralama işletmesi için saf göstergeler (KPI) ve sektör bilgisi.
 // Rakamlar burada hesaplanır; yapay zekâ yalnız yorumlar ve öneri yazar (rakamlar doğrulanır).
 import { isActive, todayStr, addDays } from "./core.js";
 import { workAmount, receivables } from "./collect-core.js";
-import { dumpFee, unassignedDumpCosts } from "./dump-fees.js";
-import { linkedDumpExpenseIds } from "./dump-ledger-core.js";
-import { fuelPrice } from "./finance-chart.js";
+import { dumpFee } from "./dump-fees.js";
 
 const live = (d, s) => (d[s] || []).filter(isActive);
 const r0 = (n) => Math.round(n);
@@ -33,43 +31,19 @@ export function workDays(from, to) {
   return n;
 }
 
-export function vehicleKpis(d, { from, to = todayStr(), fuelRefPrice = null } = {}) {
-  const inR = (x) => x && x >= from && x <= to;
-  const days = workDays(from, to);
-  const dumpLinked = linkedDumpExpenseIds(d);
-  const rows = [];
-  for (const v of live(d, "vehicles")) {
-    const ws = live(d, "work_records").filter((w) => w.vehicle_id === v.id && inR(w.date));
-    const fuel = live(d, "fuel_records").filter((f) => f.vehicle_id === v.id && inR(f.date));
-    const pendingFuel=pendingFuelSummary(d,{from,to,vehicle_id:v.id});
-    const lastAll = live(d, "work_records").filter((w) => w.vehicle_id === v.id).map((w) => w.date).sort().at(-1) || null;
-    if (!ws.length && !fuel.length && !pendingFuel.count && !lastAll) continue;
-    // Mazotla ödenen işler TL gelir sayılmaz; müşterinin verdiği mazot da masraf sayılmaz (ikisi litre olarak ayrı)
-    let revenue = 0, earnedL = 0;
-    for (const w of ws) { revenue += workAmount(w); earnedL += Number(w.customer_fuel_allowance_l) || 0; }
-    let fuelCost = 0, liters = 0, gotL = 0;
-    for (const f of fuel) {
-      liters += Number(f.liters) || 0;
-      if (f.fuel_source === "Müşteri Verdi" && !(Number(f.total) > 0)) gotL += Number(f.liters) || 0;
-      else fuelCost += Number(f.total) || 0;
-    }
-    const maint = live(d, "maintenance_records").filter((m) => m.vehicle_id === v.id && inR(m.date)).reduce((n, m) => n + (Number(m.cost) || 0), 0);
-    const expense = live(d, "expense_records").filter((e) => e.vehicle_id === v.id && inR(e.date) && !e.dump_deposit && !dumpLinked.has(e.id)).reduce((n, e) => n + (Number(e.amount) || 0), 0);
-    const dump = ws.reduce((n, w) => n + (dumpFee(d, w)?.amount || 0), 0) + unassignedDumpCosts(d,{from,to}).filter(e=>e.vehicle_id===v.id).reduce((n,e)=>n+e.amount,0);
-    const dumpUnknown=ws.filter(w=>{const f=dumpFee(d,w);return f?.unverified || f?.remaining_estimated_amount===null;}).length;
-    const worked = new Set(ws.map((w) => w.date)).size;
-    const u = {};
-    for (const w of ws) u[w.unit || "?"] = r1((u[w.unit || "?"] || 0) + (Number(w.quantity) || 0));
-    const trips = u.Sefer || 0, hours = u.Saat || 0;
-    const income = revenue, cost = fuelCost + maint + expense + dump;
-    rows.push({
-      id: v.id, arac: v.name, tur: v.type || "", is: ws.length, calisilan_gun: worked, is_gunu: days, doluluk_yuzde: days ? r0((worked / days) * 100) : 0,
-      birimler: u, gelir_TL: r0(income), yakit_TL: r0(fuelCost), bakim_TL: r0(maint), gider_TL: r0(expense), dokum_TL: r0(dump), bilinen_masraf_TL:r0(cost), maliyet_dogrulanmadi:!!(dumpUnknown||pendingFuel.count),yakit_mutabakat_bekleyen:pendingFuel.count,yakit_mutabakat_litre:pendingFuel.liters,dokum_bilinmeyen_is:dumpUnknown, kar_TL:dumpUnknown||pendingFuel.count?null:r0(income - cost),
-      gunluk_getiri_TL: dumpUnknown||pendingFuel.count?null:worked ? r0((income - cost) / worked) : 0, mazot_karsiligi_hak_L: r1(earnedL), musteriden_alinan_mazot_L: r1(gotL), litre: r1(liters), L_sefer: !pendingFuel.count && trips ? r1(liters / trips) : null, L_saat: !pendingFuel.count && hours ? r1(liters / hours) : null,
-      fiyatsiz_is: ws.filter((w) => !workAmount(w) && !w.customer_fuel_allowance_l).length, son_is: lastAll, bos_gun: lastAll ? Math.max(0, Math.round((new Date(to) - new Date(lastAll)) / 86400000)) : null,
-    });
-  }
-  return rows.sort((a,b)=>Number(a.maliyet_dogrulanmadi)-Number(b.maliyet_dogrulanmadi)||(b.kar_TL||0)-(a.kar_TL||0));
+export function vehicleKpis(d,{from,to=todayStr()}={}){
+  const days=workDays(from,to);
+  return fleetProfit(d,{from,to}).rows.filter(r=>r.active||r.last).map(r=>({
+    id:r.id,arac:r.name,tur:r.type||"",is:r.count,calisilan_gun:r.days,is_gunu:days,
+    doluluk_yuzde:days?r0(100*r.days/days):0,birimler:r.units,gelir_TL:r.income,
+    yakit_TL:r.parts.fuel,bakim_TL:r.parts.maintenance,gider_TL:r.parts.other,dokum_TL:r.parts.dump,
+    bilinen_masraf_TL:r.cost,maliyet_dogrulanmadi:!!r.issues.length,yakit_mutabakat_bekleyen:r.pending,
+    yakit_mutabakat_litre:r.pendingLiters,dokum_bilinmeyen_is:r.unknownDump,kar_TL:r.result,
+    gunluk_getiri_TL:r.result!=null&&r.days?r0(r.result/r.days):null,
+    mazot_karsiligi_hak_L:r.earned,musteriden_alinan_mazot_L:r.received,litre:r.liters,
+    L_sefer:r.unit==="Sefer"?r.litersPerUnit:null,L_saat:r.unit==="Saat"?r.litersPerUnit:null,
+    fiyatsiz_is:r.unpriced,son_is:r.last,bos_gun:r.last?Math.round((new Date(to)-new Date(r.last))/86400000):null,
+  })).sort((a,b)=>Number(a.kar_TL==null)-Number(b.kar_TL==null)||(b.kar_TL||0)-(a.kar_TL||0));
 }
 
 export function customerKpis(d, { from, to = todayStr(), today = todayStr(), notes = {} } = {}) {
