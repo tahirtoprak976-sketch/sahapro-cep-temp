@@ -7,6 +7,12 @@ const tl = (n) => n == null ? 'Hesaplanmadı — kaynak kontrolü gerekli' : Num
 export async function screen(ctx) {
   if (ctx.parts[0] !== "fatura") return false;
   const { root, db } = ctx;
+  const localTest = ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname);
+  if (localTest && ctx.parts[1] === "izibiz-test") {
+    const {showTest} = await import("./izibiz-test.js");
+    showTest(root,appbar("İZİBİZ · TEST","Yalnız sentetik hakedişler"));
+    return true;
+  }
   const today = todayStr();
   const d = await db.dumpAll();
   const cid = ctx.parts[1];
@@ -17,6 +23,7 @@ export async function screen(ctx) {
     const cn = (id) => (d.customers || []).find((c) => c.id === id)?.name || "";
     root.innerHTML = appbar("Faturalanacaklar", "Faturası kesilmemiş işler · eLogo'ya hazır") + `
       <div style="height:10px"></div>
+      ${localTest ? '<a class="btn block" href="#/fatura/izibiz-test">İZİBİZ test belgeleri</a>' : ''}
       <button class="btn primary block" data-import style="margin-bottom:8px">📥 eLogo'da kestiğim faturayı yükle (XML / PDF)</button>
       ${Q.length ? Q.map((q) => `<div class="card tap" data-go="#/fatura/${esc(q.customer.id)}" style="border-left:4px solid ${q.oldestDays > 7 ? "#e0a030" : "#2e9e6b"}">
         <div class="row between"><b>${esc(q.customer.name)}</b><b>${tl(q.net)}</b></div>
