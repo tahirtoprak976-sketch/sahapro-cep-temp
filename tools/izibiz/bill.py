@@ -17,7 +17,16 @@ def example(kind):
             dict(unit="Saat", quantity=1.5, net=450000, vat=90000),
         ],
     )
-    if kind not in ("EF", "EA", "EF3") or data != expected:
+    if kind in ("EFT", "EAT"):
+        expected.update(
+            total=2400000,
+            lines=expected["lines"][:1],
+            tax=dict(code="624", rate="2/10", withheld=80000, payable=2320000),
+        )
+    expected["workIds"] = [
+        expected["id"] + "-" + str(i) for i in range(len(expected["lines"]))
+    ]
+    if kind not in ("EF", "EA", "EF3", "EFT", "EAT") or data != expected:
         raise ValueError("Sentetik veri uyuşmuyor")
     return data
 
@@ -57,6 +66,18 @@ def tax(parent, net, vat):
     add(scheme, "TaxTypeCode", "0015")
 
 
+def withhold(parent, vat, cut):
+    node = add(parent, "WithholdingTaxTotal")
+    amount(node, "TaxAmount", cut)
+    sub = add(node, "TaxSubtotal")
+    amount(sub, "TaxableAmount", vat)
+    amount(sub, "TaxAmount", cut)
+    add(sub, "Percent", 20)
+    scheme = add(add(sub, "TaxCategory"), "TaxScheme")
+    add(scheme, "Name", "Yük Taşımacılığı Hizmeti")
+    add(scheme, "TaxTypeCode", "624")
+
+
 def party(root, role, number):
     p = add(add(root, role), "Party")
     person = number == PERSON
@@ -85,19 +106,19 @@ def build(kind, data, uid, no, date):
     for k, v in [
         ("UBLVersionID", "2.1"),
         ("CustomizationID", "TR1.2"),
-        ("ProfileID", "TEMELFATURA" if kind != "EA" else "EARSIVFATURA"),
+        ("ProfileID", "TEMELFATURA" if not kind.startswith("EA") else "EARSIVFATURA"),
         ("ID", no),
         ("CopyIndicator", "false"),
         ("UUID", uid),
         ("IssueDate", date),
         ("IssueTime", "10:00:00"),
-        ("InvoiceTypeCode", "SATIS"),
+        ("InvoiceTypeCode", "TEVKIFAT" if data.get("tax") else "SATIS"),
         ("Note", "SAHAPRO SENTETIK TEST - MALI DEGERI YOKTUR"),
         ("DocumentCurrencyCode", "TRY"),
         ("LineCountNumeric", len(data["lines"])),
     ]:
         add(root, k, v)
-    if kind == "EA":
+    if kind.startswith("EA"):
         ref = add(root, "AdditionalDocumentReference")
         add(ref, "ID", "1")
         add(ref, "IssueDate", date)
@@ -133,18 +154,21 @@ def build(kind, data, uid, no, date):
         "#Signature_" + no,
     )
     party(root, "AccountingSupplierParty", VKN)
-    party(root, "AccountingCustomerParty", VKN if kind != "EA" else PERSON)
+    party(root, "AccountingCustomerParty", VKN if not kind.startswith("EA") else PERSON)
     net = sum(l["net"] for l in data["lines"])
     vat = sum(l["vat"] for l in data["lines"])
     if net + vat != data["total"]:
         raise ValueError("Toplam")
     tax(root, net, vat)
+    cut = data.get("tax", {}).get("withheld", 0)
+    if cut:
+        withhold(root, vat, cut)
     money = add(root, "LegalMonetaryTotal")
     for key, v in [
         ("LineExtensionAmount", net),
         ("TaxExclusiveAmount", net),
         ("TaxInclusiveAmount", net + vat),
-        ("PayableAmount", net + vat),
+        ("PayableAmount", net + vat - cut),
     ]:
         amount(money, key, v)
     for i, l in enumerate(data["lines"], 1):
@@ -158,10 +182,17 @@ def build(kind, data, uid, no, date):
         )
         amount(line, "LineExtensionAmount", l["net"])
         tax(line, l["net"], l["vat"])
+        if cut:
+            withhold(line, l["vat"], (l["vat"] * 2 + 5) // 10)
         add(
             add(line, "Item"),
             "Name",
-            "TEST " + ("Hafriyat seferi" if l["unit"] == "Sefer" else "JCB saat"),
+            (
+                "TEST Yuk tasima"
+                if cut
+                else "TEST "
+                + ("Hafriyat seferi" if l["unit"] == "Sefer" else "JCB saat")
+            ),
         )
         amount(
             add(line, "Price"),
@@ -176,7 +207,7 @@ def submit(api, kind, uid, xml):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(uid + ".xml", xml)
     content = {"_value_1": buf.getvalue()}
-    if kind != "EA":
+    if not kind.startswith("EA"):
         return api.call(
             1,
             "SendInvoice",

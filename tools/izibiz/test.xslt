@@ -11,5 +11,9 @@
 <p>Tarih <xsl:value-of select="/*/cbc:IssueDate"/></p>
 <table width="100%" cellpadding="6"><tr bgcolor="#dbe6eb"><th>Hizmet</th><th>Miktar</th><th>Fiyat</th><th>Net</th><th>KDV</th></tr>
 <xsl:for-each select="/*/cac:InvoiceLine"><tr><td><xsl:value-of select="cac:Item/cbc:Name"/></td><td><xsl:value-of select="cbc:InvoicedQuantity"/></td><td><xsl:value-of select="cac:Price/cbc:PriceAmount"/></td><td><xsl:value-of select="cbc:LineExtensionAmount"/></td><td><xsl:value-of select="cac:TaxTotal/cbc:TaxAmount"/></td></tr></xsl:for-each></table>
-<h2>Toplam <xsl:value-of select="/*/cac:LegalMonetaryTotal/cbc:PayableAmount"/> TRY</h2></body></html>
+<xsl:if test="/*/cac:WithholdingTaxTotal">
+<p>KDV dahil <xsl:value-of select="/*/cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount"/> TRY</p>
+<p>Tevkifat 624 (2/10) <xsl:value-of select="/*/cac:WithholdingTaxTotal/cbc:TaxAmount"/> TRY</p>
+</xsl:if>
+<h2>Odenecek <xsl:value-of select="/*/cac:LegalMonetaryTotal/cbc:PayableAmount"/> TRY</h2></body></html>
 </xsl:template></xsl:stylesheet>

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 
 def status(api, kind, uid, no):
-    if kind != "EA":
+    if not kind.startswith("EA"):
         s = api.call(1, "GetInvoiceStatus", INVOICE=dict(UUID=uid))["INVOICE_STATUS"]
         number = s["ID"]
     else:
@@ -18,7 +18,7 @@ def status(api, kind, uid, no):
 
 
 def download(api, kind, uid, fmt):
-    if kind != "EA":
+    if not kind.startswith("EA"):
         rows = api.call(
             1,
             "GetInvoiceWithType",
@@ -64,6 +64,8 @@ def download(api, kind, uid, fmt):
 def verify_xml(raw, uid, no, kind):
     root = ET.fromstring(raw, ET.XMLParser(resolve_entities=False, no_network=True))
 
+    freight = kind in ("EFT", "EAT")
+
     def value(path):
         return root.findtext(path, namespaces=ns)
 
@@ -71,17 +73,46 @@ def verify_xml(raw, uid, no, kind):
         root.tag != "{" + ns[None] + "}Invoice"
         or value("cbc:UUID").lower() != uid
         or value("cbc:ID") != no
-        or value("cbc:ProfileID") != ("TEMELFATURA" if kind != "EA" else "EARSIVFATURA")
+        or value("cbc:ProfileID")
+        != ("TEMELFATURA" if not kind.startswith("EA") else "EARSIVFATURA")
         or value("cbc:DocumentCurrencyCode") != "TRY"
         or Decimal(value("cac:LegalMonetaryTotal/cbc:PayableAmount"))
-        != (41400 if kind == "EF3" else 29400)
+        != (23200 if freight else 41400 if kind == "EF3" else 29400)
         or Decimal(value("cac:TaxTotal/cbc:TaxAmount"))
-        != (6900 if kind == "EF3" else 4900)
+        != (4000 if freight else 6900 if kind == "EF3" else 4900)
     ):
         raise ValueError("XML eşleşmedi")
 
     lines = root.findall("cac:InvoiceLine", ns)
-    if len(lines) != 2:
+    if value("cbc:InvoiceTypeCode") != ("TEVKIFAT" if freight else "SATIS"):
+        raise ValueError("Belge türü")
+    if Decimal(value("cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount")) != (
+        24000 if freight else 41400 if kind == "EF3" else 29400
+    ):
+        raise ValueError("Brüt tutar")
+    for parent in [root, *lines]:
+        taxes = parent.findall("cac:WithholdingTaxTotal", ns)
+        if len(taxes) != int(freight):
+            raise ValueError("Tevkifat adedi")
+        for tax in taxes:
+            if (
+                len(tax.findall("cac:TaxSubtotal", ns)) != 1
+                or tax.findtext(
+                    "cac:TaxSubtotal/cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode",
+                    namespaces=ns,
+                )
+                != "624"
+            ):
+                raise ValueError("Tevkifat kodu")
+            for key, expected in [
+                ("cbc:TaxAmount", 800),
+                ("cac:TaxSubtotal/cbc:TaxableAmount", 4000),
+                ("cac:TaxSubtotal/cbc:TaxAmount", 800),
+                ("cac:TaxSubtotal/cbc:Percent", 20),
+            ]:
+                if Decimal(tax.findtext(key, namespaces=ns)) != expected:
+                    raise ValueError("Tevkifat tutarı")
+    if len(lines) != (1 if freight else 2):
         raise ValueError("Kalem sayısı")
     for line, q, price in zip(lines, [3 if kind == "EF3" else 2, 1.5], [10000, 3000]):
         for key, expected in [
@@ -101,6 +132,22 @@ def verify_pdf(raw, uid, no, kind="EF"):
         raise ValueError("PDF biçimi")
     with pymupdf.open(stream=raw, filetype="pdf") as doc:
         text = " ".join(page.get_text() for page in doc)
+        if kind in ("EFT", "EAT"):
+            if not all(
+                x in text
+                for x in [
+                    uid,
+                    no,
+                    "TEST",
+                    "Tevkifat 624",
+                    "2/10",
+                    "800.00",
+                    "23200.00",
+                    "24000.00",
+                ]
+            ):
+                raise ValueError("Tevkifat PDF")
+            return
         if not all(
             x in text
             for x in [
