@@ -34,6 +34,19 @@ def reversal(home, event):
             if json.loads(prior[0]) != event:
                 raise ValueError("Çakışan işlem")
             return json.loads(prior[1])
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='credit_events'"
+        ).fetchone():
+            if (
+                db.execute(
+                    "SELECT 1 FROM credit_events WHERE original=?", (event["original"],)
+                ).fetchone()
+                or db.execute(
+                    "SELECT 1 FROM approval WHERE original=? AND status='PENDING'",
+                    (event["original"],),
+                ).fetchone()
+            ):
+                raise ValueError("Kısmi iade veya açık iptal talebi")
         snap = json.loads(row[1])
         result = json.loads(
             subprocess.check_output(

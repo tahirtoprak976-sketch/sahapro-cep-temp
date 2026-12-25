@@ -1,0 +1,22 @@
+[Unit]
+Description=SAHAPRO SOLO isolated synthetic test center
+After=network.target
+[Service]
+Type=simple
+User=sahapro-test
+WorkingDirectory=/opt/solo-test
+ExecStart=/usr/bin/env /opt/solo-test/.test-env/bin/python /opt/solo-test/tools/izibiz/hub.py serve /opt/solo-test/.test-center
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/solo-test/.test-center
+PrivateTmp=true
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

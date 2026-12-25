@@ -62,16 +62,24 @@ def server(center, keys, addr=("127.0.0.1", 0), tls=None):
                 "Bearer " + key, self.headers.get("Authorization", "")
             ):
                 return self.send_error(403)
-            if self.path != "/test/issue":
+            if self.path != "/test/issue" and not (
+                self.path in ("/test/health", "/test/status", "/test/request-cancel")
+                and hasattr(center, "command")
+            ):
                 return self.send_error(404)
             try:
                 n = int(self.headers["Content-Length"])
                 if not 0 < n <= 128:
                     raise ValueError()
                 data = json.loads(self.rfile.read(n))
-                if set(data) != {"kind"}:
+                if not isinstance(data, dict):
                     raise ValueError()
-                out = center.issue(data["kind"])
+                if self.path != "/test/issue":
+                    out = center.command(self.path, data, self.headers["X-Device"])
+                elif set(data) != {"kind"}:
+                    raise ValueError()
+                else:
+                    out = center.issue(data["kind"])
             except (KeyError, TypeError, ValueError, sqlite3.IntegrityError):
                 return self.send_error(409)
             except Exception:

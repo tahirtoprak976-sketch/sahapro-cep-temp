@@ -51,7 +51,7 @@ export function reverseVerified(source,event) {
   const d=structuredClone(source);
   const doc=d.documents.find(x=>x.ettn===event.original);
   if(!doc || event.customer!==doc.customer_id || doc.doc_no!==event.originalNo ||
-     !['CANCEL','RETURN'].includes(event.type) || !event.day || !event.id)
+     !['CANCEL','RETURN','PARTIAL'].includes(event.type) || !event.day || !event.id)
     throw Error('Kaynak belge uyumsuz');
   d.invoice_events??=[];
   const old=d.invoice_events.find(e=>e.id===event.id);
@@ -61,18 +61,25 @@ export function reverseVerified(source,event) {
   }
   if(doc.reversal)throw Error('Belge kapalı');
   const cancel=event.type==='CANCEL';
+  const partial=event.type==='PARTIAL';
+  const credited=d.invoice_events.filter(e=>e.original===doc.ettn&&e.type==='PARTIAL').reduce((n,e)=>n+e.payable,0);
+  const remaining=toKurus(doc.amount)-credited;
+  if(!partial&&credited)throw Error('Önceki kısmi iade mevcut');
+  if(partial&&(!Number.isSafeInteger(event.payable)||event.payable<=0||event.payable>remaining||
+      event.state!=='PARTIAL_VERIFIED'))throw Error('Kısmi iade tutarı');
   if(cancel){
     if(event.state!==(doc.doc_no.startsWith('SAT')?'ARCHIVE_CONFIRMED':'EXTERNAL_CONFIRMED'))
       throw Error('İptal onayı bekliyor');
-  }else if(event.state!=='RETURN_VERIFIED'||event.payable!==toKurus(doc.amount)||
+  }else if((!partial&&(event.state!=='RETURN_VERIFIED'||event.payable!==toKurus(doc.amount)))||
       event.invoiceType!==(doc.withheld?'TEVKIFATIADE':'IADE') ||
       !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(event.id) ||
       !/^SFT\d{13}$/.test(event.no)||d.documents.some(x=>x.ettn===event.id||x.doc_no===event.no))
     throw Error('İade doğrulanmadı');
   const delta=cancel?toKurus(doc.withheld):-event.payable;
   const before=toKurus(customerBalances(d).bal[doc.customer_id]);
-  doc.reversal=event.id;
-  doc.invoice_status=cancel?'İptal edildi':'Tam iade';
+  if(!partial||event.payable===remaining) doc.reversal=event.id;
+  if(partial)doc.remaining_kurus=remaining-event.payable;
+  doc.invoice_status=cancel?'İptal edildi':partial&&event.payable<remaining?'Kısmi iade':'Tam iade';
   if(!cancel)d.documents.push({id:'sandbox:'+event.id,category:'Fatura',owner_type:'customer',
     owner_id:doc.customer_id,customer_id:doc.customer_id,ettn:event.id,doc_no:event.no,
     title:'İade',date:event.day,original_ettn:doc.ettn,amount:delta/100});

@@ -1,11 +1,13 @@
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
-from playwright.sync_api import sync_playwright
+
 import os
 
 
 def main():
+    from playwright.sync_api import sync_playwright
+
     os.chdir(Path(__file__).resolve().parents[2])
     server = ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler)
     Thread(target=server.serve_forever, daemon=True).start()
@@ -34,7 +36,13 @@ def main():
                     assert "24.000" in card.locator("[role=status]").inner_text()
                 if "tam iade" in text.lower():
                     assert "0,00" in card.locator("[role=status]").inner_text()
-            assert page.get_by_text("İptal · hakediş", exact=False).count() == 1
+            assert page.get_by_text("İptal · hakediş", exact=False).count() == 2
+            assert page.get_by_text("Kısmi iade ·", exact=False).count() == 2
+            assert page.get_by_text("Simüle edilmiş dış onay", exact=False).count() == 1
+            assert (
+                "27.600"
+                in page.locator("[role=status]").filter(has_text="13.800").inner_text()
+            )
             print(width, "OK")
         b.close()
     server.shutdown()

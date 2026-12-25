@@ -64,7 +64,7 @@ export async function showTest(root,header) {
     <div data-claims></div><a class="btn block" href="#/fatura">Faturalanacaklara dön</a>`;
   let rows=[];
   try{
-    const res=await fetch('./tools/izibiz/solo-test-state/phase3.result.json',{cache:'no-store',redirect:'error'});
+    const res=await fetch('./tools/izibiz/solo-test-state/phase4.result.json',{cache:'no-store',redirect:'error'});
     if(!res.ok)throw Error();
     rows=await res.json();
     if(!Array.isArray(rows)||rows.length!==12||new Set(rows.map(r=>r.kind)).size!==12)throw Error();
@@ -90,13 +90,17 @@ export async function showTest(root,header) {
       try {
         const payable=doc.tax?.payable??doc.total;
         const returned=['IADE','TEVKIFATIADE'].includes(r.action);
-        if(r.before!==payable||!['SALE','CANCEL','IADE','TEVKIFATIADE'].includes(r.action)||
-           r.after!==(returned?0:r.action==='CANCEL'?doc.total:payable)||
+        const partial=r.action==='PARTIAL';
+        const amount=partial?r.before-r.after:0;
+        if(partial&&(!Number.isSafeInteger(amount)||amount<=0||amount>=payable||!Array.isArray(r.units)||
+           r.units.length!==doc.lines.length||r.units.some((q,i)=>!Number.isSafeInteger(q)||q<0||q>doc.lines[i].quantity*1000)))throw Error();
+        if(r.before!==payable||!['SALE','CANCEL','IADE','TEVKIFATIADE','PARTIAL'].includes(r.action)||
+           r.after!==(returned?0:r.action==='CANCEL'?doc.total:payable-amount)||
            !/^(SAT|SFT)\d{13}$/.test(r.no))throw Error();
-        const label={SALE:'Doğrulandı',CANCEL:'İptal · hakediş korundu',IADE:'Tam iade',TEVKIFATIADE:'Tevkifatlı tam iade'};
-        out.textContent=label[r.action]+' · '+r.no+' · Test cari alacağı '+tl(r.after)+' ';
+        const label={PARTIAL:'Kısmi iade · '+tl(amount)+' · '+(r.units||[]).map((q,i)=>(q/1000).toLocaleString('tr-TR')+' '+doc.lines[i].unit).join(', '),SALE:'Doğrulandı',CANCEL:'İptal · hakediş korundu',IADE:'Tam iade',TEVKIFATIADE:'Tevkifatlı tam iade'};
+        out.textContent=(r.approval==='APPROVED'?'Simüle edilmiş dış onay · ':'')+label[r.action]+' · '+r.no+' · Test cari alacağı '+tl(r.after)+' ';
         out.style.overflowWrap='anywhere';
-        for(const prefix of returned?['','R']:[''])for(const ext of ['xml','pdf']) {
+        for(const prefix of partial?['','P']:returned?['','R']:[''])for(const ext of ['xml','pdf']) {
           const a=document.createElement('a');
           a.href=base+prefix+kind+'.'+ext;
           a.download=(prefix?r.returned:r.no)+'.'+ext;
