@@ -1550,3 +1550,26 @@ details.finance-panel:not([open]){padding-top:8px;padding-bottom:8px}
 .fp-detail .cp-split {margin-top:10px}
 .fp-detail a.fp-issue {display:block;background:#fff1d1;color:#644308;border-radius:10px;padding:12px;margin-bottom:7px}
 @media(min-width:820px){.fp [data-results]{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+
+/* Şantiye ve müşteri katkı analizi */
+.sp .cp-rates {margin-top:12px}
+.sp .cp-rates button {min-height:42px;font:inherit;font-weight:700}
+.sp .sp-options {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.sp .sp-options input {display:block;margin-top:5px}
+.sp [data-clear] {margin-bottom:10px}
+.sp input[type=search] {margin-bottom:0}
+.sp .fp-help {margin-bottom:4px}
+.sp .sp-badge {font-size:12px;font-weight:700;border-radius:6px;padding:4px 7px;background:#daf3eb;color:#095e50}
+.sp [data-state=review],.sp [data-state=low] {border-left-color:#db941c}
+.sp :is([data-state=review],[data-state=low]) .sp-badge {background:#fff0ce;color:#80510b}
+.sp [data-state=loss] {border-left-color:#ce4747}
+.sp [data-state=loss] .sp-badge,.sp .fp-row>summary .sp-due {background:#ffe5e4;color:#992926;border-radius:7px;padding:5px 7px}
+.sp .sp-site {width:100%;padding:5px 0;text-align:left;background:none;font:inherit;border:0;color:inherit;border-bottom:1px solid var(--border);cursor:pointer}
+.sp .sp-scenario {margin-top:12px;background:#17344c;color:#fff;padding:12px;border-radius:12px}
+.sp .sp-scenario small {color:#d9e9f3}
+.sp .sp-settings summary {cursor:pointer;font-size:14px;font-weight:650;padding:12px 0;min-height:45px}
+.sp .sp-settings summary b {float:right}
+.sp [data-results] {margin-top:10px}
+.sp .cp-hero {padding:12px 14px}
+.sp .cp-hero [data-closing] {margin-bottom:9px}
+.sp .cp-hero .cp-split {padding:9px 0;margin-bottom:9px}

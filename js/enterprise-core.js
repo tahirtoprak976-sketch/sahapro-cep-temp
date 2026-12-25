@@ -391,6 +391,22 @@ export function costLedger(data, f = {}) {
   for(const e of unassignedDumpCosts(data,f))add({...e,source_store:"dump_entries",source_id:e.id,category:"Döküm ücreti",description:e.receipt_no||e.note||"İş bağlantısı bekliyor",confirmed_amount:e.amount,remaining_estimated_amount:0,expected_total:e.amount,net:null,tax:null,gross:e.amount,known_tax:false});
   return rows;
 }
+// Sözleşme geliri yalnız cari bağlantısı doğrulanan tarihte doğar.
+export function siteChargeRows(data, f = {}) {
+  const source = [];
+  for (const site of (data.sites || []).filter(isActive)) {
+    for (const [kind, charge] of [["goturu", site.deal?.charge], ["metraj", site.deal?.measurement]]) {
+      if (!charge?.cari_id) continue;
+      const movement = (data.cari_movements || []).find(m => isActive(m) && m.id === charge.cari_id && m.customer_id === site.customer_id && m.type === "Hakedis" && m.source === kind && m.ref_id === site.id && toKurus(m.amount) === toKurus(charge.gross));
+      if (!movement || !Number.isFinite(Number(charge.net))) continue;
+      const context = { date: movement.date, customer_id: site.customer_id, site_id: site.id, source_store: "sites", source_id: site.id, kind, net: Number(charge.net), tax: Number(charge.kdv) || 0, gross: Number(charge.gross) };
+      if ((f.from && context.date < f.from) || (f.to && context.date > f.to) || ["customer_id", "site_id", "vehicle_id", "personnel_id"].some(k => f[k] && context[k] !== f[k])) continue;
+      source.push(context);
+    }
+  }
+  return source;
+}
+
 export function operatingResult(data, f = {}) {
   const pendingFuel=pendingFuelSummary(data,f);
   const costs = applyAllocations(data, costLedger(data), f);
@@ -424,15 +440,9 @@ export function operatingResult(data, f = {}) {
       source.push({ ...context, net: v.net, tax: v.tax, gross: v.gross });
     }
   }
-  for (const site of (data.sites || []).filter(isActive)) {
-    for (const [kind, charge] of [["goturu", site.deal?.charge], ["metraj", site.deal?.measurement]]) {
-      if (!charge?.cari_id) continue;
-      const movement = (data.cari_movements || []).find(m => isActive(m) && m.id === charge.cari_id && m.customer_id === site.customer_id && m.type === "Hakedis" && m.source === kind && m.ref_id === site.id && toKurus(m.amount) === toKurus(charge.gross));
-      if (!movement || !Number.isFinite(Number(charge.net))) continue;
-      const context = { date: movement.date, customer_id: site.customer_id, site_id: site.id, source_store: "sites", source_id: site.id, kind, net: Number(charge.net), tax: Number(charge.kdv) || 0, gross: Number(charge.gross) };
-      if ((f.from && context.date < f.from) || (f.to && context.date > f.to) || ["customer_id", "site_id", "vehicle_id", "personnel_id"].some(k => f[k] && context[k] !== f[k])) continue;
-      revenueKurus += toKurus(context.net); source.push(context);
-    }
+  for (const context of siteChargeRows(data, f)) {
+    revenueKurus += toKurus(context.net);
+    source.push(context);
   }
   const knownCost = costs
       .filter((r) => r.known_tax)
